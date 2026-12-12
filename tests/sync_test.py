@@ -3,6 +3,8 @@ HERE=os.path.dirname(os.path.abspath(__file__));APP=os.path.dirname(HERE);SITE=o
 def stage(site=SITE,test_config=True):
     shutil.rmtree(site,ignore_errors=True);shutil.copytree(APP,site,ignore=shutil.ignore_patterns('tests','.git','*.zip'))
     if test_config: shutil.copy(os.path.join(HERE,'config.test.js'),os.path.join(site,'config.js'))
+    else:  # an unconfigured copy, independent of whatever the real config.js holds
+        open(os.path.join(site,'config.js'),'w').write('window.BT_CONFIG={supabaseUrl:"https://YOUR-PROJECT-ID.supabase.co",supabaseKey:"YOUR-PUBLISHABLE-KEY"};\n')
 from playwright.sync_api import sync_playwright
 stage();NOCONF=os.path.join(HERE,'.site-noconf');stage(NOCONF,False)
 mock=subprocess.Popen(['node',os.path.join(HERE,'mock-server.js')]);web=subprocess.Popen(['python3','-m','http.server','8080','-d',SITE],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
