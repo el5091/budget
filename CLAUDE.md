@@ -6,7 +6,8 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 - [x] App complete and tested (153 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; GitHub Pages serves `main` root at https://el5091.github.io/budget/ (Dec 12, 2026)
-- [ ] Edwin sets up Supabase (README steps 1–4) and gives the project URL + **publishable** key → put them in `config.js`. Never accept or commit an `sb_secret_` key.
+- [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
+- [ ] Turn off **Confirm email** (was still on when checked via `/auth/v1/settings`: `mailer_autoconfirm: false`)
 - [ ] First run, install on iPhone and PC, then move data from the old Claude artifact version via Backup & restore (README step 8)
 - [ ] After that, all development happens here
 
