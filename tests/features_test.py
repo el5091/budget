@@ -1,0 +1,169 @@
+import os,sys,json,subprocess,shutil,time,re,datetime
+HERE=os.path.dirname(os.path.abspath(__file__));APP=os.path.dirname(HERE);SITE=os.path.join(HERE,'.site')
+def stage(site=SITE,test_config=True):
+    shutil.rmtree(site,ignore_errors=True);shutil.copytree(APP,site,ignore=shutil.ignore_patterns('tests','.git','*.zip'))
+    if test_config: shutil.copy(os.path.join(HERE,'config.test.js'),os.path.join(site,'config.js'))
+from playwright.sync_api import sync_playwright
+os.environ.setdefault("NO_PROXY", "127.0.0.1,localhost")
+for n in ("NODE_OPTIONS","NODE_PATH","NODE_COMPILE_CACHE","PLAYWRIGHT_NODEJS_PATH"): os.environ.pop(n,None)
+os.environ["WS_NO_BUFFER_UTIL"]=os.environ["WS_NO_UTF_8_VALIDATE"]="1"
+stage()
+mock=subprocess.Popen(['node',os.path.join(HERE,'mock-server.js')]);web=subprocess.Popen(['python3','-m','http.server','8080','-d',SITE],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1.5)
+P=F=0;fails=[]
+def ck(name,got,want):
+    global P,F
+    if got==want: P+=1
+    else: F+=1;fails.append(f"{name}: got {got!r} want {want!r}")
+try:
+  with sync_playwright() as pw:
+    br=pw.chromium.launch();ctx=br.new_context(viewport={"width":1280,"height":900});page=ctx.new_page()
+    errs=[];page.on("pageerror",lambda e:errs.append("uncaught "+str(e)[:300]))
+    def go(pg=None):
+      pg=pg or page;pg.goto("http://localhost:8080/");pg.wait_for_timeout(2500);return pg.main_frame
+    fr=go()
+    J=lambda s,a=None: fr.evaluate(s,a)
+    T=lambda s: J(f"document.querySelector({json.dumps(s)}).click()")
+    V=lambda s: J(f"document.querySelector({json.dumps(s)}).textContent.trim()")
+    W=lambda ms=700: page.wait_for_timeout(ms)
+    def until(cond,n=30):
+      for i in range(n):
+        W(500)
+        if J(cond): return True
+      return False
+    num=lambda t: float(re.sub(r'[^0-9.\-−]','',t).replace('−','-') or 'nan')
+    card=lambda name: J("n=>{const c=[...document.querySelectorAll('.card')].find(c=>c.querySelector('b')?.textContent===n);return c?c.querySelector('.num').textContent:null}",name)
+    tab=lambda t: T(f".tabs button[data-t={t}]")
+    today=J("(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})()")
+    td=datetime.date.fromisoformat(today);ds=lambda n:(td+datetime.timedelta(days=n)).isoformat()
+    def setv(sel,val): J("([s,v])=>{const e=document.querySelector(s);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}",[sel,val])
+    def sel_label(sel,label): fr.select_option(sel,label=label)
+    def acct(name,typ,bal):
+      tab('acct');fr.fill('#a-name',name);fr.select_option('#a-type',typ);fr.fill('#a-bal',str(bal));T('#f-acct .pri');W(500)
+    def ex(desc,amt,cat=None,frm=None,to=None,rep=None,date=None):
+      tab('exp');
+      if date: setv('#e-date',date)
+      fr.fill('#e-desc',desc);fr.fill('#e-amt',str(amt))
+      if cat: fr.select_option('#e-cat',cat)
+      if frm: sel_label('#e-from',frm)
+      if to: sel_label('#e-to',to)
+      if rep: fr.select_option('#e-rep',rep)
+      T('#f-exp .pri');W(900);setv('#e-date',today)
+    rows=lambda: J("document.querySelectorAll('#xt tr[data-ed]').length")
+    row=lambda txt: J("t=>[...document.querySelectorAll('#xt tr[data-ed]')].filter(r=>r.textContent.includes(t)).length",txt)
+    def edit_row(tbl,txt):
+      J("([b,t])=>[...document.querySelectorAll(b+' tr[data-ed]')].find(r=>r.textContent.includes(t)).querySelector('td.a').click()",[tbl,txt]);W(400)
+
+    # A. account + passphrase
+    T('#au-sw');fr.fill('#au-e','qa@example.com');fr.fill('#au-p','account password');T('#au-go');until("document.querySelector('#lk-go').textContent==='Create passphrase'")
+    fr.fill('#lk-p1','test pass one');fr.fill('#lk-p2','test pass one');T('#lk-go');ck('create passphrase',until("document.querySelector('#lock').hidden"),True)
+    ck('empty state shown',J("document.querySelector('#empty').classList.contains('show')"),True)
+    # B. accounts
+    acct('Checking','checking',1000);acct('Savings','savings',5000);acct('Brokerage','invest',2000);acct('Card','credit',200);acct('Loan','loan',3000)
+    ck('net worth after accounts',V('#k-nw'),'$4,800');ck('card shows owed',card('Card'),'$200.00');ck('loan owed',card('Loan'),'$3,000.00')
+    ck('empty state hidden',J("document.querySelector('#empty').classList.contains('show')"),False)
+    ck('account label switches for debts',(fr.select_option('#a-type','credit'),V('#a-bl'))[1],'Amount owed now')
+    ck('paycheck deposit list excludes debts',J("[...document.querySelectorAll('#p-to option')].map(o=>o.textContent).join()"),'Not tracked,Checking,Savings,Brokerage')
+    # C. paycheck auto-calc
+    tab('pay');fr.fill('#p-gross','3000');fr.fill('#p-tax','750');ck('net auto from tax',J("document.querySelector('#p-net').value"),'2250')
+    fr.fill('#p-net','2300');ck('tax auto from net',J("document.querySelector('#p-tax').value"),'700')
+    fr.fill('#p-tax','750');sel_label('#p-to','Checking');T('#f-pay .pri');W(900)
+    ck('take-home KPI',V('#k-net'),'$2,250');ck('checking after pay',card('Checking'),'$3,250.00')
+    ck('paycheck row',J("document.querySelector('#pt').textContent.includes('$2,250.00')&&document.querySelector('#pt').textContent.includes('25.0%')"),True)
+    T('#p-last');ck('same as last fills',J("document.querySelector('#p-gross').value+'/'+document.querySelector('#p-net').value"),'3000/2250')
+    for i in ['#p-gross','#p-tax','#p-net']: fr.fill(i,'')
+    # D. expenses with auto-sorting
+    tab('exp');fr.fill('#e-desc','Rent');ck('auto-sort rent',J("document.querySelector('#e-cat').value"),'needs');ck('hint',('Needs' in V('#e-hint')),True)
+    fr.fill('#e-desc','Netflix');ck('auto-sort netflix',J("document.querySelector('#e-cat').value"),'wants')
+    fr.fill('#e-desc','Transfer to HYSA');ck('auto-sort savings',J("document.querySelector('#e-cat').value"),'savings');ck('auto target savings acct',J("document.querySelector('#e-to').selectedOptions[0].textContent"),'Savings')
+    fr.fill('#e-desc','Credit card payment');ck('auto-sort transfer',J("document.querySelector('#e-cat').value"),'xfer');fr.fill('#e-desc','')
+    ex('Rent',1200,frm='Checking');ex('Netflix',15,frm='Card')
+    ex('Transfer to HYSA',300,frm='Checking',to='Savings');ex('Roth IRA',200,frm='Checking');ex('Credit card payment',100,cat='xfer',frm='Checking',to='Card')
+    ex('Car loan payment',250,cat='needs',frm='Checking',to='Loan')
+    ck('checking',card('Checking'),'$1,200.00');ck('savings',card('Savings'),'$5,300.00');ck('brokerage (auto invest target)',card('Brokerage'),'$2,200.00')
+    ck('card owed',card('Card'),'$115.00');ck('loan owed',card('Loan'),'$2,750.00');ck('net worth',V('#k-nw'),'$5,835')
+    ck('spent excludes transfer',V('#k-sp'),'$1,965');ck('left to assign',V('#k-left'),'$285');ck('saved+invested',V('#k-rate'),'22%')
+    ck('needs bucket',V('#b-needs-a'),'$1,450');ck('needs over target',V('#b-needs-n'),'$325 over target');ck('wants bucket',V('#b-wants-a'),'$15')
+    ck('donut total',J("document.querySelector('#donut .d-v').textContent"),'$1,965')
+    ck('sankey labels',J("['Gross pay','Taxes','Take-home','Needs','Wants','Savings','Investments','Unassigned'].every(t=>document.querySelector('#sk').textContent.includes(t))"),True)
+    ck('expense rows',rows(),6)
+    T('#xf button[data-f=xfer]');ck('transfer filter',rows(),1);T('#xf button[data-f=needs]');ck('needs filter',rows(),2);T('#xf button[data-f=all]')
+    fr.fill('#xq','rent');J("document.querySelector('#xq').dispatchEvent(new Event('input'))");ck('search',rows(),1);fr.fill('#xq','');J("document.querySelector('#xq').dispatchEvent(new Event('input'))")
+    tab('exp');fr.fill('#e-desc','Rent');ck('past entry fills amount',J("document.querySelector('#e-amt').value"),'1200');fr.fill('#e-desc','');fr.fill('#e-amt','')
+    tab('exp');fr.fill('#e-desc','Nothing');T('#f-exp .pri');W(400);ck('validation blocks empty amount',rows(),6);fr.fill('#e-desc','')
+    fr.fill('#e-desc','Snacks');fr.fill('#e-amt','5');fr.press('#e-amt','Enter');W(900);ck('Enter key adds',row('Snacks'),1);ck('checking after snacks',card('Checking'),'$1,195.00')
+    # E. edit + undo
+    edit_row('#xt','Netflix');ck('edit dialog opens',J("document.querySelector('#ed').open"),True);fr.fill('#ed-amt','20');fr.select_option('#ed-from',label='Checking');T('#ed-s');W(800)
+    ck('edit moved charge off card',card('Card'),'$100.00');ck('edit charged checking',card('Checking'),'$1,175.00')
+    T('#undo');W(900);ck('undo edit card',card('Card'),'$115.00');ck('undo edit checking',card('Checking'),'$1,195.00')
+    edit_row('#xt','Snacks');fr.fill('#ed-amt','');T('#ed-s');W(300);ck('edit validation',V('#ed-e'),'Add a description and an amount.');T('#ed-c')
+    prevm=(td.replace(day=1)-datetime.timedelta(days=1)).isoformat()
+    edit_row('#xt','Snacks');setv('#ed-date',prevm);T('#ed-s');W(800);ck('moved to last month',row('Snacks'),0)
+    T('#prev');W(500);ck('shows in last month',row('Snacks'),1);ck('last month take-home',V('#k-net'),'$0');T('#next');W(500)
+    # F. delete + undo
+    J("[...document.querySelectorAll('#xt tr[data-ed]')].find(r=>r.textContent.includes('Rent')).querySelector('[data-del]').click()");W(800)
+    ck('delete rent',card('Checking'),'$2,395.00');T('#undo');W(900);ck('undo delete',card('Checking'),'$1,195.00')
+    # G. IOUs
+    tab('owed');fr.fill('#o-who','Alex');fr.fill('#o-amt','50');fr.fill('#o-note','Tickets');fr.press('#o-note','Enter');W(800)
+    ck('outstanding',V('#o-tot'),'$50.00')
+    J("document.querySelector('#ot select').value=[...document.querySelector('#ot select').options].find(o=>o.textContent==='Savings').value");W(100)
+    T("#next");W(300);T("#prev");W(500)  # force a full redraw
+    ck('deposit choice survives redraw',J("document.querySelector('#ot select').selectedOptions[0].textContent"),'Savings')
+    J("document.querySelector('[data-rep]').click()");W(900);ck('repaid outstanding',V('#o-tot'),'$0.00');ck('repaid into savings',card('Savings'),'$5,350.00')
+    edit_row('#ot','Alex');J("document.querySelector('#ed-paid').checked=false");T('#ed-s');W(800);ck('un-repay',V('#o-tot'),'$50.00');ck('savings after un-repay',card('Savings'),'$5,300.00')
+    # H. targets
+    J("document.querySelector('.seg button[data-k=savings][data-m=amt]').click()");W(800);ck('% to $ conversion',J("document.querySelector('#t-savings').value"),'225')
+    setv('#t-savings','400');W(800);ck('flat target note',V('#b-savings-n'),'$100 still to move this month');ck('flat label',V('#b-savings-t'),'of $400 flat')
+    J("document.querySelector('.seg button[data-k=savings][data-m=pct]').click()");W(800);ck('$ to % conversion',J("document.querySelector('#t-savings').value"),'18')
+    ck('targets sum warning',('adjust to 100%' in V('#b-sum')),True)
+    setv('#t-savings','10');W(600)
+    # I. recurring
+    ex('Gym',10,cat='wants',frm='Checking',rep='weekly',date=ds(-15));W(1500)
+    gyms=J("[...document.querySelectorAll('#xt tr[data-ed]')].filter(r=>r.textContent.includes('Gym')).length")+0
+    exp_dates=[ds(-15),ds(-8),ds(-1)];inmonth=sum(1 for d in exp_dates if d[:7]==today[:7])
+    ck('weekly backfill count (this month)',gyms,inmonth)
+    ck('rule listed',J("document.querySelectorAll('.rrow').length"),1)
+    nxt=(td+datetime.timedelta(days=6));ck('next date',('next '+nxt.strftime('%b')+' '+str(nxt.day)) in V('#recl'),True)
+    ck('checking after gym (3 weeks)',card('Checking'),'$1,165.00')
+    J("document.querySelector('[data-tog]').click()");W(800);ck('paused',J("document.querySelectorAll('.rrow.off').length"),1)
+    J("document.querySelector('[data-tog]').click()");W(1200);ck('resume does not backfill',card('Checking'),'$1,165.00')
+    J("document.querySelector('.rrow b').click()");W(400);ck('rule edit opens',V('#ed-t'),'Edit repeating entry')
+    setv('#ed-next',ds(-3));T('#ed-s');W(1500);ck('next date in past logs missed one',card('Checking'),'$1,155.00')
+    J("document.querySelector('.rrow b').click()");W(400);fr.fill('#ed-amt','12');T('#ed-s');W(800)
+    ck('rule amount edited',('$12.00' in V('#recl')),True)
+    tab('pay');fr.fill('#p-gross','1000');fr.fill('#p-net','800');sel_label('#p-to','Checking');fr.select_option('#p-rep','monthly');setv('#p-date',today);T('#f-pay .pri');W(2000)
+    ck('repeating paycheck logged today',card('Checking'),'$1,955.00');ck('two rules',J("document.querySelectorAll('.rrow').length"),2)
+    ck('generated marker',J("document.querySelector('#pt').textContent.includes('↻')"),True)
+    # J. account edit, delete, undo
+    J("[...document.querySelectorAll('.card')].find(c=>c.querySelector('b').textContent==='Checking').querySelector('[data-ed]').click()");W(400)
+    fr.fill('#ed-bal','999.99');T('#ed-s');W(800);ck('set balance',card('Checking'),'$999.99')
+    J("[...document.querySelectorAll('.card')].find(c=>c.querySelector('b').textContent==='Brokerage').querySelector('[data-ed]').click()");W(400)
+    T('#ed-d');W(200);ck('delete needs 2nd tap',J("document.querySelector('#ed').open"),True);T('#ed-d');W(800);ck('account deleted',card('Brokerage'),None)
+    T('#undo');W(900);ck('account restored',card('Brokerage'),'$2,200.00')
+    # K. trends
+    ck('trend line drawn',J("!!document.querySelector('#tr-nw polyline')"),True);ck('trend bars drawn',J("document.querySelectorAll('#tr-sp rect').length>0"),True)
+    T('.rng button[data-r=\"12\"]');W(400);ck('range toggle',J("document.querySelector('.rng button[data-r=\"12\"]').getAttribute('aria-pressed')"),'true')
+    # M. month nav
+    T('#next');W(400);ck('next month empty take-home',V('#k-net'),'$0');T('#prev');W(400)
+    nw_before=V('#k-nw')
+    # L. security
+    T('#lockf');W(500);ck('locked',J("!document.querySelector('#lock').hidden"),True);ck('data hidden when locked',V('#k-nw'),'$0')
+    fr.fill('#lk-p1','nope nope nope');T('#lk-go');until("document.querySelector('#lk-err').textContent");ck('wrong pass',V('#lk-err'),'That passphrase did not work.')
+    fr.fill('#lk-p1','test pass one');fr.press('#lk-p1','Enter');until("document.querySelector('#lock').hidden");W(1500);ck('unlock restores',V('#k-nw'),nw_before)
+    T('#cpb');fr.fill('#cp-o','wrong');fr.fill('#cp-n','test pass two');fr.fill('#cp-n2','test pass two');T('#cp-s');until("document.querySelector('#cp-e').textContent");ck('change pass needs current',V('#cp-e'),'Current passphrase is not right.')
+    fr.fill('#cp-o','test pass one');fr.fill('#cp-n2','mismatch!!');T('#cp-s');W(300);ck('change pass mismatch',V('#cp-e'),'The new passphrases do not match.')
+    fr.fill('#cp-n2','test pass two');T('#cp-s');until("!document.querySelector('#cp').open");ck('pass changed',V('#toast').startswith('Passphrase changed'),True)
+    fr=go();ck('remembered after change',J("document.querySelector('#lock').hidden"),True)
+    T('#bkb');T('#bk-cp');W(2500);bk=J("document.querySelector('#bk-x').value");ck('backup made',len(bk)>500,True);T('#bk-c')
+    ck('backup has no readable data',any(w in bk for w in ['Checking','Rent','Netflix','Alex']),False)
+    T('#clear');W(200);T('#clear');until("document.querySelectorAll('.card').length===0",60);ck('clear all',V('#k-nw'),'$0');ck('rules cleared',J("document.querySelectorAll('.rrow').length"),0)
+    T('#bkb');fr.fill('#bk-t',bk);fr.fill('#bk-p','test pass one');T('#bk-r');until("document.querySelector('#bk-e').textContent");ck('restore needs pass at backup time',V('#bk-e'),'That passphrase does not open this backup.')
+    fr.fill('#bk-p','test pass two');T('#bk-r');until("!document.querySelector('#bk').open",90);W(2500);ck('restore net worth',V('#k-nw'),nw_before)
+    ck('restore did not duplicate repeats',J("document.querySelectorAll('.rrow').length"),2)
+    fr.fill('#bk-t','{"hello":1}') if False else None
+    T('#bkb');fr.fill('#bk-t','not a backup');T('#bk-r');W(500);ck('rejects junk',V('#bk-e'),'That is not a backup from this tracker.');T('#bk-c')
+    # dark/edge: lock then erase from lock screen
+    print(f"\nRESULT {P} passed, {F} failed");[print(' -',f) for f in fails];print('errors:',errs[:5])
+finally:
+  mock.terminate();web.terminate()
+
+sys.exit(1 if F else 0)

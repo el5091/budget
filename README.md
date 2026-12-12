@@ -1,0 +1,131 @@
+# Budget tracker — your own installable app
+
+A budget tracker that installs like an app on your iPhone and your PC, works offline, and syncs between them through **your own** free Supabase database. Everything is encrypted on your device with your passphrase before it leaves, so the database only ever holds scrambled data.
+
+Setup takes about 30–45 minutes, once.
+
+```
+Your iPhone ─┐                                  ┌─ Your PC
+ encrypted   │  sealed records only (ciphertext) │  encrypted
+ local copy  ├────────► Supabase (yours) ◄───────┤  local copy
+ + offline   │         one table, owner-only     │  + offline
+```
+
+## What's in this folder
+
+| File | What it is |
+|---|---|
+| `index.html` | The app |
+| `config.js` | Where your Supabase details go (step 3) |
+| `supabase.js` | Supabase's sign-in and sync library, bundled so the app works offline |
+| `sw.js` | Lets the app open with no connection |
+| `manifest.webmanifest`, `icons/` | App name and icons for your home screen and desktop |
+| `supabase-setup.sql` | Creates the sync table and its privacy rules (step 2) |
+
+---
+
+## Step 1 — Create your Supabase project (5 min)
+
+1. Go to **supabase.com** and sign up (free).
+2. **New project.** Name it `budget`, set a strong database password (save it in your password manager; the app never uses it), pick the region closest to you (East US), and create it.
+3. Wait a minute or two for it to finish setting up.
+
+## Step 2 — Create the sync table (2 min)
+
+1. In your project, open **SQL Editor** → **New query**.
+2. Open `supabase-setup.sql` from this folder, copy all of it, paste it in, and press **Run**.
+3. You should see "Success. No rows returned."
+
+This creates one table and a rule that each signed-in account can only see and change its own rows. It's safe to run again.
+
+## Step 3 — Connect the app to your project (3 min)
+
+1. In Supabase, open **Project Settings → API Keys** (or the **Connect** button at the top of the project).
+2. Copy your **Project URL** (looks like `https://abcd1234.supabase.co`) and your **Publishable key** (starts with `sb_publishable_`). If you only see a "Create new API keys" button, click it first.
+3. Open `config.js` in any text editor and replace the two placeholders:
+
+```js
+window.BT_CONFIG = {
+  supabaseUrl: "https://abcd1234.supabase.co",
+  supabaseKey: "sb_publishable_..."
+};
+```
+
+Both values are meant to be public. They only work together with the privacy rule from step 2, and your data is encrypted anyway. **Never** paste the *secret* key (`sb_secret_...`) anywhere in this app.
+
+## Step 4 — Sign-in settings (2 min)
+
+In Supabase, open **Authentication → Sign In / Providers**:
+
+1. Under **Email**, turn **Confirm email** off and save. (It's only you, so there's no need for a confirmation email. If you leave it on, also set **Authentication → URL Configuration → Site URL** to your app's address from step 5, so the email link comes back to the app.)
+2. You'll come back after step 6 to turn off new sign-ups.
+
+## Step 5 — Put the app online with GitHub Pages (10 min)
+
+1. Sign in at **github.com** → **New repository**. Name it `budget`, set it to **Public** (free GitHub Pages needs public; there's nothing private in these files), and create it.
+2. On the new repository's page, choose **uploading an existing file**, drag in **everything in this folder** including the `icons` folder, and click **Commit changes**.
+3. Go to **Settings → Pages**. Under **Build and deployment**, set **Source: Deploy from a branch**, **Branch: main**, folder **/ (root)**, and **Save**.
+4. After a minute, the page shows your address: `https://YOUR-USERNAME.github.io/budget/`. Open it to check. You should see the sign-in screen.
+
+> Prefer something else? Netlify or Vercel work too: drag this folder onto their "deploy" page. Any static host with HTTPS works.
+
+## Step 6 — First run (5 min)
+
+1. Open your app address.
+2. Tap **New here? Create your account** and enter your email and an **account password**. This is your sync login.
+3. Create your **passphrase**. This encrypts your budget.
+
+**You'll have two different secrets.** Keep both in your password manager:
+
+| | What it does | If you forget it |
+|---|---|---|
+| Account password | Signs a device in to sync | Reset it from Supabase (Authentication → Users) |
+| Passphrase | Encrypts and decrypts your data | **Nobody can recover it.** Your data can only be erased and started over, or restored from a backup made with a passphrase you remember |
+
+Now go back to Supabase → **Authentication → Sign In / Providers** and turn **off "Allow new users to sign up"**, then save. This stops anyone who finds your app's address from creating an account on your database. They couldn't see your data anyway, but they could use up your free storage.
+
+## Step 7 — Install it
+
+**iPhone:** open your app address in **Safari** → tap **Share** → **Add to Home Screen** → **Add**. Open it from the new icon, sign in, enter your passphrase, and leave "Stay unlocked on this device" checked.
+
+**PC (Chrome or Edge):** open your app address → click the **install icon** at the right end of the address bar (or menu **⋮ → Cast, save and share → Install page as app** in Chrome, **… → Apps → Install this site as an app** in Edge). It gets its own window, Start menu entry and taskbar icon.
+
+## Step 8 — Bring over your data from the Claude version
+
+1. In the **old tracker on Claude**, unlock it → **Backup & restore** → **Download backup**, or **Copy backup text** and paste it into a note.
+2. In the **new app** → **Backup & restore** → choose the file (or paste the text) → enter the passphrase you used **in the old tracker** → **Restore**.
+3. Check that your accounts and balances look right. You can then stop using the Claude version.
+
+---
+
+## Everyday use
+
+- **Offline:** everything works. The dot by the title shows "Offline · 3 changes waiting", and they upload automatically when you're back online.
+- **Two devices editing the same entry at once:** the change that reaches the server last wins, and both devices end up matching.
+- **Back up monthly:** Backup & restore → Download backup. Free Supabase projects have no automatic backups, so this file is your safety net.
+- **Signing out** removes the app's copy from that device. Anything not yet synced is lost, and the button warns you first.
+
+## Free plan notes
+
+- **Pausing:** Supabase pauses free projects after about a week of low activity. Using the app every few days keeps it awake. If it does pause, the app keeps working offline. Open the Supabase dashboard, click **Resume project**, and everything syncs again. You'll get a warning email before a pause.
+- **Limits:** a budget uses a tiny fraction of the free plan (500 MB database).
+
+## Updating the app later
+
+Upload the changed files to the same GitHub repository (Add file → Upload files → Commit). Each device picks up the new version the next time it opens the app online. If an update changes `supabase.js` or the icons, also change `VERSION` in `sw.js` (for example `bt-v2`) so devices refresh their offline copy.
+
+## Troubleshooting
+
+| You see | Do this |
+|---|---|
+| "This copy is not connected to a sync server yet" | `config.js` still has placeholders, or it wasn't uploaded. Redo step 3 and upload it again. |
+| "Sync paused — retrying" | Check you're online. If it stays, your Supabase project may be paused. Resume it in the dashboard. |
+| Sign-in says "Email not confirmed" | Turn off **Confirm email** (step 4), or click the link in the confirmation email. |
+| "That email or password is not right" | That's the account password, not your passphrase. |
+| The iPhone app asks you to sign in again after weeks unused | iPhone sometimes clears storage for apps not opened in a while. Sign in and enter your passphrase; your data comes back from sync. |
+
+## What's private, exactly
+
+- **Encrypted on your device before upload** (AES-256-GCM, with a key protected by your passphrase): every amount, name, account, note, date and setting.
+- **Visible to the database:** your email, how many records you have, which list each belongs to (expenses, accounts, and so on), and when each was saved.
+- **Never leaves your device:** your passphrase.

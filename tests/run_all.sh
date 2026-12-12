@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Runs every test. Needs: node, python3, and `pip install playwright && playwright install chromium`.
+set -e; cd "$(dirname "$0")"
+node schedule_test.js
+python3 sync_test.py
+python3 features_test.py
