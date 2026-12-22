@@ -30,9 +30,22 @@ button.pri{background:var(--v);color:#fff}button.x{min-height:36px;width:36px;pa
 input,select{min-height:44px;width:100%;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg)}
 select{appearance:none;-webkit-appearance:none;cursor:pointer;text-overflow:ellipsis;padding-right:36px!important;background-repeat:no-repeat!important;background-position:right 13px center!important;background-size:12px 8px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.5-4.5' fill='none' stroke='%23918782' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")!important}
 input[type=number]{appearance:textfield;-moz-appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}input[list]::-webkit-calendar-picker-indicator{display:none!important}
+input[type=date]{appearance:none;-webkit-appearance:none;text-align:left;cursor:pointer;padding-right:40px!important;background-repeat:no-repeat!important;background-position:right 12px center!important;background-size:18px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4' fill='none' stroke='%23918782' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")!important}
+input[type=date]::-webkit-calendar-picker-indicator{display:none}input[type=date]::-webkit-date-and-time-value{text-align:left}input::-webkit-datetime-edit{padding:0}input::-webkit-datetime-edit-fields-wrapper{padding:0}
+@media(pointer:coarse){select,input[type=date]{pointer-events:none}}
+input[type=search]{appearance:none;-webkit-appearance:none}input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;width:14px;height:14px;margin-left:8px;cursor:pointer;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2 2l10 10M12 2L2 12' fill='none' stroke='%23918782' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;display:grid;place-items:center;width:24px!important;height:24px;min-height:24px!important;padding:0;border:2px solid var(--g);border-radius:7px;background:none;cursor:pointer}input[type=checkbox]::before{content:"";width:12px;height:6px;margin-top:-3px;border:solid var(--bg);border-width:0 0 3px 3px;transform:rotate(-45deg);opacity:0}input[type=checkbox]:checked{background:var(--ink);border-color:var(--ink)}input[type=checkbox]:checked::before{opacity:1}
+#lock input[type=checkbox]:checked{background:var(--dkt);border-color:var(--dkt)}#lock input[type=checkbox]::before{border-color:#0d0d0d}
+input:-webkit-autofill,input:-webkit-autofill:focus{-webkit-text-fill-color:var(--ink);caret-color:var(--v);box-shadow:inset 0 0 0 60px var(--bg)}#lock input:-webkit-autofill,#lock input:-webkit-autofill:focus{-webkit-text-fill-color:var(--dkt);box-shadow:inset 0 0 0 60px var(--dk)}
+input,textarea{caret-color:var(--v)}textarea{resize:none}::selection{background:var(--v);color:#fff}*{scrollbar-width:thin;scrollbar-color:var(--g) transparent}
+.fil{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 12px}.fil>span:first-child{grid-column:1/-1}.fil .fb{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--soft);color:var(--ink);font-weight:600;font-size:16px;cursor:pointer}.fil .fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.fil input:focus-visible~.fb{outline:3px solid var(--v);outline-offset:2px}
 #dd{position:fixed;inset:auto;margin:0;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);box-shadow:0 10px 32px #0005;overflow:auto;max-width:calc(100vw - 16px);z-index:30}
-#dd div{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:40px;padding:0 12px;border-radius:8px;font-size:16px;font-weight:500;cursor:pointer;white-space:nowrap}#dd .at{background:var(--soft)}#dd [aria-selected=true]{font-weight:600}#dd [aria-selected=true]::after{content:"✓"}
-#dd.dk{background:#1d1613;color:var(--dkt);border-color:var(--dkl)}#dd.dk .at{background:var(--dkl)}
+#dd [data-i]{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:40px;padding:0 12px;border-radius:8px;font-size:16px;font-weight:500;cursor:pointer}#dd.sel:not(.sheet) [data-i]{white-space:nowrap}#dd [data-i].at{background:var(--soft)}#dd [aria-selected=true]{font-weight:600}#dd [aria-selected=true]::after{content:"✓"}
+#dd.cal{width:308px;padding:12px}.ch{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.ch b{font:800 22px "Sofia Sans Condensed",sans-serif}.ch button{width:40px;min-height:40px;padding:0;font-size:18px}
+.cg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}.cg span{text-align:center;font-size:12px;font-weight:600;color:var(--mute);padding:6px 0}.cg button{min-height:38px;padding:0;background:none;font-size:15px;font-weight:500;font-variant-numeric:tabular-nums}.cg .out{color:var(--mute)}.cg .now{box-shadow:inset 0 0 0 2px var(--v)}.cg .at,.cg button:hover{background:var(--soft)}.cg [aria-pressed=true]{background:var(--ink)!important;color:var(--bg);font-weight:700}#dd button:disabled{opacity:.3;cursor:default}.cf{margin-top:8px}.cf button{width:100%}
+#dd.dk{background:#1d1613;color:var(--dkt);border-color:var(--dkl)}#dd.dk [data-i].at,#dd.dk .ch button,#dd.dk .cf button,#dd.dk .cg .at,#dd.dk .cg button:hover{background:var(--dkl);color:var(--dkt)}#dd.dk .cg span,#dd.dk .cg .out,#dd.dk .ph{color:var(--dkm)}#dd.dk .cg [aria-pressed=true]{background:var(--dkt)!important;color:#0d0d0d}
+#dd.sheet{inset:auto 0 0 0;width:100%;max-width:none;max-height:75dvh;border-width:1px 0 0;border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));animation:up .18s ease-out}#dd.sheet::backdrop{background:#0009}#dd.sheet [data-i]{min-height:52px;font-size:17px}#dd.sheet .cg button{min-height:46px;font-size:17px}#dd.sheet .ch button{width:48px;min-height:48px}.ph{font-size:14px;font-weight:600;color:var(--mute);padding:2px 12px 8px}@keyframes up{from{transform:translateY(40%);opacity:0}}
+#tip{position:fixed;inset:auto;margin:0;padding:6px 10px;border:0;border-radius:8px;background:var(--dk);color:var(--dkt);box-shadow:0 0 0 1px var(--dkl),0 4px 16px #0005;font-size:13px;font-weight:600;pointer-events:none;max-width:260px}
 .stp{display:inline-flex;align-items:stretch;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}.stp input{width:54px!important;min-height:42px;padding:0!important;border:0;border-radius:0;text-align:center!important}.stp button{min-height:42px;width:42px;padding:0;border-radius:0;font-size:20px}.stp:focus-within{border-color:var(--ink)}.stp :focus-visible{outline-offset:-3px}
 :focus-visible{outline:3px solid var(--v);outline-offset:2px}
 [hidden]{display:none!important}
@@ -69,7 +82,7 @@ label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:500}
  <div class="top">
   <div class="brand"><h1>Budget tracker</h1><span id="sync"><i></i><span>Connecting…</span></span><button id="lockb" class="lkb">Lock</button></div>
   <div class="rt"><div class="mon" id="mon"><button id="prev" aria-label="Previous month">‹</button><b id="mlabel">—</b><button id="next" aria-label="Next month">›</button></div>
-  <a id="meb" href="#/me" data-go="me" aria-label="My account" title="My account"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6.5 8-6.5s7 2 8 6.5"/></svg></a></div>
+  <a id="meb" href="#/me" data-go="me" aria-label="My account" data-tip="My account"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6.5 8-6.5s7 2 8 6.5"/></svg></a></div>
  </div>
 </div></header>
 <nav id="nv" aria-label="Main"><div>
@@ -131,7 +144,7 @@ label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:500}
 @media(max-width:600px){#add{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:92dvh}}#add .mute,#add label{color:var(--dkm)}
 .rrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}.rrow b{flex:1 1 0}.rrow .m{font-size:14px;flex-basis:100%;order:3}.rrow.off{opacity:.5}
 .rrow button{min-height:36px;font-size:14px}
-#add input,#add select,#lock .pw input{background:var(--dkf);border-color:var(--dkl);color:var(--dkt)}#add select option{background:#1d1613;color:var(--dkt)}
+#add input,#add select,#lock input:not([type=checkbox]){background:var(--dkf);border-color:var(--dkl);color:var(--dkt)}#add select option{background:#1d1613;color:var(--dkt)}
 .tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:20px}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:none}.tabs button{background:var(--dkf);color:var(--dkt)}.tabs button[aria-selected=true]{background:var(--dkt);color:#0d0d0d}
 .frm{display:none;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;align-items:end}.frm.on{display:grid}
 .frm .wide{grid-column:span 2}@media(max-width:600px){.frm{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.frm .acts button{flex:1}}
@@ -266,7 +279,7 @@ tr[data-ed]{cursor:pointer}tr[data-ed]:hover td{background:color-mix(in srgb,var
  </div>
  <form class="frm on" id="f-exp" autocomplete="off">
   <label>Date<input type="date" id="e-date"></label>
-  <label class="wide">Description<input id="e-desc" list="e-hist" placeholder="Rent, groceries, Roth IRA…"></label>
+  <label class="wide">Description<input id="e-desc" data-list="e-hist" role="combobox" aria-autocomplete="list" placeholder="Rent, groceries, Roth IRA…"></label>
   <label>Amount<input id="e-amt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label>
   <label>Bucket<select id="e-cat"><option value="needs">Needs</option><option value="wants">Wants</option><option value="savings">Savings</option><option value="invest">Investments</option><option value="xfer">Transfer / card payment</option></select></label>
   <label>Paid from<select id="e-from"></select></label>
@@ -367,7 +380,7 @@ tr[data-ed]{cursor:pointer}tr[data-ed]:hover td{background:color-mix(in srgb,var
  <div class="row"><button class="pri" id="bk-dl">Download backup</button><button id="bk-cp">Copy backup text</button></div>
  <textarea id="bk-x" readonly hidden aria-label="Backup text" spellcheck="false"></textarea>
  <hr><b>Restore</b>
- <label>Backup file<input id="bk-f" type="file" accept=".json,application/json,text/plain"></label>
+ <label class="fil"><span>Backup file</span><input class="vh" id="bk-f" type="file" accept=".json,application/json,text/plain"><span class="fb">Choose file</span><span class="fn" id="bk-fn">No file chosen</span></label>
  <label>…or paste backup text<textarea id="bk-t" spellcheck="false"></textarea></label>
  <label>Passphrase used for that backup<input id="bk-p" type="password" autocomplete="current-password"></label>
  <p class="mute" style="font-size:14px">Restoring adds back anything missing and overwrites entries that exist in both. Nothing else is removed.</p><p class="err" id="bk-e"></p>

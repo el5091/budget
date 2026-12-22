@@ -145,7 +145,7 @@ async function saveFile(name,text){const file=new File([text],name,{type:'applic
  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 
 /* show/hide eye on every password box; hides again whenever the box goes away */
-function setEye(b,show){const i=b.previousElementSibling;i.type=show?'text':'password';b.setAttribute('aria-pressed',show);b.setAttribute('aria-label',(show?'Hide ':'Show ')+b.dataset.n);b.title=b.getAttribute('aria-label')}
+function setEye(b,show){const i=b.previousElementSibling;i.type=show?'text':'password';b.setAttribute('aria-pressed',show);b.setAttribute('aria-label',(show?'Hide ':'Show ')+b.dataset.n);b.dataset.tip=b.getAttribute('aria-label')}
 function hidePw(){for(const b of document.querySelectorAll('.eye'))setEye(b,false)}
 for(const i of document.querySelectorAll('input[type=password]')){const name=i.parentElement.textContent.trim(),w=document.createElement('span'),b=document.createElement('button');
  i.setAttribute('aria-label',name);i.spellcheck=false;i.setAttribute('autocapitalize','off');i.setAttribute('autocorrect','off');
@@ -202,7 +202,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function alUI(){const m=alMin();$('#al').value=m;$('#lk-rl').textContent='Stay unlocked on this device'+(m?` until it sits unused for ${{5:'5 minutes',15:'15 minutes',60:'1 hour',1440:'a day'}[m]||m+' minutes'}`:'')}
 $('#al').onchange=()=>{lsS('bt-lock:'+uidk,$('#al').value);alUI();toast('Auto-lock updated for this device')};
 /* the lock screen must be the only thing visible: close every window and empty what was typed or shown in it */
-function hideAll(){ddHide();for(const d of document.querySelectorAll('dialog[open]'))d.close();$('#ed-f').innerHTML='';ed=null;closeSu();suSeen=false;$('#bk-x').value='';$('#toast').classList.remove('show');$('#toast').textContent='';
+function hideAll(){popHide();tipHide();for(const d of document.querySelectorAll('dialog[open]'))d.close();$('#ed-f').innerHTML='';ed=null;closeSu();suSeen=false;$('#bk-x').value='';$('#toast').classList.remove('show');$('#toast').textContent='';
  for(const i of document.querySelectorAll('#add input:not([type=date])'))i.value='';$('#e-hint').textContent=''}
 function lockUI(m,msg){if(m!==null){hideAll();alUI()}hidePw();lkMode=m;stUpd();const on=m!==null;$('#lock').hidden=!on;document.body.classList.toggle('locked',on);if(!on)return;
  $('#au-f').hidden=m!=='auth';$('#lk-cfg').hidden=m!=='config';$('#lk-acct').hidden=!(acct&&m!=='auth'&&m!=='config');
@@ -263,7 +263,8 @@ $('#cp-s').onclick=async()=>{const o=$('#cp-o').value,n=$('#cp-n').value,e=$('#c
 
 /* backup */
 const bkText=async()=>JSON.stringify({app:'budget-tracker-backup',v:1,created:new Date().toISOString(),vault:{v:meta.v,salt:meta.salt,it:meta.it,wk:meta.wk,check:meta.check,kid:meta.kid},data:await seal(S,'backup')});
-$('#bkb').onclick=()=>{$('#bk-x').hidden=true;$('#bk-x').value='';$('#bk-e').textContent='';$('#bk-t').value='';$('#bk-p').value='';$('#bk-f').value='';$('#bk').showModal()};
+$('#bkb').onclick=()=>{$('#bk-x').hidden=true;$('#bk-x').value='';$('#bk-e').textContent='';$('#bk-t').value='';$('#bk-p').value='';$('#bk-f').value='';$('#bk-fn').textContent='No file chosen';$('#bk').showModal()};
+$('#bk-f').onchange=e=>{$('#bk-fn').textContent=e.target.files[0]?e.target.files[0].name:'No file chosen'};
 $('#bk-c').onclick=()=>$('#bk').close();
 $('#bk-dl').onclick=async()=>{try{await saveFile(`budget-backup-${today}.json`,await bkText());setCfg({backup:today});toast('Backup ready — keep the file somewhere safe')}catch(x){$('#bk-e').textContent='The download was cancelled or blocked — try Copy backup text instead.'}};
 $('#bk-cp').onclick=async()=>{const t=await bkText(),x=$('#bk-x');x.value=t;x.hidden=false;x.focus();x.select();setCfg({backup:today});
@@ -335,27 +336,62 @@ function drawSk(){const svg=$('#sk'),w=Math.max(280,svg.clientWidth||600);let M=
  svg.setAttribute('viewBox',`0 0 ${w} ${H}`);svg.style.height=H+'px';
  svg.innerHTML=`<defs><pattern id="hat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--g)"/><rect width="2.5" height="6" fill="var(--bg)"/></pattern></defs>${p}${r}`}
 
-/* dropdowns — the real <select> stays in charge (value, labels, keyboard focus); with a mouse or keyboard our own list opens
-   instead of the browser's. On touch the phone's own picker opens, which is easier to use there. */
-let ddS=null,ddI=0,ddTouch=false,ddKey='',ddKeyT=0;const dd=document.createElement('div');dd.id='dd';dd.setAttribute('role','listbox');dd.setAttribute('popover','manual');
-function ddShow(s){if(s.disabled||!s.options.length)return;ddHide();ddS=s;(s.closest('dialog')||document.body).append(dd); // inside an open window, or it could not be clicked
- dd.className=s.closest('#add')?'dk':'';dd.innerHTML=[...s.options].map((o,i)=>`<div role="option" id="dd-${i}" data-i="${i}" aria-selected="${o.selected}">${esc(o.textContent)}</div>`).join('');
- if(dd.showPopover)dd.showPopover();s.setAttribute('aria-expanded','true');s.setAttribute('aria-controls','dd');
- const r=s.getBoundingClientRect(),below=innerHeight-r.bottom-14,above=r.top-14,h=dd.scrollHeight+2,up=h>below&&above>below;dd.style.minWidth=r.width+'px';dd.style.maxHeight=Math.min(320,up?above:below)+'px';
- dd.style.left=Math.max(8,Math.min(r.left,innerWidth-dd.offsetWidth-8))+'px';dd.style.top=(up?r.top-6-dd.offsetHeight:r.bottom+6)+'px';ddAt(Math.max(0,s.selectedIndex))}
-function ddAt(i){ddI=i;for(const o of dd.children)o.classList.toggle('at',+o.dataset.i===i);const o=dd.children[i];if(o){o.scrollIntoView({block:'nearest'});ddS.setAttribute('aria-activedescendant',o.id)}}
-function ddHide(){if(!ddS)return;for(const a of ['aria-expanded','aria-controls','aria-activedescendant'])ddS.removeAttribute(a);ddS=null;try{dd.hidePopover()}catch(e){}dd.innerHTML='';dd.remove()}
-function ddPick(i){const s=ddS;ddHide();if(!s||!s.options[i]||s.selectedIndex===i)return;s.selectedIndex=i;for(const t of ['input','change'])s.dispatchEvent(new Event(t,{bubbles:true}))}
-document.addEventListener('pointerdown',e=>{ddTouch=e.pointerType==='touch';if(ddS&&!dd.contains(e.target)&&e.target!==ddS)ddHide()},true);
-document.addEventListener('mousedown',e=>{const s=e.target.closest('select');if(!s||ddTouch||e.button)return;e.preventDefault();s.focus();if(ddS===s)ddHide();else ddShow(s)});
-dd.addEventListener('mousedown',e=>e.preventDefault());dd.addEventListener('click',e=>{const o=e.target.closest('[data-i]');if(o)ddPick(+o.dataset.i)});
-dd.addEventListener('mousemove',e=>{const o=e.target.closest('[data-i]');if(o&&+o.dataset.i!==ddI)ddAt(+o.dataset.i)});
-document.addEventListener('keydown',e=>{if(e.target.tagName!=='SELECT')return;const k=e.key;
- if(!ddS){if(k==='Enter'||k===' '||k==='F4'||(e.altKey&&(k==='ArrowDown'||k==='ArrowUp'))){e.preventDefault();ddShow(e.target)}return}
- const n=dd.children.length;if(k==='Tab')return ddHide();e.preventDefault();e.stopPropagation();
- if(k==='Escape')ddHide();else if(k==='Enter'||k===' ')ddPick(ddI);else if(k==='ArrowDown')ddAt(Math.min(n-1,ddI+1));else if(k==='ArrowUp')ddAt(Math.max(0,ddI-1));else if(k==='Home')ddAt(0);else if(k==='End')ddAt(n-1);
- else if(k.length===1){ddKey=Date.now()-ddKeyT>800?k:ddKey+k;ddKeyT=Date.now();const i=[...dd.children].findIndex(o=>o.textContent.toLowerCase().startsWith(ddKey.toLowerCase()));if(i>=0)ddAt(i)}});
-document.addEventListener('focusout',e=>{if(e.target===ddS)ddHide()});addEventListener('resize',ddHide);document.addEventListener('scroll',e=>{if(e.target!==dd)ddHide()},true);
+/* our own lists, calendar and suggestions — the real <select> / <input type=date> stays in charge of the value, label and
+   typing; #dd is drawn over it. On touch it slides up from the bottom, and those controls ignore direct taps (see the CSS)
+   so the phone never opens its own picker. */
+let pS=null,pK='',pY=0,pI=0,pM='',ddKey='',ddKeyT=0,mute=false,swallow=false;const coarse=matchMedia('(pointer:coarse)'),PICK='select,input[type=date]';
+const dd=document.createElement('div');dd.id='dd';dd.setAttribute('popover','manual');
+const popName=s=>{const l=s.closest('label');return s.getAttribute('aria-label')||(l?(l.firstElementChild!==s?l.firstElementChild:l.firstChild).textContent:'')};
+const longD=s=>{const d=pd(s);return `${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getDay()]}, ${dlab(s)}, ${d.getFullYear()}`};
+function popShow(s,k){if(s.disabled||s.readOnly||(k==='sel'&&!s.options.length))return;popHide();pS=s;pK=k;pY=s.getBoundingClientRect().top;(s.closest('dialog')||document.body).append(dd); // inside an open window, or it could not be tapped
+ const sheet=coarse.matches&&k!=='sug';dd.className=k+(s.closest('#add')?' dk':'')+(sheet?' sheet':'');dd.setAttribute('role',k==='cal'?'dialog':'listbox');dd.setAttribute('aria-label',popName(s));
+ if(k==='cal'){pI=s.value||today;pM=pI.slice(0,7)}else pI=k==='sel'?Math.max(0,s.selectedIndex):-1;
+ popDraw();if(dd.showPopover)dd.showPopover();s.setAttribute('aria-expanded','true');s.setAttribute('aria-controls','dd');if(sheet&&document.activeElement)document.activeElement.blur();popPlace();if(k!=='cal')popAt(pI)}
+function popPlace(){dd.removeAttribute('style');if(dd.classList.contains('sheet'))return;
+ const r=pS.getBoundingClientRect(),below=innerHeight-r.bottom-14,above=r.top-14;if(pK!=='cal')dd.style.minWidth=r.width+'px';const h=dd.scrollHeight+2,up=h>below&&above>below;
+ dd.style.maxHeight=pK==='cal'?'none':Math.min(320,up?above:below)+'px';dd.style.left=Math.max(8,Math.min(r.left,innerWidth-dd.offsetWidth-8))+'px';dd.style.top=Math.max(8,Math.min(innerHeight-dd.offsetHeight-8,up?r.top-6-dd.offsetHeight:r.bottom+6))+'px'}
+const sugs=()=>{const q=pS.value.trim().toLowerCase();return q?[...new Set([...$('#'+pS.dataset.list).options].map(o=>o.value))].filter(v=>v.toLowerCase().includes(q)&&v.toLowerCase()!==q).slice(-6).reverse():[]};
+function popDraw(){const head=dd.classList.contains('sheet')&&pK==='sel'?`<p class="ph">${esc(popName(pS))}</p>`:'';
+ if(pK!=='cal'){dd.innerHTML=head+(pK==='sel'?[...pS.options].map(o=>[o.textContent,o.selected]):sugs().map(v=>[v,false])).map(([t,on],i)=>`<div role="option" id="dd-${i}" data-i="${i}" aria-selected="${on}">${esc(t)}</div>`).join('');return}
+ const [y,m]=pM.split('-').map(Number),n=new Date(y,m,0).getDate(),lead=new Date(y,m-1,1).getDay(),min=pS.min||'',off=d=>min&&d<min,cells=[];
+ for(let i=1-lead;i<=n||(i-1+lead)%7;i++)cells.push(ymd(new Date(y,m-1,i)));
+ dd.innerHTML=`<div class="ch"><button type="button" data-cm="-1" tabindex="-1" aria-label="Previous month">‹</button><b aria-live="polite">${MN[m-1]} ${y}</b><button type="button" data-cm="1" tabindex="-1" aria-label="Next month">›</button></div><div class="cg">${['S','M','T','W','T','F','S'].map(d=>`<span aria-hidden="true">${d}</span>`).join('')}${cells.map(d=>`<button type="button" tabindex="-1" data-d="${d}" id="dd-${d}" class="${d.slice(0,7)!==pM?'out ':''}${d===today?'now ':''}${d===pI?'at':''}" aria-label="${longD(d)}" aria-pressed="${d===pS.value}"${off(d)?' disabled':''}>${+d.slice(8)}</button>`).join('')}</div><div class="cf"><button type="button" tabindex="-1" data-d="${today}"${off(today)?' disabled':''}>Today</button></div>`;
+ pS.setAttribute('aria-activedescendant','dd-'+pI)}
+function popAt(i){pI=i;const L=[...dd.querySelectorAll('[data-i]')];L.forEach((o,j)=>o.classList.toggle('at',j===i));if(L[i]){L[i].scrollIntoView({block:'nearest'});pS.setAttribute('aria-activedescendant',L[i].id)}}
+function calAt(d){if(pS.min&&d<pS.min)d=pS.min;pI=d;pM=d.slice(0,7);popDraw()}
+function popHide(){if(!pS)return;for(const a of ['aria-expanded','aria-controls','aria-activedescendant'])pS.removeAttribute(a);pS=null;try{dd.hidePopover()}catch(e){}dd.innerHTML='';dd.remove()}
+function popPick(v){const s=pS,k=pK;if(k==='sug')v=dd.querySelector(`[data-i="${v}"]`).textContent;popHide();if(!s||(k==='sel'?s.selectedIndex===v:s.value===v))return;
+ if(k==='sel')s.selectedIndex=v;else s.value=v;mute=true;for(const t of ['input','change'])s.dispatchEvent(new Event(t,{bubbles:true}));mute=false}
+document.addEventListener('pointerdown',e=>{swallow=false;if(pS&&!dd.contains(e.target)&&e.target!==pS){swallow=dd.classList.contains('sheet');popHide()}},true);
+document.addEventListener('mousedown',e=>{if(swallow){e.preventDefault();e.stopPropagation()}},true); // or the window behind would take it as a tap outside itself
+document.addEventListener('mousedown',e=>{if(coarse.matches||e.button)return;const s=e.target.closest(PICK);if(!s)return;
+ if(s.tagName==='SELECT'){e.preventDefault();s.focus();if(pS===s)popHide();else popShow(s,'sel')}else if(pS!==s)popShow(s,'cal')});
+document.addEventListener('click',e=>{if(swallow){swallow=false;e.preventDefault();e.stopPropagation();return} // the tap that closed a sheet does nothing else
+ if(!coarse.matches){if(e.target.matches('input[type=date]'))e.preventDefault();return}
+ if(dd.contains(e.target))return;const l=e.target.closest('label');let c=l&&l.control&&l.control.matches(PICK)?l.control:null;
+ if(!c&&!l)c=[...e.target.querySelectorAll(PICK)].find(x=>{const r=x.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom});
+ if(c){e.preventDefault();e.stopPropagation();popShow(c,c.tagName==='SELECT'?'sel':'cal')}},true);
+dd.addEventListener('mousedown',e=>e.preventDefault());
+dd.addEventListener('click',e=>{const m=e.target.closest('[data-cm]'),d=e.target.closest('[data-d]'),o=e.target.closest('[data-i]');if(m){pM=mAdd(pM,+m.dataset.cm);popDraw()}else if(d)popPick(d.dataset.d);else if(o)popPick(+o.dataset.i)});
+dd.addEventListener('mousemove',e=>{const o=e.target.closest('[data-i]');if(o&&+o.dataset.i!==pI)popAt(+o.dataset.i)});
+document.addEventListener('input',e=>{const t=e.target;if(mute)return;if(t.dataset&&t.dataset.list){popHide();pS=t;const any=sugs().length;pS=null;if(any)popShow(t,'sug')}else if(t===pS&&pK==='cal'&&t.value)calAt(t.value)});
+document.addEventListener('keydown',e=>{const t=e.target,k=e.key;if(e.defaultPrevented||!t.matches)return;
+ if(!pS){if(!t.matches(PICK))return;const sel=t.tagName==='SELECT';if(k===' '||k==='F4'||(sel&&k==='Enter')||(e.altKey&&(k==='ArrowDown'||k==='ArrowUp'))){e.preventDefault();e.stopPropagation();popShow(t,sel?'sel':'cal')}return}
+ const stop=()=>{e.preventDefault();e.stopPropagation()};if(k==='Tab')return popHide();if(k==='Escape'){stop();return popHide()}
+ if(pK==='cal'){const mv={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[k];if(mv){stop();calAt(addD(pI,mv))}else if(k==='PageUp'||k==='PageDown'){stop();const mo=mAdd(pI.slice(0,7),k==='PageUp'?-1:1);calAt([mo+pI.slice(7),mEnd(mo)].sort()[0])}else if(k==='Enter'||k===' '){stop();popPick(pI)}return}
+ const n=dd.querySelectorAll('[data-i]').length;if(k==='ArrowDown'){stop();popAt(Math.min(n-1,pI+1))}else if(k==='ArrowUp'){stop();popAt(Math.max(0,pI-1))}
+ else if(k==='Enter'){if(pI<0)return popHide();stop();popPick(pI)}
+ else if(pK==='sel'){stop();if(k===' ')popPick(pI);else if(k==='Home')popAt(0);else if(k==='End')popAt(n-1);
+  else if(k.length===1){ddKey=Date.now()-ddKeyT>800?k:ddKey+k;ddKeyT=Date.now();const i=[...dd.querySelectorAll('[data-i]')].findIndex(o=>o.textContent.toLowerCase().startsWith(ddKey.toLowerCase()));if(i>=0)popAt(i)}}},true);
+document.addEventListener('focusout',e=>{if(e.target===pS&&!dd.classList.contains('sheet'))popHide()});
+addEventListener('resize',()=>{if(pS&&pK!=='sug')popHide()});document.addEventListener('scroll',e=>{if(pS&&!dd.contains(e.target)&&!dd.classList.contains('sheet')&&Math.abs(pS.getBoundingClientRect().top-pY)>1)popHide()},true); // only if the box itself moved, not the page behind a window
+
+/* tooltips — anything with data-tip */
+const tip=document.createElement('div');tip.id='tip';tip.setAttribute('popover','manual');tip.setAttribute('aria-hidden','true');document.body.append(tip);
+function tipHide(){tip.textContent='';try{tip.hidePopover()}catch(e){}}
+function tipFor(t){const o=t.closest&&t.closest('[data-tip]');if(!o||coarse.matches)return tipHide();tip.textContent=o.dataset.tip;if(!tip.showPopover)return;tip.showPopover();const r=o.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+ tip.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';tip.style.top=(r.top-h-8<8?r.bottom+8:r.top-h-8)+'px'}
+document.addEventListener('mouseover',e=>tipFor(e.target));document.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible'))tipFor(e.target)});for(const ev of ['pointerdown','focusout','scroll'])document.addEventListener(ev,tipHide,true);
 
 /* − / + for targets: 5 points of a percent target, $10 of a flat one */
 const stepper=(attrs,name)=>`<span class="stp"><button type="button" data-stp="-1" aria-label="Less for ${name}">−</button><input type="number" min="0" step="1" inputmode="decimal" ${attrs}><button type="button" data-stp="1" aria-label="More for ${name}">+</button></span>`;
@@ -417,8 +453,8 @@ function drawTr(){const D=trData(),a=$('#tr-nw'),b=$('#tr-sp');
  {const w=Math.max(280,b.clientWidth||500),h=240,pl=52;let hi,st;[,hi,st]=scale(0,Math.max(1,...D.map(x=>Math.max(x.sp,x.n)))*1.05);
   const step=(w-pl)/D.length,bw=Math.min(40,step*.6),X=i=>pl+step*i+step/2,Y=v=>h-24-v/hi*(h-44);
   b.setAttribute('viewBox',`0 0 ${w} ${h}`);b.style.height=h+'px';
-  b.innerHTML=axis(w,h,pl,0,hi,st)+D.map((x,i)=>{let y=h-24,s='';for(const c of CATS){const v=x.by[c.k];if(!v)continue;const hh=v/hi*(h-44);y-=hh;s+=`<rect x="${X(i)-bw/2}" y="${y}" width="${bw}" height="${Math.max(1,hh-1)}" fill="${c.c}"><title>${MN[+x.mo.slice(5)-1]} ${c.n}: ${m0(v)}</title></rect>`}
-   return s+(x.n?`<circle cx="${X(i)}" cy="${Y(x.n)}" r="5" fill="var(--bg)" stroke="var(--ink)" stroke-width="2.5"><title>Take-home ${m0(x.n)}</title></circle>`:'')+`<text x="${X(i)}" y="${h-4}" text-anchor="middle" class="ax">${lbl(x,i,D.length)}</text>`}).join('')}}
+  b.innerHTML=axis(w,h,pl,0,hi,st)+D.map((x,i)=>{let y=h-24,s='';for(const c of CATS){const v=x.by[c.k];if(!v)continue;const hh=v/hi*(h-44);y-=hh;s+=`<rect x="${X(i)-bw/2}" y="${y}" width="${bw}" height="${Math.max(1,hh-1)}" fill="${c.c}" data-tip="${MN[+x.mo.slice(5)-1]} ${c.n}: ${m0(v)}"/>`}
+   return s+(x.n?`<circle cx="${X(i)}" cy="${Y(x.n)}" r="5" fill="var(--bg)" stroke="var(--ink)" stroke-width="2.5" data-tip="Take-home ${m0(x.n)}"/>`:'')+`<text x="${X(i)}" y="${h-4}" text-anchor="middle" class="ax">${lbl(x,i,D.length)}</text>`}).join('')}}
 document.querySelectorAll('.rng button').forEach(b=>b.onclick=()=>{trR=+b.dataset.r;document.querySelectorAll('.rng button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawTr()});
 
 /* accounts */
@@ -427,7 +463,7 @@ function setOpts(s,html){if(s.dataset.h!==html){s.dataset.h=html;s.innerHTML=htm
 function fillSel(s,list,none,def){const v=s.value;setOpts(s,`<option value="">${none}</option>`+list.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join(''));const want=v&&list.some(a=>a.id===v)?v:(!s.dataset.t&&def)||'';if(s.value!==want)s.value=want}
 function drawAc(){const A=S.acct.map(a=>({...a,b:bal(a)})).sort((x,y)=>(TR[x.type]??5)-(TR[y.type]??5)||String(x.name).localeCompare(String(y.name))),as=A.filter(a=>!isL(a)),li=A.filter(isL),pos=as.filter(a=>a.b>0),tp=sum(pos,'b'),debt=sum(li,'b');
  $('#k-nw').textContent=(sum(as,'b')-debt<0?'−':'')+m0(Math.abs(sum(as,'b')-debt));
- $('#alloc').innerHTML=pos.map(a=>`<div title="${esc(a.name)}" style="width:${a.b/tp*100}%;background:${(TY[a.type]||TY.other)[1]};border-right:2px solid var(--soft)"></div>`).join('');
+ $('#alloc').innerHTML=pos.map(a=>`<div data-tip="${esc(a.name)} · ${m0(a.b)}" style="width:${a.b/tp*100}%;background:${(TY[a.type]||TY.other)[1]};border-right:2px solid var(--soft)"></div>`).join('');
  const bt={};for(const a of pos)bt[a.type]=(bt[a.type]||0)+a.b;
  $('#alab').innerHTML=Object.entries(bt).map(([t,v])=>`<span class="chip">${sw(t)}${(TY[t]||TY.other)[0]} ${m0(v)} · ${Math.round(v/tp*100)}%</span>`).join('')+(li.length?`<span class="chip" style="color:var(--v)">${sw('credit')}Debts −${m0(debt)}</span>`:'');
  setH($('#cards'),A.length?A.map(a=>{const l=isL(a),inM2=d=>inM(d);

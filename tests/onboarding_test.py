@@ -73,6 +73,15 @@ try:
     W(800);fr=go();until("document.querySelector('#lock').hidden");W(1000);ck('nothing pops up next time',[is_open('#su'),is_open('#tour')],[False,False])
     page.click('[data-go=me]');page.set_viewport_size({'width':320,'height':568});page.click('#me-tour');ck('tour can be replayed',is_open('#tour'),True)
     ck('first target in view on a small phone',J("(()=>{const s=document.querySelector('#tour-s').getBoundingClientRect(),c=document.querySelector('#tour-c').getBoundingClientRect();return s.top>=0&&s.bottom<=innerHeight&&c.top>=0&&c.bottom<=innerHeight&&(c.bottom<=s.top||c.top>=s.bottom)})()"),True);page.click('#tour-x')
+    # a phone: our sheets, never the system pickers
+    ph=br.new_context(viewport={'width':390,'height':760},has_touch=True,is_mobile=True);ph.set_default_timeout(5000);m=ph.new_page();m.on('pageerror',lambda e:errs.append('phone '+str(e)[:300]))
+    m.goto('http://localhost:8080/');m.wait_for_selector('#au-e');m.fill('#au-e','new@example.com');m.fill('#au-p','account password');m.tap('#au-go');m.wait_for_selector('#lk-p1',state='visible');m.fill('#lk-p1','test pass one');m.tap('#lk-go');m.wait_for_selector('#lock',state='hidden');m.wait_for_timeout(900)
+    def tapc(sel):
+      m.locator(sel).scroll_into_view_if_needed();b=m.locator(sel).bounding_box();m.touchscreen.tap(b['x']+b['width']/2,b['y']+b['height']/2);m.wait_for_timeout(350)
+    pop=lambda: m.evaluate("(()=>{const d=document.querySelector('#dd');if(!d)return null;const r=d.getBoundingClientRect();return [d.className.includes('sheet'),Math.round(innerHeight-r.bottom),Math.round(r.width)]})()")
+    m.tap('#nv-add');tapc('#e-cat');ck('phone dropdown is a bottom sheet',pop(),[True,0,390]);m.tap('#dd [data-i="1"]');ck('phone picks from the sheet',[m.input_value('#e-cat'),pop()],['wants',None])
+    tapc('#e-date');ck('phone calendar is a sheet',pop(),[True,0,390]);m.tap('#dd [data-cm="-1"]');lab=m.text_content('#dd .ch b');m.touchscreen.tap(195,60);m.wait_for_timeout(350);ck('tap outside closes only the sheet',[pop(),m.evaluate("document.querySelector('#add').open")],[None,True])
+    m.tap('#add-x');m.tap('#meb');tapc('#al');ck('setting outside a label opens too',pop(),[True,0,390]);m.tap('#dd [data-i="1"]');ck('auto-lock changed from the sheet',m.evaluate("document.querySelector('#al').value"),'15');ph.close()
     ck('no script or page errors',errs,[])
     print(f"\nRESULT {P} passed, {F} failed");[print(' -',f) for f in fails];print('errors:',errs[:5])
 finally:

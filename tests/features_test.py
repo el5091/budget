@@ -204,10 +204,23 @@ try:
     page.press('#e-cat','Space');page.keyboard.type('inv');page.keyboard.press('Enter');ck('typing jumps to a match',J("document.querySelector('#e-cat').value"),'invest')
     page.press('#e-cat','Enter');page.keyboard.press('Escape');ck('Escape closes only the list',[opts(),J("document.querySelector('#add').open")],[[],True])
     page.click('#e-cat');page.click('#add-h');ck('clicking away closes the list',opts(),[])
-    ck('touch keeps the phone picker',J("(()=>{const s=document.querySelector('#e-cat');s.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'touch'}));const m=new MouseEvent('mousedown',{bubbles:true,cancelable:true});s.dispatchEvent(m);return m.defaultPrevented||!!document.querySelector('#dd')})()"),False)
+    # calendar
+    dv=lambda i='#e-date': fr.input_value(i)
+    setv('#e-date','2026-03-15');page.click('#e-date');ck('calendar opens on the right month',[V('#dd .ch b'),V('#dd [aria-pressed=true]')],['Mar 2026','15'])
+    page.click('#dd [data-d="2026-03-20"]');ck('picks a day and closes',[dv(),J("!!document.querySelector('#dd')")],['2026-03-20',False])
+    page.press('#e-date','Alt+ArrowDown');page.keyboard.press('ArrowDown');page.keyboard.press('ArrowRight');page.keyboard.press('PageUp');page.keyboard.press('Enter');ck('keyboard moves by week, day, month',dv(),'2026-02-28')
+    page.click('#e-date');page.click('#dd [data-cm="-1"]');page.click('#dd [data-cm="-1"]');ck('months cross the year',V('#dd .ch b'),'Dec 2025');page.click('#dd .cf button');ck('Today button',dv(),today)
+    page.click('#e-date');page.keyboard.press('Escape');ck('Escape leaves the window open',[J("!!document.querySelector('#dd')"),J("document.querySelector('#add').open")],[False,True])
+    page.click('#e-date');J("(()=>{const y=scrollY;scrollBy(0,80);if(scrollY===y)scrollBy(0,-80)})()");W(250);ck('page scrolling behind keeps the calendar open',J("!!document.querySelector('#dd')"),True);page.keyboard.press('Escape')
+    # suggestions from past entries
+    page.fill('#e-desc','');page.click('#e-desc');page.keyboard.type('net');ck('suggests past entries',opts(),['Netflix']);page.keyboard.press('ArrowDown');page.keyboard.press('Enter');ck('suggestion fills the form',[fr.input_value('#e-desc'),opts(),J("document.querySelector('#add').open")],['Netflix',[],True])
+    # nothing left for the browser to draw
+    ck('no browser tooltips or suggestion lists',J("document.querySelectorAll('[title],svg title,[list]').length"),0)
+    ck('checkbox, select, date and number are ours',J("['#lk-rem','#e-cat','#e-date','#e-amt'].map(s=>getComputedStyle(document.querySelector(s)).appearance)"),['none','none','none','textfield'])
     page.click('#e-from');ck('list holds account names',len(opts())>1,True);T('#lockf');W(300);ck('lock empties the list',J("!!document.querySelector('#dd')"),False)
     fr.fill('#lk-p1','test pass two');T('#lk-go');until("document.querySelector('#lock').hidden");W(500)
     view('plan');tv=lambda: J("document.querySelector('#t-wants').value");b4=float(tv());page.click('[aria-label="More for Wants"]');W(400);up=float(tv());page.click('[aria-label="Less for Wants"]');W(400);ck('target steps up and back',[up-b4,float(tv())-b4],[5.0,0.0]);view('overview')
+    page.hover('#meb');ck('our tooltip',V('#tip'),'My account');page.mouse.move(5,400)
     # auto-lock, and nothing left on top of the lock screen
     age=lambda h: J("h=>{const k=Object.keys(localStorage).find(k=>k.startsWith('bt-seen:'));localStorage.setItem(k,Date.now()-h*36e5)}",h)
     J("document.querySelector('#ov-r .rc').click()");ck('edit window open',J("document.querySelector('#ed').open"),True)
