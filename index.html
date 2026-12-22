@@ -85,9 +85,13 @@ label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:500}
 #sk{width:100%;display:block;overflow:visible}
 .sk-n{font:600 13px "Instrument Sans",sans-serif;fill:var(--ink)}.sk-v{font:800 15px "Sofia Sans Condensed",sans-serif;fill:var(--ink)}.sk-n,.sk-v{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
 #ske{position:absolute;inset:0;margin:auto;height:fit-content;width:min(300px,86%);text-align:center;background:var(--bg);border-radius:12px;padding:14px 18px;font-weight:600;box-shadow:0 2px 14px #0002;z-index:1}
-#empty{display:none;margin-top:24px;padding:20px;border-radius:14px;background:var(--soft);gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}#empty.show{display:flex}
+#chk{background:var(--soft);border-radius:16px;padding:20px;margin-bottom:36px}#chk .hd{margin-bottom:12px;align-items:center}#chk h2{font-size:28px}
+#chk-l{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}#chk-l button{display:flex;align-items:center;gap:10px;text-align:left;background:var(--bg);padding:0 14px;min-height:48px}#chk-l i{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--g);display:grid;place-items:center;font:700 13px/1 sans-serif}#chk-l button:disabled{color:var(--mute);cursor:default}#chk-l button:disabled i{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+#empty{display:none;margin-top:12px;gap:4px 14px;align-items:center;flex-wrap:wrap;font-size:14px}#empty.show{display:flex}.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style>
 <section class="band" id="flow"><div class="wrap">
+ <div id="chk" hidden><div class="hd"><div><h2>Get started</h2><p class="mute" id="chk-n"></p></div><div class="row" style="display:flex;gap:16px"><button class="sg" id="chk-tour">Show me around</button><button class="sg" id="chk-hide">Hide</button></div></div>
+  <div id="chk-l"></div><div id="empty"><span class="mute">Just looking?</span><button class="sg" id="sample">Load sample data</button></div></div>
  <div class="hero">
   <div>
    <p class="mute">Net worth across accounts</p>
@@ -101,7 +105,6 @@ label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:500}
   </div>
   <figure style="margin:0;position:relative"><p id="ske" hidden></p><svg id="sk" role="img" aria-label="Money flow this month from gross pay through taxes into spending buckets"></svg></figure>
  </div>
- <div id="empty"><p><b>Nothing logged yet.</b> <span class="mute">Add your accounts first, then paychecks and expenses — or load sample data to see it working.</span></p><button class="pri" id="sample">Load sample data</button></div>
 </div></section>
 <style>
 .ov{display:grid;grid-template-columns:minmax(0,1fr);gap:40px}@media(min-width:900px){.ov{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px}}
@@ -239,6 +242,9 @@ tr[data-ed]{cursor:pointer}tr[data-ed]:hover td{background:color-mix(in srgb,var
   <div class="set"><div><b>Backup &amp; restore</b><p class="mute" id="me-bk"></p></div><button id="bkb">Backup &amp; restore</button></div>
   <p class="mute" id="store">Encrypted on your device before it syncs.</p>
  </div>
+ <div><h3>Help</h3>
+  <div class="set"><div><b>Quick tour</b><p class="mute">Five short pointers to what is where.</p></div><button id="me-tour">Show me around</button></div>
+ </div>
  <div><h3>This device</h3>
   <div class="set"><div><b>Sign out</b><p class="mute">Removes the budget from this device. It stays on your sync server and your other devices.</p></div><button id="sob">Sign out</button></div>
  </div>
@@ -330,6 +336,19 @@ tr[data-ed]{cursor:pointer}tr[data-ed]:hover td{background:color-mix(in srgb,var
 </div></div>
 <dialog id="ed"><div class="dg"><h2 id="ed-t">Edit</h2><div class="edf" id="ed-f"></div><p class="mute" id="ed-n" style="font-size:14px"></p><p class="err" id="ed-e"></p>
  <div class="row"><button class="pri" id="ed-s">Save</button><button id="ed-c">Cancel</button><button id="ed-d" class="dang">Delete</button></div></div></dialog>
+<style>
+#su{width:min(640px,100vw - 24px)}#su .top2{display:flex;justify-content:space-between;align-items:center}#su-st{grid-template-columns:repeat(3,1fr)}#su-st[data-l="1"] i:first-child{background:currentColor}#su-b{display:grid;gap:10px}
+.sur{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) 36px;gap:10px;align-items:end;padding-bottom:12px;border-bottom:1px solid var(--line)}.sur .x{min-height:44px}
+.sut{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.sut .mute{flex:1;font-size:14px;text-align:right}.sut label{display:flex;align-items:center;gap:6px;font-size:16px;color:var(--ink)}.sut input{width:84px;text-align:right}
+@media(max-width:600px){#su{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}#su h2{font-size:28px}.sur{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.sur label:first-child{grid-column:1/-1;padding-right:46px}.sur{position:relative}.sur .x{position:absolute;right:0;top:21px}.sut .mute{font-size:13px}}
+#tour{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;background:none;border-radius:0;overflow:hidden}#tour::backdrop{background:none}
+#tour-s{position:absolute;border-radius:14px;box-shadow:0 0 0 200vmax #000a;outline:3px solid var(--v)}#tour-c{position:absolute;width:min(330px,100vw - 24px);background:var(--bg);color:var(--ink);border-radius:14px;padding:18px;display:grid;gap:8px}#tour-c h2{font-size:26px}#tour-c .row{margin-top:6px;align-items:center}#tour-x{margin-left:auto}
+</style>
+<dialog id="su" aria-labelledby="su-h"><div class="dg">
+ <div class="top2"><p class="mute" id="su-n"></p><button class="sg" id="su-x">Skip setup</button></div><div class="st" id="su-st" aria-hidden="true"><i></i><i></i><i></i></div>
+ <h2 id="su-h"></h2><p class="mute" id="su-p"></p><div id="su-b"></div><p class="err" id="su-e" role="alert"></p>
+ <div class="row"><button class="pri" id="su-go">Continue</button><button id="su-bk">Back</button><button class="sg" id="su-sk">Skip this step</button></div></div></dialog>
+<dialog id="tour" aria-labelledby="tour-h" aria-describedby="tour-t"><div id="tour-s"></div><div id="tour-c"><p class="mute" id="tour-n" style="font-size:13px"></p><h2 id="tour-h"></h2><p id="tour-t"></p><div class="row"><button class="pri" id="tour-go">Next</button><button id="tour-bk">Back</button><button class="sg" id="tour-x">Skip</button></div></div></dialog>
 <dialog id="cp"><div class="dg"><h2>Change passphrase</h2>
  <input type="text" autocomplete="username" value="Budget tracker" hidden aria-hidden="true">
  <label>Current passphrase<input id="cp-o" type="password" autocomplete="current-password"></label>

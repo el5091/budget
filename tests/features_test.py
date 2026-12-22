@@ -73,6 +73,7 @@ try:
     ck('whole suggestion readable',V('#lk-p1-sv')==s2,True);eye('#lk-p1');ck('hiding it hides the readable copy',[vis('#lk-p1-sv'),V('#lk-p1-sv')],[False,'']);eye('#lk-p1')
     ck('three common words are not strong',rate('#lk-p1','sun moon star') in '12',True)
     fr.fill('#lk-p1','test pass one');fr.fill('#lk-p2','test pass one');T('#lk-go');ck('create passphrase',until("document.querySelector('#lock').hidden"),True)
+    ck('new account is offered setup',until("document.querySelector('#su').open"),True);T('#su-x');W(400);ck('setup can be skipped',J("document.querySelectorAll('dialog[open]').length"),0)
     ck('empty state shown',J("document.querySelector('#empty').classList.contains('show')"),True)
     # B. accounts
     acct('Checking','checking',1000);acct('Savings','savings',5000);acct('Brokerage','invest',2000);acct('Card','credit',200);acct('Loan','loan',3000)

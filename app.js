@@ -202,7 +202,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function alUI(){const m=alMin();$('#al').value=m;$('#lk-rl').textContent='Stay unlocked on this device'+(m?` until it sits unused for ${{5:'5 minutes',15:'15 minutes',60:'1 hour',1440:'a day'}[m]||m+' minutes'}`:'')}
 $('#al').onchange=()=>{lsS('bt-lock:'+uidk,$('#al').value);alUI();toast('Auto-lock updated for this device')};
 /* the lock screen must be the only thing visible: close every window and empty what was typed or shown in it */
-function hideAll(){for(const d of document.querySelectorAll('dialog[open]'))d.close();$('#ed-f').innerHTML='';ed=null;$('#bk-x').value='';$('#toast').classList.remove('show');$('#toast').textContent='';
+function hideAll(){for(const d of document.querySelectorAll('dialog[open]'))d.close();$('#ed-f').innerHTML='';ed=null;closeSu();suSeen=false;$('#bk-x').value='';$('#toast').classList.remove('show');$('#toast').textContent='';
  for(const i of document.querySelectorAll('#add input:not([type=date])'))i.value='';$('#e-hint').textContent=''}
 function lockUI(m,msg){if(m!==null){hideAll();alUI()}hidePw();lkMode=m;stUpd();const on=m!==null;$('#lock').hidden=!on;document.body.classList.toggle('locked',on);if(!on)return;
  $('#au-f').hidden=m!=='auth';$('#lk-cfg').hidden=m!=='config';$('#lk-acct').hidden=!(acct&&m!=='auth'&&m!=='config');
@@ -273,7 +273,8 @@ $('#bk-r').onclick=async()=>{const e=$('#bk-e'),b=$('#bk-r');e.textContent='';le
  let o;try{o=JSON.parse(txt);if(o.app!=='budget-tracker-backup')throw 0}catch(x){return e.textContent='That is not a backup from this tracker.'}
  b.disabled=true;b.textContent='Restoring…';
  try{let d;try{const k=await imp(await unwrap($('#bk-p').value,o.vault));d=await unseal(o.data,'backup',k)}catch(x){return e.textContent='That passphrase does not open this backup.'}
-  let n=0;for(const k in S)for(const it of d[k]||[]){await put(k,it);n++}
+  let n=0;for(const k in S)for(const it of d[k]||[]){if(k==='cfg'&&it.id==='setup'){await setCfg({...it,...getSetup()});continue} // keep this budget's own progress and last-backup date
+   await put(k,it);n++}
   $('#bk').close();toast(`Restored ${n} entries`)}
  finally{b.disabled=false;b.textContent='Restore'}};
 
@@ -438,6 +439,78 @@ function drawOv(M){const T=tgt();
  const R=[...M.P.map(p=>({k:'pay',id:p.id,d:p.date,n:p.src||'Paycheck',s:'Paycheck',a:'+'+money(p.net)})),...S.exp.filter(e=>inM(e.date)).map(e=>({k:'exp',id:e.id,d:e.date,n:e.desc,s:(CNA[e.cat]||CATS[0]).n,a:money(e.amt)}))].sort((x,y)=>y.d.localeCompare(x.d)).slice(0,6);
  setH($('#ov-r'),R.length?R.map(r=>`<div class="rc" data-ed="${r.k}:${esc(r.id)}"><span><b>${esc(r.n)}</b><small>${dlab(r.d)} · ${esc(r.s)}</small></span><span class="num">${r.a}</span></div>`).join(''):'<p class="mute">Nothing logged this month.</p>')}
 
+/* first-time setup — balances, paycheck, targets. Nothing is saved until the end; locking discards the draft. */
+const getSetup=()=>S.cfg.find(x=>x.id==='setup')||{},noData=()=>!S.acct.length&&!S.pay.length&&!S.exp.length&&!S.rec.length&&!S.owed.length;
+const PERMO={weekly:52/12,biweekly:26/12,semi:2,monthly:1};
+let su=null,suSeen=false;
+const suTypes=t=>Object.entries(TY).map(([k,x])=>`<option value="${k}"${k===t?' selected':''}>${x[0]}</option>`).join('');
+const suRow=(name,type)=>({id:nid(),name,type,bal:''});
+function openSu(){suSeen=true;const d=pd(today);d.setDate(d.getDate()+((5-d.getDay()+7)%7||7));const T=tgt();
+ su={step:1,ok:{},rows:[suRow('Checking','checking'),suRow('Savings','savings'),suRow('Credit card','credit')],pay:{net:'',gross:'',freq:'biweekly',next:ymd(d),to:''},t:Object.fromEntries(CATS.map(c=>[c.k,T['m_'+c.k]==='amt'?0:+T[c.k]]))};
+ drawSu();if(!$('#su').open)$('#su').showModal()}
+const suFilled=()=>su.rows.filter(r=>String(r.bal).trim()!=='');
+function suRead(){if(!su)return;
+ if(su.step===1)for(const r of su.rows)for(const f of ['name','type','bal']){const e=document.getElementById(`su-${f}-${r.id}`);if(e)r[f]=e.value}
+ if(su.step===2)for(const f of ['net','gross','freq','next','to'])su.pay[f]=$('#su-'+f).value;
+ if(su.step===3)for(const c of CATS)su.t[c.k]=Math.max(0,+$('#su-t-'+c.k).value||0)}
+function drawSu(){const n=su.step,p=su.pay;$('#su-n').textContent=`Step ${n} of 3`;$('#su-st').dataset.l=n;$('#su-e').textContent='';
+ $('#su-h').textContent=['','What do you have right now?','When do you get paid?','How do you want to split it?'][n];
+ $('#su-p').textContent=['','Enter today’s balances, so your budget starts from real numbers. Leave any you don’t have blank. For cards and loans, enter what you owe.','Your usual paycheck will be added on its own every payday.','Pick a share of your take-home for each bucket. You can change these any time in Plan.'][n];
+ $('#su-x').textContent=n===1?'Skip setup':'Finish now';$('#su-bk').hidden=n===1;$('#su-sk').hidden=n===1;$('#su-go').textContent=n===3?'Finish':'Continue';
+ $('#su-b').innerHTML=n===1?su.rows.map(r=>`<div class="sur"><label>Account<input id="su-name-${r.id}" value="${esc(r.name)}" autocomplete="off"></label><label>Type<select id="su-type-${r.id}" data-su="type">${suTypes(r.type)}</select></label><label><span>${LIAB.has(r.type)?'You owe now':'Balance now'}</span><input id="su-bal-${r.id}" type="number" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(r.bal)}"></label><button type="button" class="x" data-su="rm" data-id="${r.id}" aria-label="Remove ${esc(r.name||'account')}">×</button></div>`).join('')+'<div class="row"><button type="button" data-su="add">Add another account</button><button type="button" class="sg" data-su="restore">I have a backup to restore</button></div>'
+  :n===2?`<div class="edf"><label>Take-home per check<input id="su-net" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" value="${esc(p.net)}"></label><label>Before taxes (optional)<input id="su-gross" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" value="${esc(p.gross)}"></label><label>How often<select id="su-freq">${Object.entries(FREQ).map(([k,x])=>`<option value="${k}"${k===p.freq?' selected':''}>${x}</option>`).join('')}</select></label><label>Next payday<input id="su-next" type="date" min="${addD(today,1)}" value="${esc(p.next)}"></label><label class="full">Goes into<select id="su-to"><option value="">Not tracked</option>${(p.to&&suFilled().some(r=>r.id===p.to)?0:p.to=(suFilled().find(r=>r.type==='checking')||suFilled().find(r=>!LIAB.has(r.type))||{}).id||'',suFilled().filter(r=>!LIAB.has(r.type)).map(r=>`<option value="${r.id}"${r.id===p.to?' selected':''}>${esc(r.name||TY[r.type][0])}</option>`).join(''))}</select></label></div>`
+  :CATS.map(c=>`<div class="sut"><span class="chip"><i style="background:${c.c}"></i>${c.n}</span><span class="mute" id="su-a-${c.k}"></span><label><input id="su-t-${c.k}" type="number" min="0" max="100" step="1" inputmode="decimal" aria-label="${c.n}, percent of take-home" value="${su.t[c.k]}">%</label></div>`).join('')+'<p id="su-sum" class="mute"></p>';
+ if(n===3)suSum();$('#su').scrollTop=0}
+function suSum(){suRead();const t=CATS.reduce((s,c)=>s+su.t[c.k],0),m=su.ok[2]?(+su.pay.net||0)*PERMO[su.pay.freq]:0;
+ for(const c of CATS)$('#su-a-'+c.k).textContent=m?`about ${m0(m*su.t[c.k]/100)} a month`:'';
+ const e=$('#su-sum');e.textContent=t===100?'Adds up to 100%.':`Adds up to ${t}% — ${t<100?`${r2(100-t)}% left to place`:`${r2(t-100)}% too much`}.`;e.className=t===100?'mute':'neg'}
+$('#su-b').addEventListener('input',()=>{if(su&&su.step===3)suSum()});
+$('#su-b').addEventListener('change',e=>{if(su&&e.target.dataset.su==='type')e.target.closest('.sur').querySelectorAll('label span')[0].textContent=LIAB.has(e.target.value)?'You owe now':'Balance now'});
+$('#su-b').addEventListener('click',e=>{const b=e.target.closest('button[data-su]');if(!b)return;suRead();
+ if(b.dataset.su==='add'){su.rows.push(suRow('','checking'));drawSu();$(`#su-name-${su.rows[su.rows.length-1].id}`).focus()}
+ else if(b.dataset.su==='rm'){su.rows=su.rows.filter(r=>r.id!==b.dataset.id);drawSu()}
+ else{closeSu();$('#bkb').click()}});
+function suBad(){suRead();const p=su.pay;
+ if(su.step===1)return suFilled().length?'':'Enter at least one balance, or skip setup for now.';
+ if(su.step===2)return !(+p.net>0)?'Enter your take-home amount, or skip this step.':+p.gross&&+p.gross<+p.net?'Before taxes should be more than take-home.':!p.next||p.next<=today?'Pick a date after today — today’s balances already include past paychecks.':'';
+ return CATS.reduce((s,c)=>s+su.t[c.k],0)===100?'':'The four shares need to add up to 100%.'}
+$('#su-go').onclick=()=>{const m=suBad();if(m)return $('#su-e').textContent=m;su.ok[su.step]=true;if(su.step===3)return suDone();su.step++;drawSu()};
+$('#su-bk').onclick=()=>{suRead();su.step--;drawSu()};
+$('#su-sk').onclick=()=>{su.ok[su.step]=false;if(su.step===3)return suDone();su.step++;drawSu()};
+$('#su-x').onclick=()=>suDone();
+$('#su').addEventListener('cancel',e=>e.preventDefault());
+function closeSu(){su=null;$('#su-b').innerHTML='';if($('#su').open)$('#su').close()}
+async function suDone(){if(!su)return;const d=su;if(d.step===1)d.ok={};closeSu();
+ if(d.ok[1])for(const r of d.rows)if(String(r.bal).trim()!=='')await put('acct',{id:r.id,name:r.name.trim()||TY[r.type][0],type:r.type,open:r2(+r.bal||0)});
+ if(d.ok[2]){const p=d.pay,net=r2(+p.net),g=r2(+p.gross||0);await put('rec',{id:nid(),kind:'pay',freq:p.freq,start:p.next,day:+p.next.slice(8),t:{src:'Paycheck',gross:g||net,tax:g?r2(g-net):0,net,to:p.to},active:true})}
+ if(d.ok[3]){const T={...tgt(),...d.t,id:'targets'};for(const c of CATS)T['m_'+c.k]='pct';await put('cfg',T)}
+ await setCfg({done:today});if(!key)return;location.hash='#/overview';
+ if(d.ok[1]){toast('Your budget is ready');if(!getSetup().tour)setTimeout(()=>{if(key)startTour()},500)}}
+
+/* starter checklist */
+function drawChk(){const st=getSetup(),on=key&&ready(),empty=noData();
+ const I=[['acct','Add your accounts',S.acct.length],['pay','Set up your paycheck',S.pay.length||S.rec.some(r=>r.kind==='pay')],['plan','Choose your targets',S.cfg.some(x=>x.id==='targets')],['exp','Log your first expense',S.exp.length],['bk','Save a backup',st.backup]],n=I.filter(x=>x[2]).length;
+ $('#chk').hidden=!(on&&(empty||(!st.hide&&n<I.length)));$('#chk-n').textContent=`${n} of ${I.length} done`;$('#chk-hide').hidden=empty;$('#empty').classList.toggle('show',!!on&&empty);
+ setH($('#chk-l'),I.map(([k,t,d])=>`<button data-chk="${k}"${d?' disabled':''}><i aria-hidden="true">${d?'✓':''}</i><span>${t}${d?'<span class="vh"> — done</span>':''}</span></button>`).join(''));
+ if(on&&empty&&!st.done&&!suSeen){suSeen=true;setTimeout(()=>{if(key&&noData()&&!getSetup().done)openSu()},0)}
+ else if(su&&(!empty||st.done))closeSu()}
+$('#chk-l').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.chk;if(k==='acct')noData()?openSu():openAdd('acct');else if(k==='plan')location.hash='#/plan';else if(k==='bk')$('#bkb').click();else openAdd(k)};
+$('#chk-hide').onclick=()=>{setCfg({hide:true});toast('Checklist hidden',()=>setCfg({hide:false}))};
+$('#chk-tour').onclick=$('#me-tour').onclick=()=>startTour();
+
+/* tour — points at the real buttons, one at a time */
+const TOUR=[['#k-nw','Your whole picture','Everything you own minus what you owe. It moves on its own as you log things.'],['#nv-add','Log it here','Expenses, paychecks, money you lent and new accounts. Bills can repeat, so you only enter them once.'],['[data-go=activity]','See and fix entries','Every expense and paycheck. Tap one to edit it.'],['[data-go=plan]','Stay on target','How much is left in each bucket this month, and your trends.'],['#meb','Your account','Backups, auto-lock and your passphrase. Save a backup once a month.']];
+let tr=0;
+function startTour(){location.hash='#/overview';go();tr=0;if(!$('#tour').open)$('#tour').showModal();drawTour()}
+function drawTour(){const [s,h,t]=TOUR[tr];if(tr===0)$(s).scrollIntoView({block:'center'});const r=$(s).getBoundingClientRect(),c=$('#tour-c'),sp=$('#tour-s'),g=6,W=innerWidth,H=innerHeight;
+ $('#tour-h').textContent=h;$('#tour-t').textContent=t;$('#tour-n').textContent=`${tr+1} of ${TOUR.length}`;$('#tour-go').textContent=tr===TOUR.length-1?'Done':'Next';$('#tour-bk').hidden=!tr;
+ Object.assign(sp.style,{left:r.left-g+'px',top:r.top-g+'px',width:r.width+2*g+'px',height:r.height+2*g+'px'});
+ const cw=c.offsetWidth,ch=c.offsetHeight,below=r.top+r.height/2<H/2;c.style.left=Math.max(12,Math.min(W-cw-12,r.left+r.width/2-cw/2))+'px';c.style.top=Math.max(12,Math.min(H-ch-12,below?r.bottom+18:r.top-ch-18))+'px'}
+$('#tour-go').onclick=()=>{if(tr===TOUR.length-1)return $('#tour').close();tr++;drawTour()};
+$('#tour-bk').onclick=()=>{tr--;drawTour()};$('#tour-x').onclick=()=>$('#tour').close();
+$('#tour').addEventListener('close',()=>{if(key&&!getSetup().tour)setCfg({tour:today})});
+addEventListener('resize',()=>{if($('#tour').open)drawTour()});
+
 /* views — one tab at a time; the address (#/plan) remembers which, so Back works */
 const VIEWS=['overview','activity','plan','accounts','me'];
 function go(){const v=location.hash.slice(2),n=VIEWS.includes(v)?v:'overview';
@@ -455,8 +528,7 @@ const addErr=m=>{$('#add-e').textContent=m};
 function render(){tick();const [y,m]=cur.split('-');$('#mlabel').innerHTML=`${MN[+m-1]} <span class="yl">${y}</span><span class="ys">’${y.slice(2)}</span>`;const M=month();
  $('#k-net').textContent=m0(M.n);$('#k-sp').textContent=m0(M.sp);const lf=M.n-M.sp,kl=$('#k-left');kl.textContent=(lf<0?'−':'')+m0(Math.abs(lf));kl.className='num'+(lf<0?' neg':'');
  $('#k-rate').textContent=M.n?Math.round((M.by.savings+M.by.invest)/M.n*100)+'%':'—';
- $('#empty').classList.toggle('show',ready()&&!S.acct.length&&!S.pay.length&&!S.exp.length);
- drawAc();drawSk();drawBk(M);drawTr();drawX();drawP(M);drawO();drawRec();drawOv(M);const sb=S.cfg.find(x=>x.id==='setup');$('#me-bk').textContent=`One encrypted file with everything in it. ${sb&&sb.backup?`Last backup: ${dlab(sb.backup)}, ${sb.backup.slice(0,4)}.`:'You have not made one yet.'}`;
+ drawAc();drawSk();drawBk(M);drawTr();drawX();drawP(M);drawO();drawRec();drawOv(M);drawChk();const sb=S.cfg.find(x=>x.id==='setup');$('#me-bk').textContent=`One encrypted file with everything in it. ${sb&&sb.backup?`Last backup: ${dlab(sb.backup)}, ${sb.backup.slice(0,4)}.`:'You have not made one yet.'}`;
  if(key&&!recBusy&&ready())setTimeout(runRec,0)}
 
 /* forms */
@@ -557,7 +629,7 @@ $('#sample').onclick=async()=>{$('#sample').disabled=true;const pm=mAdd(cur,-1),
  for(const mo of [pm,cur])for(const [desc,amt,cat,f,t,d] of X)await put('exp',{id:nid(),date:D(mo,d),desc,amt,cat,from:A[f].id,to:t<0?'':A[t].id});
  await put('rec',{id:nid(),kind:'exp',freq:'monthly',start:`${pm}-03`,day:3,t:{desc:'Netflix',amt:15.49,cat:'wants',from:A[5].id,to:''},active:true});
  for(const o of [{who:'Marcus',amt:60,date:D(cur,5),note:'Concert ticket',paid:false},{who:'Jess',amt:35,date:D(pm,20),note:'Dinner split',paid:false},{who:'Sam',amt:200,date:D(pm,2),note:'Moving truck',paid:true,paidDate:D(pm,18),to:A[0].id}])await put('owed',{id:nid(),...o});
- await runRec();$('#sample').disabled=false;toast('Sample data loaded — delete rows or use Clear all data')};
+ await runRec();$('#sample').disabled=false;toast('Sample data loaded — clear it any time in My account')};
 
 for(const f of document.querySelectorAll('form.frm,#lk-f,#au-f')){const h=f.onsubmit;if(!h)continue;const run=()=>h({preventDefault(){}});f.onsubmit=e=>e.preventDefault();
  const b=f.querySelector('button[type=submit],button:not([type])');if(b){b.type='button';b.addEventListener('click',run)}

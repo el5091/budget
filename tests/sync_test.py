@@ -41,7 +41,7 @@ try:
   A.fill('#au-p','account password 1');T_(A,'#au-go')
   ck('account created → passphrase screen',until(A,"document.querySelector('#lk-go').textContent==='Create passphrase'"),True)
   ck('shows who is signed in',V(A,'#who'),'me@example.com')
-  A.fill('#lk-p1','budget secret');A.fill('#lk-p2','budget secret');T_(A,'#lk-go');until(A,hidden)
+  A.fill('#lk-p1','budget secret');A.fill('#lk-p2','budget secret');T_(A,'#lk-go');until(A,hidden);until(A,"document.querySelector('#su').open");T_(A,'#su-x');A.wait_for_timeout(300)
   T_(A,'#nv-add');T_(A,'.tabs button[data-t=acct]');A.fill('#a-name','Checking');A.fill('#a-bal','1000');T_(A,'#f-acct .pri');A.wait_for_timeout(400)
   add_exp(A,'Groceries',50)
   ck('A synced status',until(A,"document.querySelector('#sync').textContent.includes('synced')"),True)
@@ -50,6 +50,7 @@ try:
   cB,B=dev();B.fill('#au-e','me@example.com');B.fill('#au-p','wrong password!');T_(B,'#au-go');until(B,"document.querySelector('#au-err').textContent");ck('wrong account password',V(B,'#au-err'),'That email or password is not right.')
   B.fill('#au-p','account password 1');T_(B,'#au-go');ck('B asks for passphrase',until(B,"document.querySelector('#lk-go').textContent==='Unlock'"),True)
   B.fill('#lk-p1','budget secret');T_(B,'#lk-go');until(B,hidden)
+  B.wait_for_timeout(500);ck('second device is not asked to set up again',J(B,"document.querySelector('#su').open"),False)
   ck('B sees A data',until(B,"document.querySelector('#xt').textContent.includes('Groceries')"),True);ck('B balance',card(B,'Checking'),'$950.00')
   add_exp(A,'Gas',30);ck('live A→B',until(B,"document.querySelector('#xt').textContent.includes('Gas')"),True)
   # offline on B
@@ -99,6 +100,7 @@ try:
   A.fill('#lk-p1','fresh secret');A.fill('#lk-p2','fresh secret');T_(A,'#lk-go');until(A,hidden)
   T_(A,'#bkb');A.set_input_files('#bk-f',path);A.fill('#bk-p','budget secret');T_(A,'#bk-r');until(A,"!document.querySelector('#bk').open",60)
   ck('restore after erase',until(A,"document.querySelector('#xt').textContent.includes('Coffee offline')"),True)
+  ck('setup steps aside once data is restored',until(A,"!document.querySelector('#su').open"),True)
   print(f'\nRESULT {P} passed, {F} failed');[print(' -',f) for f in fails];print('page errors:',errs[:5])
   br.close()
 finally:

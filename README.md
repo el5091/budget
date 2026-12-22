@@ -15,7 +15,8 @@ Your iPhone ─┐                                  ┌─ Your PC
 
 | File | What it is |
 |---|---|
-| `index.html` | The app |
+| `index.html`, `app.js` | The app |
+| `fonts/` | The app's two fonts, bundled so nothing is requested from Google |
 | `config.js` | Where your Supabase details go (step 3) |
 | `supabase.js` | Supabase's sign-in and sync library, bundled so the app works offline |
 | `sw.js` | Lets the app open with no connection |
@@ -51,6 +52,8 @@ window.BT_CONFIG = {
 };
 ```
 
+If you use a different Supabase project from the one already in this folder, also open `index.html`, find `connect-src` near the top, and replace the two project addresses there (`https://…` and `wss://…`). The app is only allowed to contact the project named there.
+
 Both values are meant to be public. They only work together with the privacy rule from step 2, and your data is encrypted anyway. **Never** paste the *secret* key (`sb_secret_...`) anywhere in this app.
 
 ## Step 4 — Sign-in settings (2 min)
@@ -74,6 +77,7 @@ In Supabase, open **Authentication → Sign In / Providers**:
 1. Open your app address.
 2. Tap **New here? Create your account** and enter your email and an **account password**. This is your sync login.
 3. Create your **passphrase**. This encrypts your budget.
+4. Follow the short setup: today's balances, your usual paycheck, and how you want to split it. You can skip any step.
 
 **You'll have two different secrets.** Keep both in your password manager:
 
@@ -93,13 +97,14 @@ Now go back to Supabase → **Authentication → Sign In / Providers** and turn 
 ## Step 8 — Bring over your data from the Claude version
 
 1. In the **old tracker on Claude**, unlock it → **Backup & restore** → **Download backup**, or **Copy backup text** and paste it into a note.
-2. In the **new app** → **Backup & restore** → choose the file (or paste the text) → enter the passphrase you used **in the old tracker** → **Restore**.
+2. In the **new app** → **My account** → **Backup & restore** → choose the file (or paste the text) → enter the passphrase you used **in the old tracker** → **Restore**.
 3. Check that your accounts and balances look right. You can then stop using the Claude version.
 
 ---
 
 ## Everyday use
 
+- **Auto-lock:** the app asks for your passphrase after an hour unused. Change that per device in My account (the person icon, top right).
 - **Offline:** everything works. The dot by the title shows "Offline · 3 changes waiting", and they upload automatically when you're back online.
 - **Two devices editing the same entry at once:** the change that reaches the server last wins, and both devices end up matching.
 - **Back up monthly:** Backup & restore → Download backup. Free Supabase projects have no automatic backups, so this file is your safety net.

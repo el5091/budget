@@ -4,3 +4,4 @@ set -e; cd "$(dirname "$0")"
 node schedule_test.js
 python3 sync_test.py
 python3 features_test.py
+python3 onboarding_test.py

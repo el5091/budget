@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (185 checks, see Testing)
+- [x] App complete and tested (249 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; GitHub Pages serves `main` root at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [ ] Turn off **Confirm email** (was still on when checked via `/auth/v1/settings`: `mailer_autoconfirm: false`)
@@ -19,13 +19,22 @@ A single-page, no-build web app (PWA): plain HTML, CSS and JS in `index.html`, i
 
 | File | Role |
 |---|---|
-| `index.html` | Entire app: styles per section, then markup, then one script block wrapped in `{ }` |
+| `index.html` | Markup and styles, grouped into views (`[data-v]`), plus the load rules (CSP). No inline script: it is blocked |
+| `app.js` | All app code, one block wrapped in `{ }` |
+| `fonts/` | Bundled Instrument Sans and Sofia Sans Condensed (OFL), so nothing is requested from Google |
 | `config.js` | `window.BT_CONFIG = {supabaseUrl, supabaseKey}`. Public values. Placeholders contain `YOUR-` and show a setup screen |
 | `supabase.js` | Vendored `@supabase/supabase-js` 2.119.2 UMD (no CDN, so it works offline) |
-| `sw.js` | Service worker: network-first for the page and config, cache-first for library, icons and fonts. Bump `VERSION` when cached assets change |
+| `sw.js` | Service worker: network-first for the page, `app.js` and config (bypassing the browser cache so they never mismatch), cache-first for library, icons and fonts. Bump `VERSION` when cached assets change |
 | `manifest.webmanifest`, `icons/` | Install metadata. Icon = the app's money-flow diagram, vermilion/white/grey on #0d0d0d |
 | `supabase-setup.sql` | Table `public.records`, RLS (owner-only), `updated_at` trigger (server clock), realtime publication. Idempotent; verified on Postgres 16 |
 | `tests/` | See Testing |
+
+## Layout
+
+Five views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/accounts`, `#/me`. The bar is at the bottom at 760px and below, at the top above that. **+ Add** opens the `#add` dialog from anywhere (`data-add="exp|pay|owed|acct"`). My account (`#/me`) holds all settings; don't put settings elsewhere.
+
+- **First-time setup** (`#su`): balances → paycheck → targets. Drafts stay in memory and save only at the end. Opens by itself once, only when the budget is empty and `cfg/setup.done` is unset.
+- **Starter checklist** (`#chk`) and **tour** (`#tour`, steps in `TOUR`). Progress lives in the encrypted record `cfg/setup`: `done`, `tour`, `hide`, `backup` (last backup date).
 
 ## Features (all tested)
 
@@ -48,6 +57,14 @@ A single-page, no-build web app (PWA): plain HTML, CSS and JS in `index.html`, i
   - Editable next date; a past next date logs the missed ones.
 - **Security:** passphrase lock screen; show/hide eye on every password box (hides again on lock, unlock or dialog close); strength bar and "Suggest a strong one" (six random words from the 1,063-word `WORDS` list, about 60 bits, `crypto.getRandomValues`) wherever a password or passphrase is created — advice only, the hard minimum stays 8 characters; "Stay unlocked on this device"; Lock; Change passphrase; Backup & restore (encrypted JSON file, or copy text); Erase everything from the lock screen; Sign out (wipes this device's copy).
 - **Month navigation;** midnight rollover while open; light and dark themes.
+
+## App security (do not weaken)
+
+- **Load rules (CSP)** in `index.html`: only own files, and only this Supabase project. If the project in `config.js` changes, change it there too; a test checks they match. Never add `unsafe-inline` or `unsafe-eval` for scripts.
+- **Auto-lock:** default 1 hour unused, per device (`localStorage` `bt-lock:{uid}`, `bt-seen:{uid}`). Checked on every tap and key, on return to the app, every 10s, and before a remembered key is used.
+- **Locking closes every dialog and empties it** (`hideAll`). Dialogs sit above `#lock`, so any new dialog that shows data must be emptied there.
+- The app refuses to run inside a frame.
+- Not yet verified: two real accounts kept apart on the live Supabase project (only on the mock server).
 
 ## Data and crypto (do not weaken)
 
@@ -92,13 +109,14 @@ A single-page, no-build web app (PWA): plain HTML, CSS and JS in `index.html`, i
 cd tests && ./run_all.sh     # needs node, python3, playwright + chromium
 ```
 
-- `schedule_test.js` (15): repeat-date math across month ends, leap years, DST and year wraps. Pulls the functions straight out of `index.html`.
-- `sync_test.py` (38): two devices plus a third account against `mock-server.js`:
+- `schedule_test.js` (15): repeat-date math across month ends, leap years, DST and year wraps. Pulls the functions straight out of `app.js`.
+- `sync_test.py` (40): two devices plus a third account against `mock-server.js`:
   - live sync, offline queue, reopening offline from the service-worker cache
   - conflicts converging, no duplicate repeats
   - backup download, passphrase change, sign-out wipe, account isolation
   - erase then restore
-- `features_test.py` (132): a scripted month where every balance, KPI, bucket, target and recurring result is checked against hand-computed numbers.
+- `features_test.py` (156): a scripted month where every balance, KPI, bucket, target and recurring result is checked against hand-computed numbers.
+- `onboarding_test.py` (38): setup, tour and checklist at phone size, including locking halfway through.
 
 The mock server stands in for Supabase. The real Supabase calls were checked separately by recording supabase-js requests: `POST /rest/v1/records?on_conflict=user_id,coll,id` with `Prefer: resolution=merge-duplicates`, and `GET ...&order=updated_at.asc&limit=1000&updated_at=gte.…`, both sending the user's JWT. **The first real run against Edwin's Supabase project is the one untested piece.**
 
