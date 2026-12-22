@@ -33,10 +33,10 @@ try:
         if J(cond): return True
         W(250)
       return False
-    def unlock(): fr.fill('#lk-p1','test pass one');page.click('#lk-go');until("document.querySelector('#lock').hidden")
+    def unlock(): fr.fill('#lk-p1','maple tugboat crimson fern');page.click('#lk-go');until("document.querySelector('#lock').hidden")
     today=J("(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})()");td=datetime.date.fromisoformat(today)
-    page.click('#au-sw');fr.fill('#au-e','new@example.com');fr.fill('#au-p','account password');page.click('#au-go');page.wait_for_selector('#lk-p2')
-    fr.fill('#lk-p1','test pass one');fr.fill('#lk-p2','test pass one');page.click('#lk-go')
+    page.click('#au-sw');fr.fill('#au-e','new@example.com');fr.fill('#au-p','velvet otter lantern quilt');page.click('#au-go');page.wait_for_selector('#lk-p2')
+    fr.fill('#lk-p1','maple tugboat crimson fern');fr.fill('#lk-p2','maple tugboat crimson fern');page.click('#lk-go')
     ck('setup opens by itself',until("document.querySelector('#su').open"),True);ck('starts with balances',V('#su-h'),'What do you have right now?')
     page.click('#su-go');ck('needs one balance',V('#su-e').startswith('Enter at least one balance'),True)
     amt=page.locator('#su-b input[type=number]');nm=page.locator('.sur label:first-child input');ty=page.locator('.sur select')
@@ -75,7 +75,7 @@ try:
     ck('first target in view on a small phone',J("(()=>{const s=document.querySelector('#tour-s').getBoundingClientRect(),c=document.querySelector('#tour-c').getBoundingClientRect();return s.top>=0&&s.bottom<=innerHeight&&c.top>=0&&c.bottom<=innerHeight&&(c.bottom<=s.top||c.top>=s.bottom)})()"),True);page.click('#tour-x')
     # a phone: our sheets, never the system pickers
     ph=br.new_context(viewport={'width':390,'height':760},has_touch=True,is_mobile=True);ph.set_default_timeout(5000);m=ph.new_page();m.on('pageerror',lambda e:errs.append('phone '+str(e)[:300]))
-    m.goto('http://localhost:8080/');m.wait_for_selector('#au-e');m.fill('#au-e','new@example.com');m.fill('#au-p','account password');m.tap('#au-go');m.wait_for_selector('#lk-p1',state='visible');m.fill('#lk-p1','test pass one');m.tap('#lk-go');m.wait_for_selector('#lock',state='hidden');m.wait_for_timeout(900)
+    m.goto('http://localhost:8080/');m.wait_for_selector('#au-e');m.fill('#au-e','new@example.com');m.fill('#au-p','velvet otter lantern quilt');m.tap('#au-go');m.wait_for_selector('#lk-p1',state='visible');m.fill('#lk-p1','maple tugboat crimson fern');m.tap('#lk-go');m.wait_for_selector('#lock',state='hidden');m.wait_for_timeout(900)
     def tapc(sel):
       m.locator(sel).scroll_into_view_if_needed();b=m.locator(sel).bounding_box();m.touchscreen.tap(b['x']+b['width']/2,b['y']+b['height']/2);m.wait_for_timeout(350)
     pop=lambda: m.evaluate("(()=>{const d=document.querySelector('#dd');if(!d)return null;const r=d.getBoundingClientRect();return [d.className.includes('sheet'),Math.round(innerHeight-r.bottom),Math.round(r.width)]})()")

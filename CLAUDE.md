@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (277 checks, see Testing)
+- [x] App complete and tested (332 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; GitHub Pages serves `main` root at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [ ] Turn off **Confirm email** (was still on when checked via `/auth/v1/settings`: `mailer_autoconfirm: false`)
@@ -74,7 +74,10 @@ Five views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#
   - A random 32-byte data key (DEK) encrypts everything.
   - The passphrase derives a key-encryption key with PBKDF2-SHA256 at 600k iterations, which wraps the DEK.
   - The vault record `vault/meta` holds `{v:2, salt, it, wk, check, kid}`.
-  - Changing the passphrase rewrites only `vault/meta`, so it's atomic.
+  - Changing the passphrase rewrites only `vault/meta`, so it's atomic. It also gives the vault a new `kid`, which makes every other device lock and drop its saved key. The DEK itself stays the same.
+  - Records are trusted only if they open with the DEK **and** pass `okRec` (shape check). Anything else is hidden, counted in the `#bad` notice and never re-sealed. There is no plaintext path.
+  - If `vault/meta` is missing but sealed entries exist, never offer a new passphrase. The device's own copy (`bt-vault:{uid}`, still wrapped) repairs it; without one the `lost` screen explains.
+  - New passwords and passphrases must pass `pwIssue` (12+ characters, no common words, keyboard runs, sequences, repeats or email, and at least "Good"). Existing ones still unlock.
   - v1 vaults (passphrase-derived key used directly) upgrade on unlock.
 - **Remembered unlock:** a non-extractable `CryptoKey` in IndexedDB `bt-keys`, keyed `bt:{uid}:{kid}`.
 - **Backups:** `{app:'budget-tracker-backup', v:1, vault:{...}, data: sealed(S, 'backup')}`. They open with the passphrase that was active when the backup was made.
@@ -111,13 +114,14 @@ cd tests && ./run_all.sh     # needs node, python3, playwright + chromium
 ```
 
 - `schedule_test.js` (15): repeat-date math across month ends, leap years, DST and year wraps. Pulls the functions straight out of `app.js`.
-- `sync_test.py` (40): two devices plus a third account against `mock-server.js`:
+- `sync_test.py` (41): two devices plus a third account against `mock-server.js`:
   - live sync, offline queue, reopening offline from the service-worker cache
   - conflicts converging, no duplicate repeats
   - backup download, passphrase change, sign-out wipe, account isolation
   - erase then restore
 - `features_test.py` (177): a scripted month where every balance, KPI, bucket, target and recurring result is checked against hand-computed numbers.
 - `onboarding_test.py` (45): setup, tour and checklist at phone size, including locking halfway through.
+- `security_test.py` (54): forged, swapped and malformed records, missing key record, passphrase change across devices, password rules.
 
 The mock server stands in for Supabase. The real Supabase calls were checked separately by recording supabase-js requests: `POST /rest/v1/records?on_conflict=user_id,coll,id` with `Prefer: resolution=merge-duplicates`, and `GET ...&order=updated_at.asc&limit=1000&updated_at=gte.…`, both sending the user's JWT. **The first real run against Edwin's Supabase project is the one untested piece.**
 

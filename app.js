@@ -40,21 +40,31 @@ async function seal(o,ad,k=key){const iv=crypto.getRandomValues(new Uint8Array(1
 async function unseal(d,ad,k=key){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(d.iv),additionalData:TE.encode(ad)},k,ub64(d.ct));return JSON.parse(TD.decode(pt))}
 async function unwrap(pass,m){if(m.v===2){const o=await unseal(m.wk,'dek',await derive(pass,m.salt,m.it));return ub64(o.k)}return deriveRaw(pass,m.salt,m.it)}
 async function wrapMeta(pass,r,extra){const salt=b64(crypto.getRandomValues(new Uint8Array(16))),it=600000;return{...extra,v:2,salt,it,wk:await seal({k:b64(r)},'dek',await derive(pass,salt,it))}}
-async function saveMeta(m){meta=m;await db.doc(`${base}/vault/meta`).set(m)}
+const kidOf=m=>m&&(m.kid||m.salt),copyName=()=>'bt-vault:'+uidk; // the wrapped key is also kept on this device, in case the server's copy goes missing
+let kidU=null,fix=null;
+async function saveMeta(m){meta=m;kidU=kidOf(m);lsS(copyName(),JSON.stringify(m));await db.doc(`${base}/vault/meta`).set(m)}
 const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('bt-keys',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 async function kget(n){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('k').objectStore('k').get(n);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)})}catch(e){return null}}
 async function kset(n,v){try{const d=await idb();d.transaction('k','readwrite').objectStore('k').put(v,n)}catch(e){}}
 async function kdel(n){try{const d=await idb();d.transaction('k','readwrite').objectStore('k').delete(n)}catch(e){}}
-const remName=()=>`bt:${uidk}:${meta&&(meta.kid||meta.salt)}`;
+async function kwipe(){try{const d=await idb();await new Promise(r=>{const t=d.transaction('k','readwrite'),s=t.objectStore('k'),q=s.getAllKeys();q.onsuccess=()=>{for(const n of q.result)if(String(n).startsWith(`bt:${uidk}:`))s.delete(n)};t.oncomplete=t.onerror=t.onabort=()=>r()})}catch(e){}}
+const remName=()=>`bt:${uidk}:${kidOf(meta)}`;
 async function put(k,o){const i=S[k].findIndex(x=>x.id===o.id);if(i<0)S[k].push(o);else S[k][i]=o;render();if(!key||!db)return;
  const {id,...d}=o;await db.doc(`${base}/${k}/${id}`).set(await seal(d,`${k}/${id}`))}
 const setCfg=p=>put('cfg',{...(S.cfg.find(x=>x.id==='setup')||{}),...p,id:'setup'});
 async function del(k,id,undo=true){const o=S[k].find(x=>x.id===id);S[k]=S[k].filter(x=>x.id!==id);render();
  if(db)await db.doc(`${base}/${k}/${id}`).delete();
  if(undo&&o)toast('Deleted',()=>put(k,o))}
-async function applyRaw(k){if(!key||!raw[k])return;const n=(seq[k]=(seq[k]||0)+1),out=[],mig=[];
- for(const {id,d} of raw[k]){if(d&&d.ct){try{out.push({...(await unseal(d,`${k}/${id}`)),id})}catch(e){const o=S[k].find(x=>x.id===id);if(o)out.push(o)}}else if(d){const o={...d,id};out.push(o);mig.push(o)}}
- if(seq[k]!==n||!key)return;S[k]=out;loaded.add(k);render();for(const o of mig)put(k,o)}
+/* a record counts only if it opens with our key and has the right shape; anything else is hidden, counted and reported, never trusted */
+const isD=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&ymd(pd(s))===s,optD=(...v)=>v.every(s=>!s||isD(s)),nums=(...v)=>v.every(x=>x==null||(typeof x!=='object'&&isFinite(x))),strs=(...v)=>v.every(x=>x==null||typeof x==='string');
+const SHAPE={exp:o=>isD(o.date)&&nums(o.amt)&&strs(o.desc,o.cat,o.from,o.to),pay:o=>isD(o.date)&&nums(o.gross,o.tax,o.net)&&strs(o.src,o.to),owed:o=>optD(o.date,o.paidDate)&&nums(o.amt)&&strs(o.who,o.note,o.to),acct:o=>nums(o.open)&&strs(o.name,o.type),
+ rec:o=>isD(o.start)&&optD(o.last)&&Object.hasOwn(FREQ,o.freq)&&!!o.t&&typeof o.t==='object'&&nums(o.day,o.t.amt,o.t.gross,o.t.tax,o.t.net)&&strs(o.t.desc,o.t.src,o.t.cat,o.t.from,o.t.to),cfg:o=>nums(o.needs,o.wants,o.savings,o.invest)&&strs(o.backup)};
+const okRec=(k,o)=>!!o&&typeof o==='object'&&SHAPE[k](o),badN={};
+function drawBad(){const n=key?Object.values(badN).reduce((a,b)=>a+b,0):0,e=$('#bad');e.hidden=!n;e.textContent=n?`${n} ${n>1?'entries':'entry'} could not be read, so ${n>1?'they are':'it is'} not counted. ${n>1?'They':'It'} may be damaged, or not saved by this app. Nothing was deleted. If something of yours is missing, restore a backup from My account.`:''}
+async function applyRaw(k){if(!key||!raw[k])return;const n=(seq[k]=(seq[k]||0)+1),out=[];let bad=0;
+ for(const {id,d} of raw[k]){if(!d)continue;let o=null;if(d.ct)try{o=await unseal(d,`${k}/${id}`)}catch(e){}
+  if(okRec(k,o))out.push({...o,id});else{bad++;const was=S[k].find(x=>x.id===id);if(was)out.push(was)}}
+ if(seq[k]!==n||!key)return;S[k]=out;badN[k]=bad;loaded.add(k);render();drawBad()}
 function sync(t,c){$('#me-sy').textContent=t;const s=$('#sync');s.className=c||'';s.lastElementChild.textContent=t}
 
 /* sync — an encrypted copy lives on this device (IndexedDB) with an outbox of unsent changes.
@@ -90,9 +100,9 @@ function syncStore(remote,uid){
     for(const r of rows){const k=K(r.coll,r.id);if(r.updated_at>lastPull)lastPull=r.updated_at;if(out.has(k))continue;
      const cur=mem.get(k);if(cur&&cur.updated_at===r.updated_at)continue;const v={coll:r.coll,id:r.id,data:r.data,deleted:!!r.deleted,updated_at:r.updated_at};mem.set(k,v);ch.add(r.coll);try{st('rec').put(v,k)}catch(e){}}
     try{st('kv').put(lastPull,'lastPull')}catch(e){}
-    const first=!ever;ever=true;state='';
-    if(first)emitAll();else for(const c of ch)emit(c);
-    if(rows.length<1000)break}}
+    const done=rows.length<1000||page===49;state='';
+    if(ever)for(const c of ch)emit(c);else if(done){ever=true;emitAll()} // judge what is there only once everything has arrived
+    if(done)break}}
   catch(e){state='err'}
   finally{pulling=false;status();if(pullAgain){pullAgain=false;pull()}}}
  function emitAll(){const cs=new Set([...Object.keys(subs),...Object.keys(dsubs).map(k=>k.split('/')[0])]);for(const c of cs)emit(c)}
@@ -156,7 +166,7 @@ for(const d of ['#cp','#bk'])$(d).addEventListener('close',hidePw);
 
 /* strength bar + "Suggest a strong one", only where a password or passphrase is being created. All on-device. */
 const WORDS=('acorn actor adobe agent album alley almond alpine amber anchor angle ankle antler apple apricot april apron arcade arch arena armor arrow artist ash aspen atlas atom attic august autumn avocado award axis badge badger bagel baker balcony ballad balloon bamboo banana banjo banner barber bark barley barn barrel basil basin basket batch bath battery bay beach beacon beam bean bear beard beaver bedroom beetle bell belt bench berry bicycle bike bingo birch bird biscuit bison blanket blaze blender blimp block blossom blouse blue board boat bobcat bolt bonfire bonnet bonus book boot border bottle boulder bounce bouquet bowl box bracket braid brain branch brass bread breeze brick bridge brisk broccoli bronze brook broom brother brown brush bubble bucket buckle buffalo bugle builder bulb bumper bunny burger burrow bus butter button cabin cable cactus cafe cake camel camera camp canal candle candy canoe canvas canyon captain caramel cargo carol carpet carrot carton cartoon castle cat cave cedar celery cello cement cereal chain chair chalk champion channel chapel chapter charm chart cheddar cheese cherry chess chest chicken chili chimney chip chisel chorus cider cinema circle circus citrus city clam clarinet classic clay clever cliff clock closet cloud clover clown coach coast coat cobalt cobbler cocoa coconut coffee coil coin comet comic compass concert condor cookie copper coral cork corn corner cottage cotton cougar country cousin cove cowboy coyote crab cradle crane crater crayon cream creek cricket crimson crisp crocus crown cruise crumb crystal cube cuckoo cup curtain curve cushion custard cycle cymbal daily dairy daisy dance dawn deck decoy deer delta denim dentist desert desk dessert diamond diary dice diesel digit dinghy dinner dock doctor dodo dolphin domino donkey donut door dove dragon drama drawer dream dress drift drill drum duck dune dusk dust eagle earth easel east echo eclipse editor eel eight elbow elder elegant elephant elk elm ember emerald emu engine envelope epic equator eraser escape evening ever exit expert fable fabric falcon family fancy farm farmer feast feather fence fern ferry festival fiddle field fig film finch finger fiord fire fish flag flame flamingo flask flavor fleet flint float flock flood floor flour flower flute fog folder folk forest fork fort fossil fountain fox frame freckle freight fresh friday fridge friend frog frost fruit fudge funnel galaxy gallery gallon game garage garden garlic garnet gate gazebo gecko gentle geyser giant ginger giraffe glacier glass glider globe glove glow glue goat goblet gold golf gondola goose gopher gorge granite grape graph grass gravel gravy green grid grill grove guava guest guide guitar gull gym habit hail hair hammer hammock hamster handle harbor harp harvest hat hawk hazel heart hedge helmet herb heron hill hippo hive hobby hockey holiday hollow honey hood hook horizon horn horse hotel hour house human hummus hungry hurdle husky hut iceberg icicle icon igloo iguana indigo ink inlet insect iris iron island ivory ivy jacket jaguar jam january jar jasmine jazz jeans jelly jersey jet jewel jigsaw jockey jogger journal judge juice july jumbo jungle juniper jury kangaroo karate kayak kernel kettle keyboard kidney kiosk kitchen kite kitten kiwi knee knight knot koala lab lace ladder ladle lady lagoon lake lamb lamp lantern laptop lark laser lasso latch latte laundry lava lavender lawn leaf leather lemon lentil leopard letter lettuce level library lilac lily lime linen lion lizard llama lobby lobster locket lodge logic lotus lounge lucky lumber lunar lunch lute lynx lyric macaw magnet magpie mailbox mammoth mango manor maple marble march margin marina marker market maroon marsh mask mason meadow medal melody melon memo mentor menu mermaid metal meteor middle midnight milk mill mineral minnow mint minute mirror mitten mocha model modern mole monday monkey moon moose morning mosaic moss motel moth motor mountain mouse muffin mug mulberry mule museum mushroom music mustard nacho napkin narrow navy nebula nectar needle neon nephew nest nickel night noble noodle north notebook novel nugget number nurse nutmeg oak oasis oat ocean octagon october octopus office olive omelet onion opal opera orange orbit orchard orchid organ origami osprey ostrich otter outlet oval oven owl oxygen oyster paddle page pail paint palace palette palm pancake panda panel panther papaya paper parade parcel park parrot parsley parsnip pasta pastry patch path patio peach peacock peanut pear pearl pebble pecan pedal pelican pencil penguin pepper perch petal phone photo piano pickle picnic picture pigeon pillow pilot pine pink pirate pistachio pizza planet plank plant plaza plum pocket podium poem poet polar polka pond pony popcorn poplar poppy porch port postcard potato potter powder prairie pretzel prism prize propeller puddle puffin pulley puma pumpkin puppet puppy purple puzzle pyramid quail quarry quartz queen quest quiche quiet quill quilt quinoa rabbit raccoon racket radar radio radish raft rain rainbow raisin rake ranch ranger raven reef referee reindeer relay relish remedy ribbon rice riddle ridge ring ripple river robin robot rocket rodeo roof rooster root rope rose rowboat royal ruby rudder rug ruler saddle saffron sage sail salad salmon salsa sand sandal sapling sapphire sardine satin saturn sauce sauna scarf scarlet school scooter scout sculptor seal season seed sequoia shadow shamrock shark shelf shell sherbet shield ship shoe shovel shrimp signal silk silver singer siren sister sketch ski skillet sky slate sled sleeve slipper sloth smoke snail snow soap soccer sock sofa solar sonnet soup south spark sparrow spatula spice spider spinach spiral sponge spoon spring spruce squash squid squirrel stable stadium stairs stamp star statue steam steel stem stereo stone stool storm story stove straw stream street string studio submarine sugar suitcase summer summit sun sunday sunset surf swallow swan sweater swing switch symbol syrup table tablet taco tadpole tailor talent tango tape tapir target tavern tea teacher temple tennis tent terrace theater thimble thistle throne thumb thunder ticket tide tiger tile timber toast toffee tomato topaz torch tornado tortoise toucan towel tower tractor trail train trampoline tray treasure tree triangle tripod trolley trombone trophy trout truck trumpet trunk tuba tugboat tulip tuna tundra tunnel turban turkey turnip turquoise turtle tutor twig twin ukulele umbrella uncle unicorn urchin utensil vacuum valley vanilla vase vault velvet vendor vest village vine vinegar violet violin visitor voice volcano voyage waffle wagon wallet walnut walrus wander warbler water wave weasel weather wedge west whale wheat wheel whisker whistle willow window winter wizard wolf wombat wood wool wreath wren yacht yarn yellow yogurt yonder zebra zephyr zigzag zinc zipper zucchini').split(' '),WSET=new Set(WORDS);
-const COMMON='password passphrase passwort pass word secret letmein welcome admin login master iloveyou love qwerty qwertz azerty asdf zxcv monkey dragon football baseball basketball superman batman princess sunshine shadow michael jennifer jordan charlie thomas hunter killer trustno starwars pokemon computer internet google apple iphone samsung facebook money budget test hello whatever freedom ginger cookie changeme default access correcthorsebatterystaple'.split(' ');
+const COMMON='password passphrase passwort pass word secret letmein welcome admin login master iloveyou love qwerty qwertz azerty asdf zxcv monkey dragon football baseball basketball superman batman princess sunshine shadow michael jennifer jordan charlie thomas hunter killer trustno starwars pokemon computer internet google apple iphone samsung facebook money budget test hello whatever freedom ginger cookie changeme default access correcthorsebatterystaple hello123 abc123 joshua ashley nicole daniel jessica matthew andrew robert hannah amanda buster soccer hockey tigger pepper maggie bailey summer winter spring autumn mustang corvette ferrari harley yankees lakers cowboys eagles steelers liverpool arsenal chelsea barcelona juventus naruto pikachu minecraft fortnite roblox slipknot metallica blink182 matrix phoenix flower lovely purple orange banana chocolate butterfly angel jesus christ heaven blessed family forever secret1 mypass mypassword newpassword passcode administrator root user guest temp temporary system server windows microsoft linkedin twitter instagram netflix spotify whatsapp samsung1 zaq1zaq1 qazwsx 1q2w3e4r 1qaz2wsx asdfgh zxcvbn bitcoin dollar bank banking finance'.split(' ');
 const ROWS=['qwertyuiop','asdfghjkl','zxcvbnm','poiuytrewq','lkjhgfdsa','mnbvcxz'];
 const LEET={'@':'a','4':'a','8':'b','3':'e','1':'i','!':'i','0':'o','$':'s','5':'s','7':'t'};
 /* Rough guessing difficulty in bits, on the low side: known words, your email, runs, years and repeats count for little. */
@@ -174,19 +184,32 @@ function pwBits(s,mine=[]){const t=s.toLowerCase(),n=t.replace(/[@48310!$57]/g,c
   if(/[A-Z]/.test(s.slice(i,i+len)))bits+=1;
   const k=t.slice(i,i+len);b+=seen.has(k)?Math.min(bits,.5):bits;seen.add(k);i+=len}
  return b}
+const HARD='password passphrase passwort passcode letmein iloveyou trustno changeme welcome qazwsx correcthorsebattery'.split(' '),PADS=[...ROWS,'qazwsxedc','qwertzuiop','azertyuiop'];
+const RUNS=new Set(PADS.flatMap(r=>[r.slice(0,4),...[...r].map((_,i)=>r.slice(i,i+5)).filter(x=>x.length===5)]).concat('1qaz','2wsx','3edc','1q2w','q1w2'));
+/* what is wrong with a new password or passphrase, or '' if it may be used. Length and guessability, not forced symbols: those only produce Password1! */
+function pwIssue(v,mine=[]){const t=v.toLowerCase(),flat=t.replace(/[^a-z0-9]/g,''),az=t.replace(/[^a-z]/g,''),un=t.replace(/[@48310!$57]/g,c=>LEET[c]).replace(/[^a-z]/g,'');
+ if(v.length<12)return 'Use at least 12 characters.';
+ if(HARD.some(w=>az.includes(w)||un.includes(w))||COMMON.includes(az)||COMMON.includes(flat))return 'That is based on a common password, which is guessed first.';
+ if(mine.some(m=>m.length>3&&t.includes(m.toLowerCase())))return 'Leave your email or name out of it.';
+ if([...RUNS].some(r=>t.includes(r)))return 'Avoid keyboard runs like qwer or asdf.';
+ for(let i=0,k=1,d=0;i<t.length-1;i++){const s=t.charCodeAt(i+1)-t.charCodeAt(i),same=/[a-z]/.test(t[i])?/[a-z]/.test(t[i+1]):/\d/.test(t[i])&&/\d/.test(t[i+1]);
+  k=Math.abs(s)===1&&same?(s===d?k+1:2):1;d=s;if(k>=(/\d/.test(t[i])||t.slice(i-2,i+2)==='abcd'?4:5))return 'Avoid sequences like 1234 or abcd.'}
+ if(/(.)\1{3}/.test(t))return 'Avoid repeating the same character.';
+ return pwLevel(pwBits(v,mine))<3?'Still easy to guess. Add another random word or two.':''}
+let auPw='';const myNames=()=>{const e=(acct&&acct.email)||'';return e?[e,e.split('@')[0]]:[]};
 const pwLevel=b=>b<28?1:b<42?2:b<55?3:4;
 function suggest(){const lim=65536-65536%WORDS.length,a=new Uint16Array(1),o=[];while(o.length<6){crypto.getRandomValues(a);const w=WORDS[a[0]%WORDS.length];if(a[0]<lim&&!o.includes(w))o.push(w)}return o.join('-')}
 const NEWPW=[{id:'au-p',on:()=>auMode==='up',mine:()=>{const e=$('#au-e').value.trim();return[e,e.split('@')[0]]},note:'Save it in your password manager.'},
- {id:'lk-p1',twin:'lk-p2',on:()=>lkMode==='create',note:'Save it in your password manager before you continue — nobody can recover it.'},
- {id:'cp-n',twin:'cp-n2',on:()=>true,note:'Save it in your password manager before you continue — nobody can recover it.'}];
+ {id:'lk-p1',twin:'lk-p2',on:()=>lkMode==='create',mine:()=>myNames(),note:'Save it in your password manager before you continue — nobody can recover it.'},
+ {id:'cp-n',twin:'cp-n2',on:()=>true,mine:()=>myNames(),note:'Save it in your password manager before you continue — nobody can recover it.'}];
 for(const o of NEWPW){const i=$('#'+o.id),d=document.createElement('div');d.className='stw';
- d.innerHTML=`<div class="st" id="${o.id}-st" aria-hidden="true"><i></i><i></i><i></i><i></i></div><p class="stx" id="${o.id}-tx" role="status"></p><p class="sgv" id="${o.id}-sv"></p><button type="button" class="sg" id="${o.id}-sg">Suggest a strong one</button>`;
- i.closest('label').after(d);i.setAttribute('aria-describedby',o.id+'-tx');i.addEventListener('input',stUpd);
+ d.innerHTML=`<div class="st" id="${o.id}-st" aria-hidden="true"><i></i><i></i><i></i><i></i></div><p class="stx" id="${o.id}-ru">At least 12 characters. No common passwords, keyboard runs (qwer), sequences (1234) or your email.</p><p class="stx" id="${o.id}-tx" role="status"></p><p class="sgv" id="${o.id}-sv"></p><button type="button" class="sg" id="${o.id}-sg">Suggest a strong one</button>`;
+ i.closest('label').after(d);i.setAttribute('aria-describedby',`${o.id}-ru ${o.id}-tx`);i.addEventListener('input',stUpd);
  $(`#${o.id}-sg`).onclick=()=>{o.sug=suggest();for(const x of [o.id,o.twin])if(x)$('#'+x).value=o.sug;setEye(i.nextElementSibling,true);stUpd()}}
 $('#au-e').addEventListener('input',stUpd);
 function stUpd(){for(const o of NEWPW){const v=$('#'+o.id).value,st=$(`#${o.id}-st`),tx=$(`#${o.id}-tx`);st.parentElement.hidden=!o.on();st.hidden=!v;if(!v)o.sug='';
- const l=v?pwLevel(pwBits(v,o.mine?o.mine():[])):0;st.dataset.l=l;
- const m=['','Weak — easy to guess. Try several random words.','Okay — another word or two would help.','Good','Strong'][l]+(v&&v===o.sug?'. '+o.note:'');if(tx.textContent!==m)tx.textContent=m;tx.hidden=!v;
+ const no=v?pwIssue(v,o.mine()):'',l=!v?0:no?1:pwLevel(pwBits(v,o.mine()));$(`#${o.id}-ru`).hidden=!!v;st.dataset.l=l;
+ const m=(no||['','','','Good','Strong'][l])+(v&&v===o.sug?'. '+o.note:'');if(tx.textContent!==m)tx.textContent=m;tx.hidden=!v;
  const sv=$(`#${o.id}-sv`),full=v&&v===o.sug&&$('#'+o.id).type==='text';sv.textContent=full?v:'';sv.hidden=!full}}
 
 /* lock screen */
@@ -206,47 +229,56 @@ function hideAll(){popHide();tipHide();for(const d of document.querySelectorAll(
  for(const i of document.querySelectorAll('#add input:not([type=date])'))i.value='';$('#e-hint').textContent=''}
 function lockUI(m,msg){if(m!==null){hideAll();alUI()}hidePw();lkMode=m;stUpd();const on=m!==null;$('#lock').hidden=!on;document.body.classList.toggle('locked',on);if(!on)return;
  $('#au-f').hidden=m!=='auth';$('#lk-cfg').hidden=m!=='config';$('#lk-acct').hidden=!(acct&&m!=='auth'&&m!=='config');
- $('#lk-f').hidden=!(m==='create'||m==='unlock');$('#lk-l2').hidden=m!=='create';$('#lk-reset').hidden=m!=='unlock';$('#lk-err').textContent='';
+ $('#lk-f').hidden=!(m==='create'||m==='unlock');$('#lk-l2').hidden=m!=='create';$('#lk-reset').hidden=m!=='unlock'&&m!=='lost';$('#lk-err').textContent='';
  $('#lk-go').textContent=m==='create'?'Create passphrase':'Unlock';$('#lk-p1').autocomplete=m==='create'?'new-password':'current-password';
  $('#lk-msg').textContent=msg||(m==='config'?'This copy is not connected to a sync server yet.':m==='auth'?'':m==='wait'?'Connecting…':m==='create'?'Pick a passphrase. Everything is encrypted with it on your device before it is saved — nobody else can read it, and it cannot be recovered if you forget it.':'Enter your passphrase to decrypt your budget.');
  if(m==='auth'){auUI();setTimeout(()=>{try{$('#au-e').focus()}catch(e){}},50)}
  else if(m==='create'||m==='unlock')setTimeout(()=>{try{$('#lk-p1').focus()}catch(e){}},50)}
+const sealedLeft=()=>Object.values(raw).some(l=>l.some(x=>x.d&&x.d.ct));
+/* no key record: a brand-new account may pick a passphrase, but if encrypted entries exist a new one would make them unreadable for good */
+function askUI(msg){fix=null;if(meta)return lockUI('unlock',msg);if(!sealedLeft()){try{localStorage.removeItem(copyName())}catch(e){}return lockUI('create',msg)}
+ try{fix=JSON.parse(lsG(copyName())||'null')}catch(e){}
+ if(fix)lockUI('unlock','Your key record is missing from the sync server, but this device kept a copy. Enter your passphrase to repair it.');
+ else lockUI('lost','Your key record is missing from the sync server, so your entries can’t be opened here. They are still stored. Open the app on a device you already use and enter your passphrase there to repair it. If you have no such device, start over below and restore a backup.')}
 async function onMeta(){
- if(key){if(!meta)return lock();try{await unseal(meta.check,'check')}catch(e){lock()}return}
- if(!meta)return lockUI('create');
- const k=await kget(remName());if(k&&idle())kdel(remName());else if(k){try{await unseal(meta.check,'check',k);return unlocked(k)}catch(e){kdel(remName())}}
- lockUI('unlock')}
-async function unlocked(k){key=k;touched=0;touch();lockUI(null);
+ if(key){if(meta&&kidOf(meta)===kidU)try{await unseal(meta.check,'check');return}catch(e){}
+  if(meta)try{localStorage.removeItem(copyName())}catch(e){}
+  return lock(meta?'Your passphrase was changed on another device. Enter the new one.':undefined)}
+ if(!meta)return askUI();
+ const k=await kget(remName());if(!k||idle())kwipe();else{try{await unseal(meta.check,'check',k);return unlocked(k)}catch(e){kwipe()}}
+ askUI()}
+async function unlocked(k){key=k;kidU=kidOf(meta);auPw='';lsS(copyName(),JSON.stringify(meta));touched=0;touch();lockUI(null);
  for(const x in S)applyRaw(x)}
-function lock(msg){key=null;kdel(remName());for(const x in S)S[x]=[];loaded.clear();render();lockUI(meta?'unlock':'create',msg)}
+function lock(msg){key=null;kwipe();for(const x in S)S[x]=[];for(const x in badN)delete badN[x];loaded.clear();render();drawBad();askUI(msg)}
 $('#lk-f').onsubmit=async e=>{e.preventDefault();const p1=$('#lk-p1').value,p2=$('#lk-p2').value,err=$('#lk-err'),go=$('#lk-go');
- if(lkMode==='create'){if(p1.length<8)return err.textContent='Use at least 8 characters — a few random words works well.';if(p1!==p2)return err.textContent='The two passphrases do not match.'}
+ if(lkMode==='create'){const no=pwIssue(p1,myNames())||(p1===auPw?'Use something different from your account password.':'');if(no)return err.textContent=no;if(p1!==p2)return err.textContent='The two passphrases do not match.'}
  go.disabled=true;go.textContent=lkMode==='create'?'Securing…':'Unlocking…';
  try{let k;
   if(lkMode==='create'){const r=crypto.getRandomValues(new Uint8Array(32));k=await imp(r);await saveMeta(await wrapMeta(p1,r,{kid:nid(),check:await seal({ok:1},'check',k)}))}
-  else{let r;try{r=await unwrap(p1,meta);k=await imp(r);await unseal(meta.check,'check',k)}catch(x){go.disabled=false;go.textContent='Unlock';return err.textContent='That passphrase did not work.'}
-   if(meta.v!==2)await saveMeta(await wrapMeta(p1,r,{kid:nid(),check:meta.check}))}
+  else{const m=meta||fix;let r;try{r=await unwrap(p1,m);k=await imp(r);await unseal(m.check,'check',k)}catch(x){go.disabled=false;go.textContent='Unlock';return err.textContent='That passphrase did not work.'}
+   if(m.v!==2)await saveMeta(await wrapMeta(p1,r,{kid:nid(),check:m.check}));else if(!meta)await saveMeta(m)}
   if($('#lk-rem').checked)kset(remName(),k);$('#lk-p1').value=$('#lk-p2').value='';go.disabled=false;unlocked(k)}
  catch(x){go.disabled=false;lockUI(lkMode);$('#lk-err').textContent='Something went wrong — check your connection and try again.'}};
 let rArm=0;$('#lk-reset').onclick=async()=>{const b=$('#lk-reset');if(Date.now()-rArm>5000){rArm=Date.now();b.textContent='This erases every entry for good. Tap again to confirm.';setTimeout(()=>b.textContent='Forgot it? Erase everything and start over',5000);return}
  b.disabled=true;if(db){for(const k in raw)for(const {id} of raw[k])try{await db.doc(`${base}/${k}/${id}`).delete()}catch(e){}try{await db.doc(`${base}/vault/meta`).delete()}catch(e){}}
  else try{for(const x of ['-vault','-data',''])localStorage.removeItem(LK+x)}catch(e){}
- meta=null;b.disabled=false;b.textContent='Forgot it? Erase everything and start over';lockUI('create')};
+ meta=null;fix=null;try{localStorage.removeItem(copyName())}catch(e){}b.disabled=false;b.textContent='Forgot it? Erase everything and start over';lockUI('create')};
 let auMode='in';
 function auUI(){stUpd();$('#au-go').textContent=auMode==='in'?'Sign in':'Create account';$('#au-sw').textContent=auMode==='in'?'New here? Create your account':'Already have an account? Sign in';$('#au-p').autocomplete=auMode==='in'?'current-password':'new-password';
  $('#lk-msg').textContent=auMode==='in'?'Sign in to the account your devices sync through.':'Create the account your devices sync through. Your budget passphrase comes next — the two are separate.'}
 $('#au-sw').onclick=()=>{auMode=auMode==='in'?'up':'in';$('#au-err').textContent='';auUI()};
 $('#au-f').onsubmit=async e=>{e.preventDefault();const em=$('#au-e').value.trim(),pw=$('#au-p').value,err=$('#au-err'),go=$('#au-go');err.textContent='';
- if(!em||pw.length<8)return err.textContent='Enter your email and a password of at least 8 characters.';
+ if(!em||!pw)return err.textContent='Enter your email and password.';
+ if(auMode==='up'){const no=pwIssue(pw,[em,em.split('@')[0]]);if(no)return err.textContent=no}
  if(!navigator.onLine)return err.textContent='You are offline — connect to sign in.';
  go.disabled=true;go.textContent=auMode==='in'?'Signing in…':'Creating…';
  try{const r=auMode==='in'?await remote.signIn(em,pw):await remote.signUp(em,pw);
   if(r.confirm){auMode='in';auUI();$('#lk-msg').textContent='Check your email and tap the confirmation link, then come back here and sign in.';return}
-  $('#au-p').value='';startStore(r)}
+  if(auMode==='up')auPw=pw;$('#au-p').value='';startStore(r)}
  catch(x){err.textContent=/invalid login/i.test(x.message)?'That email or password is not right.':/already registered/i.test(x.message)?'That email already has an account — sign in instead.':x.message}
  finally{go.disabled=false;if(lkMode==='auth')auUI()}};
 let soArm=0;async function signOut(btn){if(Date.now()-soArm>4000){soArm=Date.now();const n=store?store.pending:0;btn.textContent=n?`${n} change${n>1?'s':''} not synced yet will be lost — tap again`:'Tap again to sign out';setTimeout(()=>btn.textContent=btn.dataset.l,4000);return}
- kdel(remName());if(store)await store.wipe();if(remote)await remote.signOut();try{localStorage.removeItem('bt-last-user')}catch(e){}location.reload()}
+ await kwipe();try{localStorage.removeItem(copyName())}catch(e){}if(store)await store.wipe();if(remote)await remote.signOut();try{localStorage.removeItem('bt-last-user')}catch(e){}location.reload()}
 for(const id of ['#sob','#lk-so']){const b=$(id);b.dataset.l=b.textContent;b.onclick=()=>signOut(b)}
 $('#lockb').onclick=$('#lockf').onclick=()=>{lock();toast('Locked — this device will ask for your passphrase next time')};
 
@@ -254,10 +286,11 @@ $('#lockb').onclick=$('#lockf').onclick=()=>{lock();toast('Locked — this devic
 $('#cpb').onclick=()=>{for(const i of ['#cp-o','#cp-n','#cp-n2'])$(i).value='';$('#cp-e').textContent='';stUpd();$('#cp').showModal()};
 $('#cp-c').onclick=()=>$('#cp').close();
 $('#cp-s').onclick=async()=>{const o=$('#cp-o').value,n=$('#cp-n').value,e=$('#cp-e'),b=$('#cp-s');
- if(n.length<8)return e.textContent='Use at least 8 characters for the new passphrase.';if(n!==$('#cp-n2').value)return e.textContent='The new passphrases do not match.';
+ const no=pwIssue(n,myNames())||(n===o?'Pick something different from your current passphrase.':'');if(no)return e.textContent=no;if(n!==$('#cp-n2').value)return e.textContent='The new passphrases do not match.';
  b.disabled=true;b.textContent='Changing…';
  try{let r;try{r=await unwrap(o,meta);await unseal(meta.check,'check',await imp(r))}catch(x){return e.textContent='Current passphrase is not right.'}
-  await saveMeta(await wrapMeta(n,r,{kid:meta.kid,check:meta.check}));$('#cp').close();toast('Passphrase changed')}
+  const kept=await kget(remName());await saveMeta(await wrapMeta(n,r,{kid:nid(),check:meta.check}));await kwipe();if(kept&&key)await kset(remName(),key); // a new kid makes every other device ask again
+  $('#cp').close();toast('Passphrase changed — your other devices will ask for it')}
  catch(x){e.textContent='Could not save — check your connection and try again.'}
  finally{b.disabled=false;b.textContent='Change passphrase'}};
 
@@ -274,9 +307,10 @@ $('#bk-r').onclick=async()=>{const e=$('#bk-e'),b=$('#bk-r');e.textContent='';le
  let o;try{o=JSON.parse(txt);if(o.app!=='budget-tracker-backup')throw 0}catch(x){return e.textContent='That is not a backup from this tracker.'}
  b.disabled=true;b.textContent='Restoring…';
  try{let d;try{const k=await imp(await unwrap($('#bk-p').value,o.vault));d=await unseal(o.data,'backup',k)}catch(x){return e.textContent='That passphrase does not open this backup.'}
-  let n=0;for(const k in S)for(const it of d[k]||[]){if(k==='cfg'&&it.id==='setup'){await setCfg({...it,...getSetup()});continue} // keep this budget's own progress and last-backup date
+  let n=0,skip=0;for(const k in S)for(const it of Array.isArray(d[k])?d[k]:[]){if(!okRec(k,it)||typeof it.id!=='string'||!it.id){skip++;continue}
+   if(k==='cfg'&&it.id==='setup'){await setCfg({...it,...getSetup()});continue} // keep this budget's own progress and last-backup date
    await put(k,it);n++}
-  $('#bk').close();toast(`Restored ${n} entries`)}
+  $('#bk').close();toast(`Restored ${n} entries${skip?` · skipped ${skip} damaged`:''}`)}
  finally{b.disabled=false;b.textContent='Restore'}};
 
 /* derived */

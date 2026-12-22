@@ -76,7 +76,7 @@ In Supabase, open **Authentication → Sign In / Providers**:
 
 1. Open your app address.
 2. Tap **New here? Create your account** and enter your email and an **account password**. This is your sync login.
-3. Create your **passphrase**. This encrypts your budget.
+3. Create your **passphrase**. This encrypts your budget. Use at least 12 characters; **Suggest a strong one** makes one for you.
 4. Follow the short setup: today's balances, your usual paycheck, and how you want to split it. You can skip any step.
 
 **You'll have two different secrets.** Keep both in your password manager:
