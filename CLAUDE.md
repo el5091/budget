@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (249 checks, see Testing)
+- [x] App complete and tested (260 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; GitHub Pages serves `main` root at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [ ] Turn off **Confirm email** (was still on when checked via `/auth/v1/settings`: `mailer_autoconfirm: false`)
@@ -100,6 +100,7 @@ Five views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#
   - Debts show as a vermilion outline swatch.
 - **Selected toggles are inverted** (ink on light, light on dark). **Vermilion is only for** main actions (Add, Save, Unlock), warnings, overspending and debts.
 - **Always-dark panels** (Log it, lock screen, toast) use `--dk` set per theme with plain values. Do **not** use `light-dark()` inside an element that sets `color-scheme: dark`, or it resolves wrong in light mode.
+- **Controls:** no browser-default dropdowns or number arrows. Keep using a plain `<select>`: our list (`#dd`) opens over it for mouse and keyboard, touch gets the phone picker. Money boxes have no arrows; targets use `stepper()`.
 - **Mobile first:** works at 320px; tables become two-line rows below 600px; 44px tap targets.
 - **Escaping:** every user value goes through `esc()` or `textContent`. Don't rebuild a select or table if its HTML didn't change (`setOpts`, `setH`), so open pickers and choices survive redraws.
 
@@ -115,8 +116,8 @@ cd tests && ./run_all.sh     # needs node, python3, playwright + chromium
   - conflicts converging, no duplicate repeats
   - backup download, passphrase change, sign-out wipe, account isolation
   - erase then restore
-- `features_test.py` (156): a scripted month where every balance, KPI, bucket, target and recurring result is checked against hand-computed numbers.
-- `onboarding_test.py` (38): setup, tour and checklist at phone size, including locking halfway through.
+- `features_test.py` (166): a scripted month where every balance, KPI, bucket, target and recurring result is checked against hand-computed numbers.
+- `onboarding_test.py` (39): setup, tour and checklist at phone size, including locking halfway through.
 
 The mock server stands in for Supabase. The real Supabase calls were checked separately by recording supabase-js requests: `POST /rest/v1/records?on_conflict=user_id,coll,id` with `Prefer: resolution=merge-duplicates`, and `GET ...&order=updated_at.asc&limit=1000&updated_at=gte.…`, both sending the user's JWT. **The first real run against Edwin's Supabase project is the one untested piece.**
 

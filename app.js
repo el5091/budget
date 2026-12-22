@@ -202,7 +202,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function alUI(){const m=alMin();$('#al').value=m;$('#lk-rl').textContent='Stay unlocked on this device'+(m?` until it sits unused for ${{5:'5 minutes',15:'15 minutes',60:'1 hour',1440:'a day'}[m]||m+' minutes'}`:'')}
 $('#al').onchange=()=>{lsS('bt-lock:'+uidk,$('#al').value);alUI();toast('Auto-lock updated for this device')};
 /* the lock screen must be the only thing visible: close every window and empty what was typed or shown in it */
-function hideAll(){for(const d of document.querySelectorAll('dialog[open]'))d.close();$('#ed-f').innerHTML='';ed=null;closeSu();suSeen=false;$('#bk-x').value='';$('#toast').classList.remove('show');$('#toast').textContent='';
+function hideAll(){ddHide();for(const d of document.querySelectorAll('dialog[open]'))d.close();$('#ed-f').innerHTML='';ed=null;closeSu();suSeen=false;$('#bk-x').value='';$('#toast').classList.remove('show');$('#toast').textContent='';
  for(const i of document.querySelectorAll('#add input:not([type=date])'))i.value='';$('#e-hint').textContent=''}
 function lockUI(m,msg){if(m!==null){hideAll();alUI()}hidePw();lkMode=m;stUpd();const on=m!==null;$('#lock').hidden=!on;document.body.classList.toggle('locked',on);if(!on)return;
  $('#au-f').hidden=m!=='auth';$('#lk-cfg').hidden=m!=='config';$('#lk-acct').hidden=!(acct&&m!=='auth'&&m!=='config');
@@ -335,9 +335,36 @@ function drawSk(){const svg=$('#sk'),w=Math.max(280,svg.clientWidth||600);let M=
  svg.setAttribute('viewBox',`0 0 ${w} ${H}`);svg.style.height=H+'px';
  svg.innerHTML=`<defs><pattern id="hat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--g)"/><rect width="2.5" height="6" fill="var(--bg)"/></pattern></defs>${p}${r}`}
 
+/* dropdowns — the real <select> stays in charge (value, labels, keyboard focus); with a mouse or keyboard our own list opens
+   instead of the browser's. On touch the phone's own picker opens, which is easier to use there. */
+let ddS=null,ddI=0,ddTouch=false,ddKey='',ddKeyT=0;const dd=document.createElement('div');dd.id='dd';dd.setAttribute('role','listbox');dd.setAttribute('popover','manual');
+function ddShow(s){if(s.disabled||!s.options.length)return;ddHide();ddS=s;(s.closest('dialog')||document.body).append(dd); // inside an open window, or it could not be clicked
+ dd.className=s.closest('#add')?'dk':'';dd.innerHTML=[...s.options].map((o,i)=>`<div role="option" id="dd-${i}" data-i="${i}" aria-selected="${o.selected}">${esc(o.textContent)}</div>`).join('');
+ if(dd.showPopover)dd.showPopover();s.setAttribute('aria-expanded','true');s.setAttribute('aria-controls','dd');
+ const r=s.getBoundingClientRect(),below=innerHeight-r.bottom-14,above=r.top-14,h=dd.scrollHeight+2,up=h>below&&above>below;dd.style.minWidth=r.width+'px';dd.style.maxHeight=Math.min(320,up?above:below)+'px';
+ dd.style.left=Math.max(8,Math.min(r.left,innerWidth-dd.offsetWidth-8))+'px';dd.style.top=(up?r.top-6-dd.offsetHeight:r.bottom+6)+'px';ddAt(Math.max(0,s.selectedIndex))}
+function ddAt(i){ddI=i;for(const o of dd.children)o.classList.toggle('at',+o.dataset.i===i);const o=dd.children[i];if(o){o.scrollIntoView({block:'nearest'});ddS.setAttribute('aria-activedescendant',o.id)}}
+function ddHide(){if(!ddS)return;for(const a of ['aria-expanded','aria-controls','aria-activedescendant'])ddS.removeAttribute(a);ddS=null;try{dd.hidePopover()}catch(e){}dd.innerHTML='';dd.remove()}
+function ddPick(i){const s=ddS;ddHide();if(!s||!s.options[i]||s.selectedIndex===i)return;s.selectedIndex=i;for(const t of ['input','change'])s.dispatchEvent(new Event(t,{bubbles:true}))}
+document.addEventListener('pointerdown',e=>{ddTouch=e.pointerType==='touch';if(ddS&&!dd.contains(e.target)&&e.target!==ddS)ddHide()},true);
+document.addEventListener('mousedown',e=>{const s=e.target.closest('select');if(!s||ddTouch||e.button)return;e.preventDefault();s.focus();if(ddS===s)ddHide();else ddShow(s)});
+dd.addEventListener('mousedown',e=>e.preventDefault());dd.addEventListener('click',e=>{const o=e.target.closest('[data-i]');if(o)ddPick(+o.dataset.i)});
+dd.addEventListener('mousemove',e=>{const o=e.target.closest('[data-i]');if(o&&+o.dataset.i!==ddI)ddAt(+o.dataset.i)});
+document.addEventListener('keydown',e=>{if(e.target.tagName!=='SELECT')return;const k=e.key;
+ if(!ddS){if(k==='Enter'||k===' '||k==='F4'||(e.altKey&&(k==='ArrowDown'||k==='ArrowUp'))){e.preventDefault();ddShow(e.target)}return}
+ const n=dd.children.length;if(k==='Tab')return ddHide();e.preventDefault();e.stopPropagation();
+ if(k==='Escape')ddHide();else if(k==='Enter'||k===' ')ddPick(ddI);else if(k==='ArrowDown')ddAt(Math.min(n-1,ddI+1));else if(k==='ArrowUp')ddAt(Math.max(0,ddI-1));else if(k==='Home')ddAt(0);else if(k==='End')ddAt(n-1);
+ else if(k.length===1){ddKey=Date.now()-ddKeyT>800?k:ddKey+k;ddKeyT=Date.now();const i=[...dd.children].findIndex(o=>o.textContent.toLowerCase().startsWith(ddKey.toLowerCase()));if(i>=0)ddAt(i)}});
+document.addEventListener('focusout',e=>{if(e.target===ddS)ddHide()});addEventListener('resize',ddHide);document.addEventListener('scroll',e=>{if(e.target!==dd)ddHide()},true);
+
+/* − / + for targets: 5 points of a percent target, $10 of a flat one */
+const stepper=(attrs,name)=>`<span class="stp"><button type="button" data-stp="-1" aria-label="Less for ${name}">−</button><input type="number" min="0" step="1" inputmode="decimal" ${attrs}><button type="button" data-stp="1" aria-label="More for ${name}">+</button></span>`;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-stp]');if(!b)return;const i=b.parentElement.querySelector('input'),pct=i.max==='100',v=(+i.value||0)+b.dataset.stp*(pct?5:10);
+ i.value=r2(Math.max(0,pct?Math.min(100,v):v));for(const t of ['input','change'])i.dispatchEvent(new Event(t,{bubbles:true}))});
+
 /* buckets */
 $('#bars').innerHTML=CATS.map(c=>`<div class="brow"><div class="t"><span class="chip"><i style="background:${c.c}"></i>${c.n}</span><span><span class="num" id="b-${c.k}-a">$0</span> <span class="mute" id="b-${c.k}-t"></span></span></div>
- <div class="pct"><input id="t-${c.k}" type="number" min="0" step="1" inputmode="decimal" aria-label="${c.n} target"><div class="seg" role="group" aria-label="${c.n} target type"><button data-k="${c.k}" data-m="pct" aria-label="Percent of take-home">%</button><button data-k="${c.k}" data-m="amt" aria-label="Flat monthly amount">$</button></div></div>
+ <div class="pct">${stepper(`id="t-${c.k}" aria-label="${c.n} target"`,c.n)}<div class="seg" role="group" aria-label="${c.n} target type"><button data-k="${c.k}" data-m="pct" aria-label="Percent of take-home">%</button><button data-k="${c.k}" data-m="amt" aria-label="Flat monthly amount">$</button></div></div>
  <div class="trk"><div class="f" id="b-${c.k}-f" style="background:${c.c}"></div><div class="tk" id="b-${c.k}-k"></div></div>
  <p class="mute" id="b-${c.k}-n" style="grid-column:1/-1;font-size:14px"></p></div>`).join('');
 function drawBk(M){const T=tgt(),L=2*Math.PI*72;let off=0,s='';
@@ -459,7 +486,7 @@ function drawSu(){const n=su.step,p=su.pay;$('#su-n').textContent=`Step ${n} of 
  $('#su-x').textContent=n===1?'Skip setup':'Finish now';$('#su-bk').hidden=n===1;$('#su-sk').hidden=n===1;$('#su-go').textContent=n===3?'Finish':'Continue';
  $('#su-b').innerHTML=n===1?su.rows.map(r=>`<div class="sur"><label>Account<input id="su-name-${r.id}" value="${esc(r.name)}" autocomplete="off"></label><label>Type<select id="su-type-${r.id}" data-su="type">${suTypes(r.type)}</select></label><label><span>${LIAB.has(r.type)?'You owe now':'Balance now'}</span><input id="su-bal-${r.id}" type="number" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(r.bal)}"></label><button type="button" class="x" data-su="rm" data-id="${r.id}" aria-label="Remove ${esc(r.name||'account')}">×</button></div>`).join('')+'<div class="row"><button type="button" data-su="add">Add another account</button><button type="button" class="sg" data-su="restore">I have a backup to restore</button></div>'
   :n===2?`<div class="edf"><label>Take-home per check<input id="su-net" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" value="${esc(p.net)}"></label><label>Before taxes (optional)<input id="su-gross" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" value="${esc(p.gross)}"></label><label>How often<select id="su-freq">${Object.entries(FREQ).map(([k,x])=>`<option value="${k}"${k===p.freq?' selected':''}>${x}</option>`).join('')}</select></label><label>Next payday<input id="su-next" type="date" min="${addD(today,1)}" value="${esc(p.next)}"></label><label class="full">Goes into<select id="su-to"><option value="">Not tracked</option>${(p.to&&suFilled().some(r=>r.id===p.to)?0:p.to=(suFilled().find(r=>r.type==='checking')||suFilled().find(r=>!LIAB.has(r.type))||{}).id||'',suFilled().filter(r=>!LIAB.has(r.type)).map(r=>`<option value="${r.id}"${r.id===p.to?' selected':''}>${esc(r.name||TY[r.type][0])}</option>`).join(''))}</select></label></div>`
-  :CATS.map(c=>`<div class="sut"><span class="chip"><i style="background:${c.c}"></i>${c.n}</span><span class="mute" id="su-a-${c.k}"></span><label><input id="su-t-${c.k}" type="number" min="0" max="100" step="1" inputmode="decimal" aria-label="${c.n}, percent of take-home" value="${su.t[c.k]}">%</label></div>`).join('')+'<p id="su-sum" class="mute"></p>';
+  :CATS.map(c=>`<div class="sut"><span class="chip"><i style="background:${c.c}"></i>${c.n}</span><span class="mute" id="su-a-${c.k}"></span><span class="pc">${stepper(`id="su-t-${c.k}" max="100" aria-label="${c.n}, percent of take-home" value="${su.t[c.k]}"`,c.n)}%</span></div>`).join('')+'<p id="su-sum" class="mute"></p>';
  if(n===3)suSum();$('#su').scrollTop=0}
 function suSum(){suRead();const t=CATS.reduce((s,c)=>s+su.t[c.k],0),m=su.ok[2]?(+su.pay.net||0)*PERMO[su.pay.freq]:0;
  for(const c of CATS)$('#su-a-'+c.k).textContent=m?`about ${m0(m*su.t[c.k]/100)} a month`:'';

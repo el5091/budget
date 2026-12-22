@@ -56,7 +56,7 @@ try:
     nx=(td+datetime.timedelta(days=5)).isoformat();fr.fill('#su-next',nx);page.click('#su-go');ck('step 3',V('#su-n'),'Step 3 of 3')
     ck('monthly amount from biweekly pay',V('#su-a-needs'),'about $2,167 a month')
     fr.fill('#su-t-needs','60');ck('shows overshoot',V('#su-sum'),'Adds up to 110% — 10% too much.');page.click('#su-go');ck('must be 100%',V('#su-e').startswith('The four shares'),True)
-    fr.fill('#su-t-wants','20');page.click('#su-go');until("document.querySelectorAll('.card').length===3")
+    page.click('#su [aria-label="Less for Wants"]');page.click('#su [aria-label="Less for Wants"]');ck('steppers update the total',V('#su-sum'),'Adds up to 100%.');page.click('#su-go');until("document.querySelectorAll('.card').length===3")
     ck('three accounts, blank one left out',J("[...document.querySelectorAll('.card b')].map(b=>b.textContent).sort()"),['Car <b>loan</b>','Checking','Credit card'])
     ck('net worth starts from real balances',V('#k-nw'),'−$2,700')
     ck('paycheck repeats, none logged yet',[V('#recl .rrow b'),J("document.querySelectorAll('#pt tr[data-ed]').length")],['Paycheck',0])

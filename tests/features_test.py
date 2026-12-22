@@ -196,6 +196,18 @@ try:
     ck('My account shows who and backup date',[V('#me-em'),'Last backup' in V('#me-bk')],['qa@example.com',True]);view('activity')
     T('#av [data-s=paychecks]');ck('activity switches lists',[vis('#expenses'),vis('#paychecks')],[False,True]);T('#av [data-s=expenses]');view('overview')
     ck('latest shows this month, tap to edit',J("document.querySelectorAll('#ov-r .rc[data-ed]').length")>0,True)
+    # our own dropdown and steppers
+    tab('exp');opts=lambda: J("[...document.querySelectorAll('#dd [role=option]')].map(o=>o.textContent)")
+    page.click('#e-cat');ck('dropdown opens our list',opts(),['Needs','Wants','Savings','Investments','Transfer / card payment'])
+    page.click('#dd >> text=Savings');ck('picking sets it, closes, and updates the form',[J("document.querySelector('#e-cat').value"),opts(),vis('#e-tow')],['savings',[],True])
+    page.press('#e-cat','Enter');page.keyboard.press('Home');page.keyboard.press('ArrowDown');page.keyboard.press('Enter');ck('keyboard picks',J("document.querySelector('#e-cat').value"),'wants')
+    page.press('#e-cat','Space');page.keyboard.type('inv');page.keyboard.press('Enter');ck('typing jumps to a match',J("document.querySelector('#e-cat').value"),'invest')
+    page.press('#e-cat','Enter');page.keyboard.press('Escape');ck('Escape closes only the list',[opts(),J("document.querySelector('#add').open")],[[],True])
+    page.click('#e-cat');page.click('#add-h');ck('clicking away closes the list',opts(),[])
+    ck('touch keeps the phone picker',J("(()=>{const s=document.querySelector('#e-cat');s.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'touch'}));const m=new MouseEvent('mousedown',{bubbles:true,cancelable:true});s.dispatchEvent(m);return m.defaultPrevented||!!document.querySelector('#dd')})()"),False)
+    page.click('#e-from');ck('list holds account names',len(opts())>1,True);T('#lockf');W(300);ck('lock empties the list',J("!!document.querySelector('#dd')"),False)
+    fr.fill('#lk-p1','test pass two');T('#lk-go');until("document.querySelector('#lock').hidden");W(500)
+    view('plan');tv=lambda: J("document.querySelector('#t-wants').value");b4=float(tv());page.click('[aria-label="More for Wants"]');W(400);up=float(tv());page.click('[aria-label="Less for Wants"]');W(400);ck('target steps up and back',[up-b4,float(tv())-b4],[5.0,0.0]);view('overview')
     # auto-lock, and nothing left on top of the lock screen
     age=lambda h: J("h=>{const k=Object.keys(localStorage).find(k=>k.startsWith('bt-seen:'));localStorage.setItem(k,Date.now()-h*36e5)}",h)
     J("document.querySelector('#ov-r .rc').click()");ck('edit window open',J("document.querySelector('#ed').open"),True)
