@@ -17,7 +17,7 @@ def ck(name,got,want):
     else: F+=1;fails.append(f"{name}: got {got!r} want {want!r}")
 try:
   with sync_playwright() as pw:
-    br=pw.chromium.launch();ctx=br.new_context(viewport={"width":1280,"height":900});page=ctx.new_page()
+    br=pw.chromium.launch();ctx=br.new_context(viewport={"width":1280,"height":900});ctx.set_default_timeout(5000);page=ctx.new_page()
     errs=[];page.on("pageerror",lambda e:errs.append("uncaught "+str(e)[:300]))
     page.on("console",lambda m:errs.append("console "+m.text[:300]) if m.type=="error" else None);hosts=set();ctx.on("request",lambda r:hosts.add(r.url.split("/")[2]) if r.url.startswith("http") else None)
     def go(pg=None):
@@ -34,7 +34,8 @@ try:
       return False
     num=lambda t: float(re.sub(r'[^0-9.\-−]','',t).replace('−','-') or 'nan')
     card=lambda name: J("n=>{const c=[...document.querySelectorAll('.card')].find(c=>c.querySelector('b')?.textContent===n);return c?c.querySelector('.num').textContent:null}",name)
-    tab=lambda t: T(f".tabs button[data-t={t}]")
+    tab=lambda t: (T('#nv-add'),T(f".tabs button[data-t={t}]"))
+    def view(v): J("v=>{location.hash='#/'+v}",v);W(150)
     today=J("(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})()")
     td=datetime.date.fromisoformat(today);ds=lambda n:(td+datetime.timedelta(days=n)).isoformat()
     def setv(sel,val): J("([s,v])=>{const e=document.querySelector(s);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}",[sel,val])
@@ -77,7 +78,7 @@ try:
     acct('Checking','checking',1000);acct('Savings','savings',5000);acct('Brokerage','invest',2000);acct('Card','credit',200);acct('Loan','loan',3000)
     ck('net worth after accounts',V('#k-nw'),'$4,800');ck('card shows owed',card('Card'),'$200.00');ck('loan owed',card('Loan'),'$3,000.00')
     ck('empty state hidden',J("document.querySelector('#empty').classList.contains('show')"),False)
-    ck('account label switches for debts',(fr.select_option('#a-type','credit'),V('#a-bl'))[1],'Amount owed now')
+    tab('acct');ck('account label switches for debts',(fr.select_option('#a-type','credit'),V('#a-bl'))[1],'Amount owed now')
     ck('paycheck deposit list excludes debts',J("[...document.querySelectorAll('#p-to option')].map(o=>o.textContent).join()"),'Not tracked,Checking,Savings,Brokerage')
     # C. paycheck auto-calc
     tab('pay');fr.fill('#p-gross','3000');fr.fill('#p-tax','750');ck('net auto from tax',J("document.querySelector('#p-net').value"),'2250')
@@ -85,13 +86,13 @@ try:
     fr.fill('#p-tax','750');sel_label('#p-to','Checking');T('#f-pay .pri');W(900)
     ck('take-home KPI',V('#k-net'),'$2,250');ck('checking after pay',card('Checking'),'$3,250.00')
     ck('paycheck row',J("document.querySelector('#pt').textContent.includes('$2,250.00')&&document.querySelector('#pt').textContent.includes('25.0%')"),True)
-    T('#p-last');ck('same as last fills',J("document.querySelector('#p-gross').value+'/'+document.querySelector('#p-net').value"),'3000/2250')
+    tab('pay');T('#p-last');ck('same as last fills',J("document.querySelector('#p-gross').value+'/'+document.querySelector('#p-net').value"),'3000/2250')
     for i in ['#p-gross','#p-tax','#p-net']: fr.fill(i,'')
     # D. expenses with auto-sorting
     tab('exp');fr.fill('#e-desc','Rent');ck('auto-sort rent',J("document.querySelector('#e-cat').value"),'needs');ck('hint',('Needs' in V('#e-hint')),True)
-    fr.fill('#e-desc','Netflix');ck('auto-sort netflix',J("document.querySelector('#e-cat').value"),'wants')
-    fr.fill('#e-desc','Transfer to HYSA');ck('auto-sort savings',J("document.querySelector('#e-cat').value"),'savings');ck('auto target savings acct',J("document.querySelector('#e-to').selectedOptions[0].textContent"),'Savings')
-    fr.fill('#e-desc','Credit card payment');ck('auto-sort transfer',J("document.querySelector('#e-cat').value"),'xfer');fr.fill('#e-desc','')
+    tab('exp');fr.fill('#e-desc','Netflix');ck('auto-sort netflix',J("document.querySelector('#e-cat').value"),'wants')
+    tab('exp');fr.fill('#e-desc','Transfer to HYSA');ck('auto-sort savings',J("document.querySelector('#e-cat').value"),'savings');ck('auto target savings acct',J("document.querySelector('#e-to').selectedOptions[0].textContent"),'Savings')
+    tab('exp');fr.fill('#e-desc','Credit card payment');ck('auto-sort transfer',J("document.querySelector('#e-cat').value"),'xfer');tab('exp');fr.fill('#e-desc','')
     ex('Rent',1200,frm='Checking');ex('Netflix',15,frm='Card')
     ex('Transfer to HYSA',300,frm='Checking',to='Savings');ex('Roth IRA',200,frm='Checking');ex('Credit card payment',100,cat='xfer',frm='Checking',to='Card')
     ex('Car loan payment',250,cat='needs',frm='Checking',to='Loan')
@@ -103,10 +104,10 @@ try:
     ck('sankey labels',J("['Gross pay','Taxes','Take-home','Needs','Wants','Savings','Investments','Unassigned'].every(t=>document.querySelector('#sk').textContent.includes(t))"),True)
     ck('expense rows',rows(),6)
     T('#xf button[data-f=xfer]');ck('transfer filter',rows(),1);T('#xf button[data-f=needs]');ck('needs filter',rows(),2);T('#xf button[data-f=all]')
-    fr.fill('#xq','rent');J("document.querySelector('#xq').dispatchEvent(new Event('input'))");ck('search',rows(),1);fr.fill('#xq','');J("document.querySelector('#xq').dispatchEvent(new Event('input'))")
-    tab('exp');fr.fill('#e-desc','Rent');ck('past entry fills amount',J("document.querySelector('#e-amt').value"),'1200');fr.fill('#e-desc','');fr.fill('#e-amt','')
-    tab('exp');fr.fill('#e-desc','Nothing');T('#f-exp .pri');W(400);ck('validation blocks empty amount',rows(),6);fr.fill('#e-desc','')
-    fr.fill('#e-desc','Snacks');fr.fill('#e-amt','5');fr.press('#e-amt','Enter');W(900);ck('Enter key adds',row('Snacks'),1);ck('checking after snacks',card('Checking'),'$1,195.00')
+    view('activity');fr.fill('#xq','rent');J("document.querySelector('#xq').dispatchEvent(new Event('input'))");ck('search',rows(),1);fr.fill('#xq','');J("document.querySelector('#xq').dispatchEvent(new Event('input'))")
+    tab('exp');fr.fill('#e-desc','Rent');ck('past entry fills amount',J("document.querySelector('#e-amt').value"),'1200');tab('exp');fr.fill('#e-desc','');fr.fill('#e-amt','')
+    tab('exp');fr.fill('#e-desc','Nothing');T('#f-exp .pri');W(400);ck('validation blocks empty amount',rows(),6);tab('exp');fr.fill('#e-desc','')
+    tab('exp');fr.fill('#e-desc','Snacks');fr.fill('#e-amt','5');fr.press('#e-amt','Enter');W(900);ck('Enter key adds',row('Snacks'),1);ck('checking after snacks',card('Checking'),'$1,195.00')
     # E. edit + undo
     edit_row('#xt','Netflix');ck('edit dialog opens',J("document.querySelector('#ed').open"),True);fr.fill('#ed-amt','20');fr.select_option('#ed-from',label='Checking');T('#ed-s');W(800)
     ck('edit moved charge off card',card('Card'),'$100.00');ck('edit charged checking',card('Checking'),'$1,175.00')
@@ -186,6 +187,23 @@ try:
     ck('restore did not duplicate repeats',J("document.querySelectorAll('.rrow').length"),2)
     fr.fill('#bk-t','{"hello":1}') if False else None
     T('#bkb');fr.fill('#bk-t','not a backup');T('#bk-r');W(500);ck('rejects junk',V('#bk-e'),'That is not a backup from this tracker.');T('#bk-c')
+    # one tab at a time
+    shown=lambda: J("[...document.querySelectorAll('[data-v]')].filter(e=>e.getClientRects().length).map(e=>e.dataset.v)")
+    for v in ('activity','plan','accounts','me','overview'):
+      T(f'[data-go={v}]');W(120);ck('tab '+v,[shown(),J("[...document.querySelectorAll('[aria-current]')].map(e=>e.dataset.go)")],[[v],[v]])
+    page.go_back();W(150);ck('Back returns to last tab',shown(),['me']);ck('month switcher hidden on My account',vis('#mon'),False)
+    ck('My account shows who and backup date',[V('#me-em'),'Last backup' in V('#me-bk')],['qa@example.com',True]);view('activity')
+    T('#av [data-s=paychecks]');ck('activity switches lists',[vis('#expenses'),vis('#paychecks')],[False,True]);T('#av [data-s=expenses]');view('overview')
+    ck('latest shows this month, tap to edit',J("document.querySelectorAll('#ov-r .rc[data-ed]').length")>0,True)
+    # auto-lock, and nothing left on top of the lock screen
+    age=lambda h: J("h=>{const k=Object.keys(localStorage).find(k=>k.startsWith('bt-seen:'));localStorage.setItem(k,Date.now()-h*36e5)}",h)
+    J("document.querySelector('#ov-r .rc').click()");ck('edit window open',J("document.querySelector('#ed').open"),True)
+    J("(()=>{const r=Date.now;Date.now=()=>r()+2*36e5})()");J("document.dispatchEvent(new Event('visibilitychange'))");W(300)
+    ck('locks after an hour idle',vis('#lock'),True);ck('edit window closed and emptied',[J("document.querySelectorAll('dialog[open]').length"),V('#ed-f')],[0,''])
+    fr=go();ck('still locked after reopening',until("document.querySelector('#lk-go').textContent==='Unlock'&&!document.querySelector('#lk-f').hidden"),True)
+    fr.fill('#lk-p1','test pass two');T('#lk-go');until("document.querySelector('#lock').hidden");W(500);age(2);fr=go();ck('closed too long: asks for passphrase',until("!document.querySelector('#lk-f').hidden"),True)
+    fr.fill('#lk-p1','test pass two');T('#lk-go');until("document.querySelector('#lock').hidden");view('me');fr.select_option('#al','0');W(200);age(50);fr=go();ck('Never keeps it unlocked',until("document.querySelector('#lock').hidden",10),True)
+    view('overview')
     # load rules: only own files + the sync server; the allowed address must match config.js
     src=lambda f:open(os.path.join(APP,f),encoding='utf-8').read()
     proj=re.search(r'supabaseUrl: "(https://[^"]+)"',src('config.js')).group(1);csp=re.search(r'Content-Security-Policy" content="([^"]+)"',src('index.html')).group(1)

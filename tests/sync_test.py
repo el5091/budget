@@ -31,7 +31,7 @@ try:
     return False
   card=lambda p,n:J(p,"n=>{const c=[...document.querySelectorAll('.card')].find(c=>c.querySelector('b')?.textContent===n);return c?c.querySelector('.num').textContent:null}",n)
   hidden="document.querySelector('#lock').hidden"
-  def add_exp(p,desc,amt):p.fill('#e-desc',desc);p.fill('#e-amt',str(amt));T_(p,'#f-exp .pri');p.wait_for_timeout(500)
+  def add_exp(p,desc,amt):T_(p,'#nv-add');p.fill('#e-desc',desc);p.fill('#e-amt',str(amt));T_(p,'#f-exp .pri');p.wait_for_timeout(500)
   # config missing
   c0=br.new_context();p0=c0.new_page();p0.goto('http://localhost:8082/');p0.wait_for_timeout(1500)
   ck('unconfigured copy explains setup',J(p0,"!document.querySelector('#lk-cfg').hidden"),True);c0.close()
@@ -42,7 +42,7 @@ try:
   ck('account created → passphrase screen',until(A,"document.querySelector('#lk-go').textContent==='Create passphrase'"),True)
   ck('shows who is signed in',V(A,'#who'),'me@example.com')
   A.fill('#lk-p1','budget secret');A.fill('#lk-p2','budget secret');T_(A,'#lk-go');until(A,hidden)
-  T_(A,'.tabs button[data-t=acct]');A.fill('#a-name','Checking');A.fill('#a-bal','1000');T_(A,'#f-acct .pri');A.wait_for_timeout(400);T_(A,'.tabs button[data-t=exp]')
+  T_(A,'#nv-add');T_(A,'.tabs button[data-t=acct]');A.fill('#a-name','Checking');A.fill('#a-bal','1000');T_(A,'#f-acct .pri');A.wait_for_timeout(400)
   add_exp(A,'Groceries',50)
   ck('A synced status',until(A,"document.querySelector('#sync').textContent.includes('synced')"),True)
   ck('server holds only ciphertext',('Groceries' in json.dumps(J(A,"fetch('http://127.0.0.1:8081/dump').then(r=>r.json())"))) ,False)
@@ -71,7 +71,7 @@ try:
   ck('balances agree',card(A,'Checking')==card(B,'Checking'),True)
   # repeating entry on both devices: no duplicates
   import datetime;start=(datetime.date.today()-datetime.timedelta(days=15)).isoformat()
-  J(A,"d=>{const e=document.querySelector('#e-date');e.value=d}",start);A.fill('#e-desc','Gym');A.fill('#e-amt','10');A.select_option('#e-rep','weekly');T_(A,'#f-exp .pri');A.wait_for_timeout(2500)
+  J(A,"d=>{const e=document.querySelector('#e-date');e.value=d}",start);T_(A,'#nv-add');A.fill('#e-desc','Gym');A.fill('#e-amt','10');A.select_option('#e-rep','weekly');T_(A,'#f-exp .pri');A.wait_for_timeout(2500)
   B.reload();B.wait_for_timeout(4000);until(B,hidden);B.wait_for_timeout(2500);A.wait_for_timeout(2000)
   cnt=lambda p:J(p,"[...document.querySelectorAll('#xt tr[data-ed]')].filter(r=>r.textContent.includes('Gym')).length")
   dump=J(A,"fetch('http://127.0.0.1:8081/dump').then(r=>r.json())");gym_ids=[r['id'] for r in dump if r['coll']=='exp' and r['id'].startswith('r')]

@@ -48,13 +48,14 @@ async function kdel(n){try{const d=await idb();d.transaction('k','readwrite').ob
 const remName=()=>`bt:${uidk}:${meta&&(meta.kid||meta.salt)}`;
 async function put(k,o){const i=S[k].findIndex(x=>x.id===o.id);if(i<0)S[k].push(o);else S[k][i]=o;render();if(!key||!db)return;
  const {id,...d}=o;await db.doc(`${base}/${k}/${id}`).set(await seal(d,`${k}/${id}`))}
+const setCfg=p=>put('cfg',{...(S.cfg.find(x=>x.id==='setup')||{}),...p,id:'setup'});
 async function del(k,id,undo=true){const o=S[k].find(x=>x.id===id);S[k]=S[k].filter(x=>x.id!==id);render();
  if(db)await db.doc(`${base}/${k}/${id}`).delete();
  if(undo&&o)toast('Deleted',()=>put(k,o))}
 async function applyRaw(k){if(!key||!raw[k])return;const n=(seq[k]=(seq[k]||0)+1),out=[],mig=[];
  for(const {id,d} of raw[k]){if(d&&d.ct){try{out.push({...(await unseal(d,`${k}/${id}`)),id})}catch(e){const o=S[k].find(x=>x.id===id);if(o)out.push(o)}}else if(d){const o={...d,id};out.push(o);mig.push(o)}}
  if(seq[k]!==n||!key)return;S[k]=out;loaded.add(k);render();for(const o of mig)put(k,o)}
-function sync(t,c){const s=$('#sync');s.className=c||'';s.lastElementChild.textContent=t}
+function sync(t,c){$('#me-sy').textContent=t;const s=$('#sync');s.className=c||'';s.lastElementChild.textContent=t}
 
 /* sync — an encrypted copy lives on this device (IndexedDB) with an outbox of unsent changes.
    The server only ever receives sealed records; it sorts them by its own clock, and the newest write wins. */
@@ -124,7 +125,7 @@ function supaRemote(cfg){const sb=supabase.createClient(cfg.supabaseUrl,cfg.supa
   subscribe(cb){const ch=sb.channel('bt-records-'+uid).on('postgres_changes',{event:'*',schema:'public',table:'records',filter:`user_id=eq.${uid}`},()=>cb()).subscribe();return()=>sb.removeChannel(ch)}}}
 
 let remote=null,store=null,acct=null;
-async function boot(){render();lockUI('wait');
+async function boot(){go();render();if(self!==top)return lockUI('wait','For your safety, open this app in its own tab.');lockUI('wait');
  const cfg=window.BT_CONFIG||{};
  const ck=cfg.supabaseKey||cfg.supabaseAnonKey||'';if(!window.BT_REMOTE&&!(cfg.supabaseUrl&&ck&&!/YOUR-/.test(cfg.supabaseUrl+ck)))return lockUI('config');
  try{remote=window.BT_REMOTE||supaRemote(cfg)}catch(e){return lockUI('config','Could not start the sync library — check config.js.')}
@@ -133,12 +134,12 @@ async function boot(){render();lockUI('wait');
   if(last&&!navigator.onLine)s=last;else return lockUI('auth')}
  startStore(s)}
 async function startStore(s){acct=s;uidk=s.uid;try{localStorage.setItem('bt-last-user',JSON.stringify(s))}catch(e){}
- $('#who').textContent=s.email||'';lockUI('wait','Opening your budget…');
+ $('#who').textContent=$('#me-em').textContent=s.email||'';lockUI('wait','Opening your budget…');
  store=syncStore(remote,s.uid);await store.init();db=store;base='u';mode='db';for(const k in S)S[k]=[];
  for(const k in S)db.collection(`${base}/${k}`).onSnapshot(x=>{raw[k]=x.docs.map(d=>({id:d.id,d:d.data()}));applyRaw(k)});
  db.doc(`${base}/vault/meta`).onSnapshot(x=>{if(!x.exists&&x.metadata&&x.metadata.fromCache){if(!navigator.onLine)lockUI('wait','You are offline. Connect once on this device to download your budget.');return}const m=x.exists?x.data():null;if(meta!==undefined&&JSON.stringify(m)===JSON.stringify(meta))return;meta=m;onMeta()});
  store.start();
- $('#store').textContent=`Signed in as ${s.email||'you'}. Everything is encrypted on this device with your passphrase before it syncs — your sync server only ever holds scrambled data. Works offline; changes upload when you are back online.`}
+ $('#store').textContent=`Everything is encrypted on this device with your passphrase before it syncs — your sync server only ever holds scrambled data. Works offline; changes upload when you are back online.`}
 async function saveFile(name,text){const file=new File([text],name,{type:'application/json'});
  if(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Budget backup'});return}
  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
@@ -190,7 +191,20 @@ function stUpd(){for(const o of NEWPW){const v=$('#'+o.id).value,st=$(`#${o.id}-
 
 /* lock screen */
 let lkMode='wait';
-function lockUI(m,msg){hidePw();lkMode=m;stUpd();const on=m!==null;$('#lock').hidden=!on;document.body.classList.toggle('locked',on);if(!on)return;
+/* auto-lock: the last time you used the app is kept on this device; past the limit, the key is dropped */
+let seenMem=0,touched=0;const lsG=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsS=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const alMin=()=>{const v=lsG('bt-lock:'+uidk);return v===null||!(+v>=0)?60:+v};
+const idle=()=>{const m=alMin(),s=Math.max(seenMem,+lsG('bt-seen:'+uidk)||0);return m>0&&s>0&&Date.now()-s>m*6e4};
+function touch(){const n=Date.now();if(n-touched<3000)return;touched=seenMem=n;lsS('bt-seen:'+uidk,n)}
+function idleCheck(){if(key&&idle()){lock('Locked after a while without use. Enter your passphrase to continue.');return true}return false}
+for(const ev of ['pointerdown','keydown'])document.addEventListener(ev,e=>{if(!key)return;if(idleCheck()){e.preventDefault();e.stopPropagation()}else touch()},true);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')idleCheck()});setInterval(idleCheck,10000);
+function alUI(){const m=alMin();$('#al').value=m;$('#lk-rl').textContent='Stay unlocked on this device'+(m?` until it sits unused for ${{5:'5 minutes',15:'15 minutes',60:'1 hour',1440:'a day'}[m]||m+' minutes'}`:'')}
+$('#al').onchange=()=>{lsS('bt-lock:'+uidk,$('#al').value);alUI();toast('Auto-lock updated for this device')};
+/* the lock screen must be the only thing visible: close every window and empty what was typed or shown in it */
+function hideAll(){for(const d of document.querySelectorAll('dialog[open]'))d.close();$('#ed-f').innerHTML='';ed=null;$('#bk-x').value='';$('#toast').classList.remove('show');$('#toast').textContent='';
+ for(const i of document.querySelectorAll('#add input:not([type=date])'))i.value='';$('#e-hint').textContent=''}
+function lockUI(m,msg){if(m!==null){hideAll();alUI()}hidePw();lkMode=m;stUpd();const on=m!==null;$('#lock').hidden=!on;document.body.classList.toggle('locked',on);if(!on)return;
  $('#au-f').hidden=m!=='auth';$('#lk-cfg').hidden=m!=='config';$('#lk-acct').hidden=!(acct&&m!=='auth'&&m!=='config');
  $('#lk-f').hidden=!(m==='create'||m==='unlock');$('#lk-l2').hidden=m!=='create';$('#lk-reset').hidden=m!=='unlock';$('#lk-err').textContent='';
  $('#lk-go').textContent=m==='create'?'Create passphrase':'Unlock';$('#lk-p1').autocomplete=m==='create'?'new-password':'current-password';
@@ -200,11 +214,11 @@ function lockUI(m,msg){hidePw();lkMode=m;stUpd();const on=m!==null;$('#lock').hi
 async function onMeta(){
  if(key){if(!meta)return lock();try{await unseal(meta.check,'check')}catch(e){lock()}return}
  if(!meta)return lockUI('create');
- const k=await kget(remName());if(k){try{await unseal(meta.check,'check',k);return unlocked(k)}catch(e){kdel(remName())}}
+ const k=await kget(remName());if(k&&idle())kdel(remName());else if(k){try{await unseal(meta.check,'check',k);return unlocked(k)}catch(e){kdel(remName())}}
  lockUI('unlock')}
-async function unlocked(k){key=k;lockUI(null);
+async function unlocked(k){key=k;touched=0;touch();lockUI(null);
  for(const x in S)applyRaw(x)}
-function lock(){key=null;kdel(remName());for(const x in S)S[x]=[];loaded.clear();render();lockUI(meta?'unlock':'create')}
+function lock(msg){key=null;kdel(remName());for(const x in S)S[x]=[];loaded.clear();render();lockUI(meta?'unlock':'create',msg)}
 $('#lk-f').onsubmit=async e=>{e.preventDefault();const p1=$('#lk-p1').value,p2=$('#lk-p2').value,err=$('#lk-err'),go=$('#lk-go');
  if(lkMode==='create'){if(p1.length<8)return err.textContent='Use at least 8 characters — a few random words works well.';if(p1!==p2)return err.textContent='The two passphrases do not match.'}
  go.disabled=true;go.textContent=lkMode==='create'?'Securing…':'Unlocking…';
@@ -251,8 +265,8 @@ $('#cp-s').onclick=async()=>{const o=$('#cp-o').value,n=$('#cp-n').value,e=$('#c
 const bkText=async()=>JSON.stringify({app:'budget-tracker-backup',v:1,created:new Date().toISOString(),vault:{v:meta.v,salt:meta.salt,it:meta.it,wk:meta.wk,check:meta.check,kid:meta.kid},data:await seal(S,'backup')});
 $('#bkb').onclick=()=>{$('#bk-x').hidden=true;$('#bk-x').value='';$('#bk-e').textContent='';$('#bk-t').value='';$('#bk-p').value='';$('#bk-f').value='';$('#bk').showModal()};
 $('#bk-c').onclick=()=>$('#bk').close();
-$('#bk-dl').onclick=async()=>{try{await saveFile(`budget-backup-${today}.json`,await bkText());toast('Backup ready — keep the file somewhere safe')}catch(x){$('#bk-e').textContent='The download was cancelled or blocked — try Copy backup text instead.'}};
-$('#bk-cp').onclick=async()=>{const t=await bkText(),x=$('#bk-x');x.value=t;x.hidden=false;x.focus();x.select();
+$('#bk-dl').onclick=async()=>{try{await saveFile(`budget-backup-${today}.json`,await bkText());setCfg({backup:today});toast('Backup ready — keep the file somewhere safe')}catch(x){$('#bk-e').textContent='The download was cancelled or blocked — try Copy backup text instead.'}};
+$('#bk-cp').onclick=async()=>{const t=await bkText(),x=$('#bk-x');x.value=t;x.hidden=false;x.focus();x.select();setCfg({backup:today});
  try{await Promise.race([navigator.clipboard.writeText(t),sleep(1500).then(()=>{throw 0})]);toast('Backup copied — paste it into a note or file you keep')}catch(e){toast('Select the text in the box and copy it')}};
 $('#bk-r').onclick=async()=>{const e=$('#bk-e'),b=$('#bk-r');e.textContent='';let txt=$('#bk-t').value.trim();const f=$('#bk-f').files[0];
  if(f)txt=await f.text();if(!txt)return e.textContent='Choose a backup file or paste the backup text.';
@@ -291,8 +305,8 @@ async function runRec(){if(recBusy||!key||!ready())return;recBusy=true;
   while(n<400){const x=nextAfter(r,d);if(!x||x>today)break;const k=r.kind==='pay'?'pay':'exp',id=`r${r.id}_${x.replace(/-/g,'')}`;
    if(!S[k].some(o=>o.id===id))await put(k,{...r.t,id,date:x,rec:r.id});d=x;n++}
   if(n)await put('rec',{...r,last:d})}}finally{recBusy=false}}
-function drawRec(){$('#recw').hidden=!S.rec.length;
- setH($('#recl'),[...S.rec].sort((a,b)=>String(recNext(a)).localeCompare(String(recNext(b)))).map(r=>{const t=r.t||{},nx=recNext(r),amt=r.kind==='pay'?t.net:t.amt;
+function drawRec(){
+ setH($('#recl'),!S.rec.length?'<p class="mute">Nothing repeats yet. When you add an expense or paycheck, choose how often under Repeats.</p>':[...S.rec].sort((a,b)=>String(recNext(a)).localeCompare(String(recNext(b)))).map(r=>{const t=r.t||{},nx=recNext(r),amt=r.kind==='pay'?t.net:t.amt;
   return `<div class="rrow${r.active===false?' off':''}" data-ed="rec:${esc(r.id)}"><b>${esc(r.kind==='pay'?(t.src||'Paycheck'):t.desc)}</b><span class="num" style="font-size:22px">${r.kind==='pay'?'+':''}${money(amt)}</span><button data-tog="${esc(r.id)}">${r.active===false?'Resume':'Pause'}</button>
   <span class="m mute">${esc(FREQ[r.freq]||'')} · ${r.active===false?'paused':nx?'next '+dlab(nx):''} · ${r.kind==='pay'?'paycheck':esc((CNA[t.cat]||CATS[0]).n)}${t.from?' · from '+esc(aname(t.from)):''}${t.to?' · to '+esc(aname(t.to)):''}</span></div>`}).join(''))}
 
@@ -390,7 +404,7 @@ function drawAc(){const A=S.acct.map(a=>({...a,b:bal(a)})).sort((x,y)=>(TR[x.typ
  $('#alab').innerHTML=Object.entries(bt).map(([t,v])=>`<span class="chip">${sw(t)}${(TY[t]||TY.other)[0]} ${m0(v)} · ${Math.round(v/tp*100)}%</span>`).join('')+(li.length?`<span class="chip" style="color:var(--v)">${sw('credit')}Debts −${m0(debt)}</span>`:'');
  setH($('#cards'),A.length?A.map(a=>{const l=isL(a),inM2=d=>inM(d);
   const add=sum(S.pay.filter(p=>p.to===a.id&&inM2(p.date)),'net')+sum(S.exp.filter(e=>e.to===a.id&&inM2(e.date)),'amt')+sum(S.owed.filter(o=>o.paid&&o.to===a.id&&inM2(o.paidDate)),'amt'),out=sum(S.exp.filter(e=>e.from===a.id&&inM2(e.date)),'amt');
-  return `<div class="card"><div class="row"><span class="chip">${sw(a.type)}${esc((TY[a.type]||TY.other)[0])}</span><button data-ed="acct:${esc(a.id)}">Edit</button></div><b>${esc(a.name)}</b>${l?'<span class="mute" style="font-size:13px;margin-bottom:-6px">Owed</span>':''}<p class="num${(l&&a.b>0)||(!l&&a.b<0)?' neg':''}">${money(a.b)}</p><p class="mute" style="font-size:14px">This month: ${l?`+${m0(out)} charged · −${m0(add)} paid`:`+${m0(add)} in · −${m0(out)} out`}</p></div>`}).join(''):`<p class="mute">No accounts yet. Add checking, savings, investment, credit card and loan accounts in Log it → Account.</p>`);
+  return `<div class="card"><div class="row"><span class="chip">${sw(a.type)}${esc((TY[a.type]||TY.other)[0])}</span><button data-ed="acct:${esc(a.id)}">Edit</button></div><b>${esc(a.name)}</b>${l?'<span class="mute" style="font-size:13px;margin-bottom:-6px">Owed</span>':''}<p class="num${(l&&a.b>0)||(!l&&a.b<0)?' neg':''}">${money(a.b)}</p><p class="mute" style="font-size:14px">This month: ${l?`+${m0(out)} charged · −${m0(add)} paid`:`+${m0(add)} in · −${m0(out)} out`}</p></div>`}).join(''):`<p class="mute">No accounts yet. Add checking, savings, investment, credit card and loan accounts with the Add account button.</p>`);
  fillSel($('#e-from'),S.acct,'Not tracked',dflt());fillSel($('#p-to'),S.acct.filter(a=>!isL(a)),'Not tracked',dflt());showTo()}
 function showTo(){const c=$('#e-cat').value,L=S.acct.filter(isL),w=$('#e-tow'),s=$('#e-to');
  const md=!S.acct.length?null:c==='savings'||c==='invest'?'into':c==='xfer'?'xfer':L.length?'pay':null;w.hidden=!md;if(!md){s.value='';return}
@@ -414,19 +428,40 @@ function drawO(){const keep={};document.querySelectorAll('#ot select').forEach(x
  $('#o-tot').textContent=money(sum(op,'amt'));
  const old=op.filter(o=>o.date&&days(o.date)>30);$('#o-sub').textContent=op.length?`${op.length} open${old.length?` · ${old.length} older than 30 days`:''} · tap one to edit`:'Nobody owes you anything.';
  const A=S.acct.filter(a=>!isL(a)),dch=dflt(),opts=A.map(a=>`<option value="${esc(a.id)}"${a.id===dch?' selected':''}>${esc(a.name)}</option>`).join('');
- setH($('#ot'),R.length?R.map(o=>{const d=o.date?days(o.date):0;return `<tr class="${o.paid?'paid':''}" data-ed="owed:${esc(o.id)}"><td class="a"><b>${esc(o.who)}</b></td><td class="m">${esc(o.note)}</td><td class="r b"><b>${money(o.amt)}</b></td><td class="m">${o.paid?'':d<=0?'Today':d+' days'}</td><td class="w">${o.paid?`Repaid ${dlab(o.paidDate)}${o.to?' → '+esc(aname(o.to)):''}`:`<span style="display:inline-flex;gap:6px;flex-wrap:wrap">${A.length?`<select id="rto-${esc(o.id)}" aria-label="Deposit into">${opts}</select>`:''}<button data-rep="${esc(o.id)}">Mark repaid</button></span>`}</td><td class="r z"><button class="x" data-del="owed:${esc(o.id)}" aria-label="Delete">×</button></td><td class="br"></td></tr>`}).join(''):`<tr><td colspan="6" class="mute">Log an IOU in Log it → Money owed to me.</td></tr>`);
+ setH($('#ot'),R.length?R.map(o=>{const d=o.date?days(o.date):0;return `<tr class="${o.paid?'paid':''}" data-ed="owed:${esc(o.id)}"><td class="a"><b>${esc(o.who)}</b></td><td class="m">${esc(o.note)}</td><td class="r b"><b>${money(o.amt)}</b></td><td class="m">${o.paid?'':d<=0?'Today':d+' days'}</td><td class="w">${o.paid?`Repaid ${dlab(o.paidDate)}${o.to?' → '+esc(aname(o.to)):''}`:`<span style="display:inline-flex;gap:6px;flex-wrap:wrap">${A.length?`<select id="rto-${esc(o.id)}" aria-label="Deposit into">${opts}</select>`:''}<button data-rep="${esc(o.id)}">Mark repaid</button></span>`}</td><td class="r z"><button class="x" data-del="owed:${esc(o.id)}" aria-label="Delete">×</button></td><td class="br"></td></tr>`}).join(''):`<tr><td colspan="6" class="mute">Lent someone money? Tap Add IOU to track it.</td></tr>`);
  for(const [id,v] of Object.entries(keep)){const x=document.getElementById(id);if(x&&[...x.options].some(o=>o.value===v))x.value=v}}
+
+/* overview: buckets at a glance, latest entries */
+function drawOv(M){const T=tgt();
+ setH($('#ov-b'),CATS.map(c=>{const v=M.by[c.k],t=tval(T,c.k,M.n),over=t>0&&v>t&&(c.k==='needs'||c.k==='wants');
+  return `<div class="ob"><div><span class="chip"><i style="background:${c.c}"></i>${c.n}</span><span><b class="num${over?' neg':''}">${m0(v)}</b>${t?` <span class="mute">of ${m0(t)}</span>`:''}</span></div><div class="trk"><div class="f" style="background:${c.c};width:${t?Math.min(100,v/t*100):v?100:0}%"></div></div></div>`}).join(''));
+ const R=[...M.P.map(p=>({k:'pay',id:p.id,d:p.date,n:p.src||'Paycheck',s:'Paycheck',a:'+'+money(p.net)})),...S.exp.filter(e=>inM(e.date)).map(e=>({k:'exp',id:e.id,d:e.date,n:e.desc,s:(CNA[e.cat]||CATS[0]).n,a:money(e.amt)}))].sort((x,y)=>y.d.localeCompare(x.d)).slice(0,6);
+ setH($('#ov-r'),R.length?R.map(r=>`<div class="rc" data-ed="${r.k}:${esc(r.id)}"><span><b>${esc(r.n)}</b><small>${dlab(r.d)} · ${esc(r.s)}</small></span><span class="num">${r.a}</span></div>`).join(''):'<p class="mute">Nothing logged this month.</p>')}
+
+/* views — one tab at a time; the address (#/plan) remembers which, so Back works */
+const VIEWS=['overview','activity','plan','accounts','me'];
+function go(){const v=location.hash.slice(2),n=VIEWS.includes(v)?v:'overview';
+ for(const e of document.querySelectorAll('[data-v]'))e.hidden=e.dataset.v!==n;
+ for(const e of document.querySelectorAll('[data-go]'))if(e.dataset.go===n)e.setAttribute('aria-current','page');else e.removeAttribute('aria-current');
+ $('#mon').hidden=n==='me';scrollTo(0,0)}
+addEventListener('hashchange',go);
+function showList(s){for(const b of document.querySelectorAll('#av button')){b.setAttribute('aria-pressed',b.dataset.s===s);$('#'+b.dataset.s).hidden=b.dataset.s!==s}}
+$('#av').onclick=e=>{const b=e.target.closest('button');if(b)showList(b.dataset.s)};
+function openAdd(t){document.querySelector(`.tabs button[data-t="${t}"]`).click();const d=$('#add');if(!d.open)d.showModal();if(matchMedia('(pointer:fine)').matches)$({exp:'#e-desc',pay:'#p-src',owed:'#o-who',acct:'#a-name'}[t]).focus()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(b)openAdd(b.dataset.add)});
+$('#add-x').onclick=()=>$('#add').close();$('#add').addEventListener('mousedown',e=>{if(e.target===$('#add')){const r=$('#add').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('#add').close()}});
+const addErr=m=>{$('#add-e').textContent=m};
 
 function render(){tick();const [y,m]=cur.split('-');$('#mlabel').innerHTML=`${MN[+m-1]} <span class="yl">${y}</span><span class="ys">’${y.slice(2)}</span>`;const M=month();
  $('#k-net').textContent=m0(M.n);$('#k-sp').textContent=m0(M.sp);const lf=M.n-M.sp,kl=$('#k-left');kl.textContent=(lf<0?'−':'')+m0(Math.abs(lf));kl.className='num'+(lf<0?' neg':'');
  $('#k-rate').textContent=M.n?Math.round((M.by.savings+M.by.invest)/M.n*100)+'%':'—';
  $('#empty').classList.toggle('show',ready()&&!S.acct.length&&!S.pay.length&&!S.exp.length);
- drawAc();drawSk();drawBk(M);drawTr();drawX();drawP(M);drawO();drawRec();
+ drawAc();drawSk();drawBk(M);drawTr();drawX();drawP(M);drawO();drawRec();drawOv(M);const sb=S.cfg.find(x=>x.id==='setup');$('#me-bk').textContent=`One encrypted file with everything in it. ${sb&&sb.backup?`Last backup: ${dlab(sb.backup)}, ${sb.backup.slice(0,4)}.`:'You have not made one yet.'}`;
  if(key&&!recBusy&&ready())setTimeout(runRec,0)}
 
 /* forms */
 for(const id of ['#e-date','#p-date','#o-date'])$(id).value=today;
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));document.querySelectorAll('.frm').forEach(f=>f.classList.toggle('on',f.id==='f-'+b.dataset.t))});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));addErr('');document.querySelectorAll('.frm').forEach(f=>f.classList.toggle('on',f.id==='f-'+b.dataset.t))});
 let catTouched=false;
 for(const id of ['#e-from','#e-to','#p-to'])$(id).addEventListener('change',e=>e.target.dataset.t=1);
 $('#e-cat').onchange=()=>{catTouched=true;showTo()};
@@ -438,8 +473,8 @@ $('#e-desc').oninput=()=>{const d=$('#e-desc').value.trim(),h=$('#e-hint');if(!d
  if(cat&&!catTouched){$('#e-cat').value=cat;showTo();if(past&&past.to)$('#e-to').value=past.to;h.innerHTML=`Auto-sorted into <b>${CNA[cat].n}</b> — ${esc(why)}`}else if(!cat)h.textContent=''};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function addRule(kind,freq,start,t){const r={id:nid(),kind,freq,start,day:+start.slice(8),t,active:true};await put('rec',r);for(let i=0;i<50&&recBusy;i++)await sleep(100);await runRec();const nx=recNext(S.rec.find(x=>x.id===r.id)||r);return nx}
-$('#f-exp').onsubmit=async e=>{e.preventDefault();const amt=+$('#e-amt').value,desc=$('#e-desc').value.trim();if(!desc||!(amt>0))return toast('Add a description and an amount');
- const cat=$('#e-cat').value,date=$('#e-date').value||today,t={desc,amt,cat,from:$('#e-from').value,to:$('#e-tow').hidden?'':$('#e-to').value},rep=$('#e-rep').value;
+$('#f-exp').onsubmit=async e=>{e.preventDefault();const amt=+$('#e-amt').value,desc=$('#e-desc').value.trim();if(!desc||!(amt>0))return addErr('Add a description and an amount');
+ const cat=$('#e-cat').value,date=$('#e-date').value||today,t={desc,amt,cat,from:$('#e-from').value,to:$('#e-tow').hidden?'':$('#e-to').value},rep=$('#e-rep').value;addErr('');$('#add').close();
  $('#e-desc').value='';$('#e-amt').value='';$('#e-hint').textContent='';catTouched=false;$('#e-rep').value='';$('#e-to').dataset.c='';
  if(rep){const nx=await addRule('exp',rep,date,t);toast(`${desc} repeats ${FREQ[rep].toLowerCase()}${nx?' — next '+dlab(nx):''}`)}
  else{put('exp',{id:nid(),date,...t});toast(`Added ${money(amt)} to ${CNA[cat].n}`)}};
@@ -449,16 +484,16 @@ function payHint(){const g=pv('#p-gross'),t=pv('#p-tax'),n=pv('#p-net'),T=tgt();
 $('#p-gross').oninput=()=>{const g=pv('#p-gross');if(last==='net'&&$('#p-net').value)$('#p-tax').value=r2(g-pv('#p-net'));else if($('#p-tax').value)$('#p-net').value=r2(g-pv('#p-tax'));payHint()};
 $('#p-tax').oninput=()=>{last='tax';$('#p-net').value=r2(pv('#p-gross')-pv('#p-tax'));payHint()};
 $('#p-net').oninput=()=>{last='net';if($('#p-gross').value)$('#p-tax').value=r2(pv('#p-gross')-pv('#p-net'));payHint()};
-$('#p-last').onclick=()=>{const p=[...S.pay].sort((a,b)=>a.date.localeCompare(b.date)).pop();if(!p)return toast('No paycheck logged yet');$('#p-src').value=p.src||'';$('#p-gross').value=p.gross;$('#p-tax').value=p.tax;$('#p-net').value=p.net;if(p.to)$('#p-to').value=p.to;payHint()};
-$('#f-pay').onsubmit=async e=>{e.preventDefault();const g=pv('#p-gross'),t=pv('#p-tax'),n=pv('#p-net');if(!(n>0))return toast('Add at least a take-home amount');
- const date=$('#p-date').value||today,tm={src:$('#p-src').value.trim(),gross:g||n,tax:g?t:0,net:n,to:$('#p-to').value},rep=$('#p-rep').value;
+$('#p-last').onclick=()=>{const p=[...S.pay].sort((a,b)=>a.date.localeCompare(b.date)).pop();if(!p)return addErr('No paycheck logged yet');$('#p-src').value=p.src||'';$('#p-gross').value=p.gross;$('#p-tax').value=p.tax;$('#p-net').value=p.net;if(p.to)$('#p-to').value=p.to;payHint()};
+$('#f-pay').onsubmit=async e=>{e.preventDefault();const g=pv('#p-gross'),t=pv('#p-tax'),n=pv('#p-net');if(!(n>0))return addErr('Add at least a take-home amount');
+ const date=$('#p-date').value||today,tm={src:$('#p-src').value.trim(),gross:g||n,tax:g?t:0,net:n,to:$('#p-to').value},rep=$('#p-rep').value;addErr('');$('#add').close();
  for(const i of ['#p-gross','#p-tax','#p-net'])$(i).value='';$('#p-rep').value='';payHint();
  if(rep){const nx=await addRule('pay',rep,date,tm);toast(`Paycheck repeats ${FREQ[rep].toLowerCase()}${nx?' — next '+dlab(nx):''}`)}
  else{put('pay',{id:nid(),date,...tm});toast(`Paycheck added · ${money(n)} take-home`)}};
-$('#f-owed').onsubmit=e=>{e.preventDefault();const who=$('#o-who').value.trim(),amt=+$('#o-amt').value;if(!who||!(amt>0))return toast('Add a name and an amount');
- put('owed',{id:nid(),who,amt,date:$('#o-date').value||today,note:$('#o-note').value.trim(),paid:false});$('#o-who').value=$('#o-amt').value=$('#o-note').value='';toast(`${who} owes you ${money(amt)}`)};
-$('#f-acct').onsubmit=e=>{e.preventDefault();const name=$('#a-name').value.trim();if(!name)return toast('Name the account');
- put('acct',{id:nid(),name,type:$('#a-type').value,open:+$('#a-bal').value||0});$('#a-name').value=$('#a-bal').value='';toast(`${name} added`)};
+$('#f-owed').onsubmit=e=>{e.preventDefault();const who=$('#o-who').value.trim(),amt=+$('#o-amt').value;if(!who||!(amt>0))return addErr('Add a name and an amount');
+ put('owed',{id:nid(),who,amt,date:$('#o-date').value||today,note:$('#o-note').value.trim(),paid:false});addErr('');$('#add').close();$('#o-who').value=$('#o-amt').value=$('#o-note').value='';toast(`${who} owes you ${money(amt)}`)};
+$('#f-acct').onsubmit=e=>{e.preventDefault();const name=$('#a-name').value.trim();if(!name)return addErr('Name the account');
+ put('acct',{id:nid(),name,type:$('#a-type').value,open:+$('#a-bal').value||0});addErr('');$('#add').close();$('#a-name').value=$('#a-bal').value='';toast(`${name} added`)};
 
 /* edit dialog */
 const FL={date:['Date','date'],desc:['Description','text',1],amt:['Amount','num'],cat:['Bucket','cat'],from:['Paid from','acct',1],to:['Moves into or pays down','acct',1],src:['Source','text',1],gross:['Gross','num'],tax:['Taxes + deductions','num'],net:['Take-home','num'],
@@ -509,7 +544,7 @@ $('#prev').onclick=()=>{cur=mAdd(cur,-1);render()};
 $('#next').onclick=()=>{cur=mAdd(cur,1);render()};
 document.querySelectorAll('#xf button').forEach(b=>b.onclick=()=>{xf=b.dataset.f;document.querySelectorAll('#xf button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawX()});
 $('#xq').oninput=()=>drawX();
-let tt;function toast(msg,undo){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>`+(undo?'<button id="undo">Undo</button>':'');t.classList.add('show');if(undo)$('#undo').onclick=()=>{undo();t.classList.remove('show')};clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),5000)}
+let tt;function toast(msg,undo){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>`+(undo?'<button id="undo">Undo</button>':'');if(t.showPopover){try{t.hidePopover()}catch(e){}t.showPopover()}t.classList.add('show');if(undo)$('#undo').onclick=()=>{undo();t.classList.remove('show')};clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),5000)}
 let armed=0;$('#clear').onclick=async()=>{if(Date.now()-armed>4000){armed=Date.now();$('#clear').textContent='Tap again to erase everything';setTimeout(()=>$('#clear').textContent='Clear all data',4000);return}
  armed=0;$('#clear').textContent='Clear all data';for(const k of ['rec','exp','pay','owed','acct'])for(const o of [...S[k]])await del(k,o.id,false);toast('All entries cleared')};
 
