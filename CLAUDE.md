@@ -64,7 +64,7 @@ Five views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#
 - **Auto-lock:** default 1 hour unused, per device (`localStorage` `bt-lock:{uid}`, `bt-seen:{uid}`). Checked on every tap and key, on return to the app, every 10s, and before a remembered key is used.
 - **Locking closes every dialog and empties it** (`hideAll`). Dialogs sit above `#lock`, so any new dialog that shows data must be emptied there.
 - The app refuses to run inside a frame.
-- `supabase-separation-test.sql` checks on the live database that accounts are kept apart (11 checks, always undoes itself; success is reported as an intentional error). Rerun after any change to `supabase-setup.sql`. Not yet run on the live project.
+- `supabase-separation-test.sql` checks on the live database that accounts are kept apart (11 checks, always undoes itself; success is reported as an intentional error). Rerun after any change to `supabase-setup.sql`. Passed on the live project Dec 22, 2026.
 
 ## Data and crypto (do not weaken)
 
