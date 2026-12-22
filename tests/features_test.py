@@ -3,6 +3,7 @@ HERE=os.path.dirname(os.path.abspath(__file__));APP=os.path.dirname(HERE);SITE=o
 def stage(site=SITE,test_config=True):
     shutil.rmtree(site,ignore_errors=True);shutil.copytree(APP,site,ignore=shutil.ignore_patterns('tests','.git','*.zip'))
     if test_config: shutil.copy(os.path.join(HERE,'config.test.js'),os.path.join(site,'config.js'))
+    csp=os.path.join(site,'index.html');h=open(csp,encoding='utf-8').read();host='https://cpuojrqilhcbiqeergga.supabase.co';assert host in h;open(csp,'w',encoding='utf-8').write(h.replace(host,'http://127.0.0.1:8081'))  # let the page reach the stand-in server
 from playwright.sync_api import sync_playwright
 os.environ.setdefault("NO_PROXY", "127.0.0.1,localhost")
 for n in ("NODE_OPTIONS","NODE_PATH","NODE_COMPILE_CACHE","PLAYWRIGHT_NODEJS_PATH"): os.environ.pop(n,None)
@@ -18,6 +19,7 @@ try:
   with sync_playwright() as pw:
     br=pw.chromium.launch();ctx=br.new_context(viewport={"width":1280,"height":900});page=ctx.new_page()
     errs=[];page.on("pageerror",lambda e:errs.append("uncaught "+str(e)[:300]))
+    page.on("console",lambda m:errs.append("console "+m.text[:300]) if m.type=="error" else None);hosts=set();ctx.on("request",lambda r:hosts.add(r.url.split("/")[2]) if r.url.startswith("http") else None)
     def go(pg=None):
       pg=pg or page;pg.goto("http://localhost:8080/");pg.wait_for_timeout(2500);return pg.main_frame
     fr=go()
@@ -184,7 +186,15 @@ try:
     ck('restore did not duplicate repeats',J("document.querySelectorAll('.rrow').length"),2)
     fr.fill('#bk-t','{"hello":1}') if False else None
     T('#bkb');fr.fill('#bk-t','not a backup');T('#bk-r');W(500);ck('rejects junk',V('#bk-e'),'That is not a backup from this tracker.');T('#bk-c')
-    # dark/edge: lock then erase from lock screen
+    # load rules: only own files + the sync server; the allowed address must match config.js
+    src=lambda f:open(os.path.join(APP,f),encoding='utf-8').read()
+    proj=re.search(r'supabaseUrl: "(https://[^"]+)"',src('config.js')).group(1);csp=re.search(r'Content-Security-Policy" content="([^"]+)"',src('index.html')).group(1)
+    ck('load rules allow exactly this Supabase project',re.search(r'connect-src ([^;]+)',csp).group(1),f"'self' {proj} {proj.replace('https','wss')}")
+    ck('no inline script allowed',re.search(r'script-src ([^;]+)',csp).group(1),"'self'")
+    ck('nothing contacted but the app and sync server',sorted(hosts),['127.0.0.1:8081','localhost:8080'])
+    ck('bundled fonts load',J("document.fonts.ready.then(()=>[...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family.replace(/\"/g,'')).filter((x,i,a)=>a.indexOf(x)===i).sort())"),['Instrument Sans','Sofia Sans Condensed'])
+    ck('no script or page errors',errs,[])
+    ck('stranger address is blocked',J("fetch('https://example.com/').then(()=>'allowed',()=>'blocked')"),'blocked')
     print(f"\nRESULT {P} passed, {F} failed");[print(' -',f) for f in fails];print('errors:',errs[:5])
 finally:
   mock.terminate();web.terminate()

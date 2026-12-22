@@ -1,8 +1,7 @@
-// Unit tests for the repeating-entry schedule math, pulled straight out of index.html.
+// Unit tests for the repeating-entry schedule math, pulled straight out of app.js.
 process.env.TZ='America/New_York';
 const fs=require('fs'),path=require('path');
-const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
-const js=html.match(/<script>\n(\{[\s\S]*?)<\/script>/)[1];
+const js=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
 const grabFn=name=>{const i=js.indexOf('function '+name);let d=0,j=js.indexOf('{',i);for(;j<js.length;j++){if(js[j]==='{')d++;else if(js[j]==='}'&&--d===0)break}return js.slice(i,j+1)};
 const line=re=>js.match(re)[0];
 const T=(()=>{return eval(["const pad=n=>String(n).padStart(2,'0');",line(/const ymd=.*?;\n/),line(/const pd=.*?;\n/),line(/const addD=.*?;\n/),grabFn('nextAfter'),line(/const recNext=.*?;\n/),'({nextAfter,recNext,addD})'].join('\n'))})();

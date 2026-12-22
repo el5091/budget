@@ -1,9 +1,9 @@
 // Keeps the app working offline. Your budget data is never cached here:
 // it lives encrypted in the app's own on-device storage.
-const VERSION = 'bt-v1';
-const SHELL = ['./', 'index.html', 'config.js', 'supabase.js', 'manifest.webmanifest',
+const VERSION = 'bt-v2';
+const SHELL = ['./', 'index.html', 'app.js', 'config.js', 'supabase.js', 'manifest.webmanifest',
+  'fonts/instrument-sans.woff2', 'fonts/sofia-sans-condensed.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
-const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -20,11 +20,12 @@ self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET') return;
   const same = url.origin === self.location.origin;
-  if (!same && !FONT_HOSTS.includes(url.hostname)) return; // sync traffic always goes to the network
-  const fresh = same && (req.mode === 'navigate' || /\/(index\.html|config\.js)?$/.test(url.pathname) || url.pathname.endsWith('config.js'));
+  if (!same) return; // sync traffic always goes to the network
+  const fresh = same && (req.mode === 'navigate' || /\/(index\.html|app\.js|config\.js)?$/.test(url.pathname));
   if (fresh) {
-    // Page and config: newest when online (so updates arrive), cached copy when offline.
-    e.respondWith(timeout(fetch(req), 4000)
+    // Page, app code and config: newest when online (so updates arrive), cached copy when offline.
+    e.respondWith(timeout(fetch(req, { cache: 'no-cache' }), 4000) // skip the browser's own cache so page and code never mismatch
+     
       .then(res => { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); return res; })
       .catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
     return;
@@ -32,7 +33,7 @@ self.addEventListener('fetch', e => {
   // Everything else (library, icons, fonts): cached first, refreshed in the background.
   e.respondWith(caches.match(req).then(hit => {
     const net = fetch(req).then(res => {
-      if (res.ok || res.type === 'opaque') { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
+      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
       return res;
     }).catch(() => hit);
     return hit || net;
