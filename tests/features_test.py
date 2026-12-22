@@ -53,8 +53,22 @@ try:
     def edit_row(tbl,txt):
       J("([b,t])=>[...document.querySelectorAll(b+' tr[data-ed]')].find(r=>r.textContent.includes(t)).querySelector('td.a').click()",[tbl,txt]);W(400)
 
+    typ=lambda i: J("s=>document.querySelector(s).type",i)
+    def eye(i): J("s=>document.querySelector(s).parentElement.querySelector('.eye')?.click()",i)
     # A. account + passphrase
-    T('#au-sw');fr.fill('#au-e','qa@example.com');fr.fill('#au-p','account password');T('#au-go');until("document.querySelector('#lk-go').textContent==='Create passphrase'")
+    vis=lambda i: J("s=>{const e=document.querySelector(s);return !!e&&e.getClientRects().length>0}",i)
+    lvl=lambda i: J("s=>document.querySelector(s)?.dataset.l",i)
+    def rate(i,t): fr.fill(i,t);return lvl(i+'-st')
+    ck('no strength bar or suggestion when signing in',[vis('#au-p-st'),vis('#au-p-sg')],[False,False])
+    T('#au-sw');fr.fill('#au-e','qa@example.com');ck('suggestion offered when creating account',vis('#au-p-sg'),True)
+    T('#au-p-sg');ck('suggested account password is strong and shown',[lvl('#au-p-st'),J("document.querySelector('#au-p').type")],['4','text'])
+    for t,w in [('password','1'),('P@ssw0rd123!','1'),('aaaaaaaaaaaa','1'),('abcdefgh12345678','1'),('qwertyuiop','1'),('Summer2026!','1'),('qa@example.com','1'),('budget budget budget budget','1'),('kT9#vQ2m$Lx7!pZ4','4'),('jozfuv-3hetvo-Qamtix','4')]: ck('rates '+t,rate('#au-p',t),w)
+    fr.fill('#au-e','qa@example.com');fr.fill('#au-p','account password');T('#au-go');until("document.querySelector('#lk-go').textContent==='Create passphrase'")
+    T('#lk-p1-sg');s1=fr.input_value('#lk-p1');T('#lk-p1-sg');s2=fr.input_value('#lk-p1')
+    ck('suggests six different words',[len(s1.split('-')),s1!=s2],[6,True]);ck('fills both boxes',fr.input_value('#lk-p2')==s2,True)
+    ck('suggestion rated strong and visible',[lvl('#lk-p1-st'),J("document.querySelector('#lk-p1').type")],['4','text']);ck('suggesting does not submit',J("document.querySelector('#lock').hidden"),False)
+    ck('whole suggestion readable',V('#lk-p1-sv')==s2,True);eye('#lk-p1');ck('hiding it hides the readable copy',[vis('#lk-p1-sv'),V('#lk-p1-sv')],[False,'']);eye('#lk-p1')
+    ck('three common words are not strong',rate('#lk-p1','sun moon star') in '12',True)
     fr.fill('#lk-p1','test pass one');fr.fill('#lk-p2','test pass one');T('#lk-go');ck('create passphrase',until("document.querySelector('#lock').hidden"),True)
     ck('empty state shown',J("document.querySelector('#empty').classList.contains('show')"),True)
     # B. accounts
@@ -148,16 +162,16 @@ try:
     # L. security
     T('#lockf');W(500);ck('locked',J("!document.querySelector('#lock').hidden"),True);ck('data hidden when locked',V('#k-nw'),'$0')
     # show/hide passphrase
-    typ=lambda i: J("s=>document.querySelector(s).type",i)
-    def eye(i): J("s=>document.querySelector(s).parentElement.querySelector('.eye')?.click()",i)
     ck('every password box has an eye',J("[...document.querySelectorAll('input[type=password]')].filter(i=>!i.parentElement.querySelector('.eye')).map(i=>i.id)"),[])
+    ck('no strength bar when unlocking',[vis('#lk-p1-st'),vis('#lk-p1-sg')],[False,False])
     fr.fill('#lk-p1','peek at me');ck('passphrase starts hidden',typ('#lk-p1'),'password')
     eye('#lk-p1');ck('eye shows passphrase',[typ('#lk-p1'),fr.input_value('#lk-p1')],['text','peek at me'])
     ck('eye does not submit',V('#lk-err'),'');ck('eye label flips',J("document.querySelector('#lk-p1').parentElement.querySelector('.eye')?.getAttribute('aria-label')"),'Hide passphrase')
     eye('#lk-p1');ck('eye hides again',typ('#lk-p1'),'password');eye('#lk-p1')
     fr.fill('#lk-p1','nope nope nope');T('#lk-go');until("document.querySelector('#lk-err').textContent");ck('wrong pass',V('#lk-err'),'That passphrase did not work.')
     fr.fill('#lk-p1','test pass one');fr.press('#lk-p1','Enter');until("document.querySelector('#lock').hidden");W(1500);ck('unlock restores',V('#k-nw'),nw_before);ck('hidden again after unlock',typ('#lk-p1'),'password')
-    T('#cpb');fr.fill('#cp-o','wrong');fr.fill('#cp-n','test pass two');fr.fill('#cp-n2','test pass two');T('#cp-s');until("document.querySelector('#cp-e').textContent");ck('change pass needs current',V('#cp-e'),'Current passphrase is not right.')
+    T('#cpb');T('#cp-n-sg');ck('suggests a new passphrase',[lvl('#cp-n-st'),fr.input_value('#cp-n')==fr.input_value('#cp-n2'),fr.input_value('#cp-o')],['4',True,'']);T('#cp-c');T('#cpb');ck('reopening clears the strength bar',vis('#cp-n-st'),False)
+    fr.fill('#cp-o','wrong');fr.fill('#cp-n','test pass two');fr.fill('#cp-n2','test pass two');T('#cp-s');until("document.querySelector('#cp-e').textContent");ck('change pass needs current',V('#cp-e'),'Current passphrase is not right.')
     fr.fill('#cp-o','test pass one');fr.fill('#cp-n2','mismatch!!');T('#cp-s');W(300);ck('change pass mismatch',V('#cp-e'),'The new passphrases do not match.')
     eye('#cp-n');ck('eye works in change passphrase',[typ('#cp-n'),typ('#cp-o')],['text','password'])
     fr.fill('#cp-n2','test pass two');T('#cp-s');until("!document.querySelector('#cp').open");ck('pass changed',V('#toast').startswith('Passphrase changed'),True);W(200);ck('hidden again after dialog closes',typ('#cp-n'),'password')
