@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (153 checks, see Testing)
+- [x] App complete and tested (162 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; GitHub Pages serves `main` root at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [ ] Turn off **Confirm email** (was still on when checked via `/auth/v1/settings`: `mailer_autoconfirm: false`)
@@ -46,7 +46,7 @@ A single-page, no-build web app (PWA): plain HTML, CSS and JS in `index.html`, i
   - Logged when the app opens, with deterministic IDs `r{ruleId}_{yyyymmdd}`, so two devices never create duplicates.
   - Pause/resume: resume skips missed dates and does not backfill.
   - Editable next date; a past next date logs the missed ones.
-- **Security:** passphrase lock screen; "Stay unlocked on this device"; Lock; Change passphrase; Backup & restore (encrypted JSON file, or copy text); Erase everything from the lock screen; Sign out (wipes this device's copy).
+- **Security:** passphrase lock screen; show/hide eye on every password box (hides again on lock, unlock or dialog close); "Stay unlocked on this device"; Lock; Change passphrase; Backup & restore (encrypted JSON file, or copy text); Erase everything from the lock screen; Sign out (wipes this device's copy).
 - **Month navigation;** midnight rollover while open; light and dark themes.
 
 ## Data and crypto (do not weaken)
@@ -98,7 +98,7 @@ cd tests && ./run_all.sh     # needs node, python3, playwright + chromium
   - conflicts converging, no duplicate repeats
   - backup download, passphrase change, sign-out wipe, account isolation
   - erase then restore
-- `features_test.py` (100): a scripted month where every balance, KPI, bucket, target and recurring result is checked against hand-computed numbers.
+- `features_test.py` (109): a scripted month where every balance, KPI, bucket, target and recurring result is checked against hand-computed numbers.
 
 The mock server stands in for Supabase. The real Supabase calls were checked separately by recording supabase-js requests: `POST /rest/v1/records?on_conflict=user_id,coll,id` with `Prefer: resolution=merge-duplicates`, and `GET ...&order=updated_at.asc&limit=1000&updated_at=gte.…`, both sending the user's JWT. **The first real run against Edwin's Supabase project is the one untested piece.**
 

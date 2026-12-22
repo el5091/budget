@@ -87,7 +87,7 @@ nav.scroll{display:flex;gap:4px;padding-top:8px;scrollbar-width:none;margin-inli
 #add{background:var(--dk);color:var(--dkt);color-scheme:dark}#add .mute,#add label{color:var(--dkm)}
 .rrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:12px 0;border-top:1px solid var(--dkl);cursor:pointer}.rrow b{flex:1 1 0}.rrow .m{font-size:14px;flex-basis:100%;order:3}.rrow.off{opacity:.5}
 #add .rrow button{min-height:36px;font-size:14px;background:var(--dkf);color:var(--dkt)}
-#add input,#add select,#lock input[type=password]{background:var(--dkf);border-color:var(--dkl);color:var(--dkt)}#add select option{background:#1d1613;color:var(--dkt)}
+#add input,#add select,#lock .pw input{background:var(--dkf);border-color:var(--dkl);color:var(--dkt)}#add select option{background:#1d1613;color:var(--dkt)}
 .tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:20px}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:none}.tabs button{background:var(--dkf);color:var(--dkt)}.tabs button[aria-selected=true]{background:var(--dkt);color:#0d0d0d}
 .frm{display:none;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;align-items:end}.frm.on{display:grid}
 .frm .wide{grid-column:span 2}@media(max-width:600px){.frm{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.frm .acts button{flex:1}}
@@ -227,6 +227,8 @@ footer{border-top:1px solid var(--line)}.ft{display:flex;flex-wrap:wrap;gap:12px
 #lock{position:fixed;inset:0;z-index:20;background:var(--dk);color:var(--dkt);color-scheme:dark;display:grid;place-items:center;padding:24px max(5vw,16px);overflow:auto}#lock[hidden]{display:none}body.locked{overflow:hidden}
 #lock .in{width:min(440px,100%);display:grid;gap:18px}#lock h1{font-size:clamp(40px,9vw,56px)}#lock .rule{height:6px;width:64px;background:var(--v);border-radius:3px}
 #lock p{color:var(--dkm)}#lock form{display:grid;gap:14px}#lock label{color:var(--dkm)}
+.pw{position:relative;display:block}.pw input{padding-right:50px}.pw input::-ms-reveal{display:none}
+.eye{position:absolute;right:0;top:0;width:44px;height:44px;padding:0;background:none;display:grid;place-items:center}.eye svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.eye[aria-pressed=true] .sl{display:none}
 #lock .ck{display:flex;gap:10px;align-items:center;font-size:15px}#lock .ck input{width:22px;min-height:22px;accent-color:var(--v)}
 #lk-err,.lkerr{color:#ff8a6b;min-height:0}#lk-err:empty,.lkerr:empty{display:none}#lock .lnk{background:none;color:var(--dkm);font-weight:500;padding:0;min-height:44px;text-align:left;text-decoration:underline}.lka{font-size:14px;display:flex;flex-wrap:wrap;align-items:center;gap:0 6px}#lock b{color:var(--dkt)}#lk-reset{background:none;color:var(--dkm);font-weight:500;padding:0;text-align:left}
 </style>
@@ -421,9 +423,19 @@ async function saveFile(name,text){const file=new File([text],name,{type:'applic
  if(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Budget backup'});return}
  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 
+/* show/hide eye on every password box; hides again whenever the box goes away */
+function setEye(b,show){const i=b.previousElementSibling;i.type=show?'text':'password';b.setAttribute('aria-pressed',show);b.setAttribute('aria-label',(show?'Hide ':'Show ')+b.dataset.n);b.title=b.getAttribute('aria-label')}
+function hidePw(){for(const b of document.querySelectorAll('.eye'))setEye(b,false)}
+for(const i of document.querySelectorAll('input[type=password]')){const name=i.parentElement.textContent.trim(),w=document.createElement('span'),b=document.createElement('button');
+ i.setAttribute('aria-label',name);i.spellcheck=false;i.setAttribute('autocapitalize','off');i.setAttribute('autocorrect','off');
+ w.className='pw';i.replaceWith(w);b.type='button';b.className='eye';b.dataset.n=i.id==='au-p'?'password':'passphrase';
+ b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="sl" d="M4 4l16 16"/></svg>';
+ w.append(i,b);setEye(b,false);b.onmousedown=e=>e.preventDefault();b.onclick=e=>{e.preventDefault();setEye(b,i.type==='password')}}
+for(const d of ['#cp','#bk'])$(d).addEventListener('close',hidePw);
+
 /* lock screen */
 let lkMode='wait';
-function lockUI(m,msg){lkMode=m;const on=m!==null;$('#lock').hidden=!on;document.body.classList.toggle('locked',on);if(!on)return;
+function lockUI(m,msg){hidePw();lkMode=m;const on=m!==null;$('#lock').hidden=!on;document.body.classList.toggle('locked',on);if(!on)return;
  $('#au-f').hidden=m!=='auth';$('#lk-cfg').hidden=m!=='config';$('#lk-acct').hidden=!(acct&&m!=='auth'&&m!=='config');
  $('#lk-f').hidden=!(m==='create'||m==='unlock');$('#lk-l2').hidden=m!=='create';$('#lk-reset').hidden=m!=='unlock';$('#lk-err').textContent='';
  $('#lk-go').textContent=m==='create'?'Create passphrase':'Unlock';$('#lk-p1').autocomplete=m==='create'?'new-password':'current-password';
