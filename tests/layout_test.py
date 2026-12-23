@@ -36,6 +36,9 @@ try:
       r=J("""()=>{const R=document.createRange();R.selectNodeContents(document.querySelector('#o-tot'));const a=R.getBoundingClientRect(),b=document.querySelector('.ow table').getBoundingClientRect();
         return [a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom,a.right<=innerWidth,document.documentElement.scrollWidth<=innerWidth]}""")
       ck(f'{w}px: total clear of the table, on screen, no sideways scroll',r,[False,True,True])
+    for w in (320,1280):
+      p.set_viewport_size({'width':w,'height':900});W(150)
+      ck(f'{w}px: tab order, by eye and by keyboard',J("(()=>{const a=[...document.querySelectorAll('#nv a,#nv button')],n=e=>e.dataset.go||'add';return [a.map(n).join(),[...a].sort((x,y)=>x.getBoundingClientRect().left-y.getBoundingClientRect().left).map(n).join()]})()"),['overview,activity,plan,accounts,invest,add']*2)
     p.set_viewport_size({'width':1280,'height':900});p.hover('#ot tr[data-ed] td.a');W(200)
     ck('hover only lightens the orange',J("(()=>{const c=getComputedStyle(document.querySelector('#ot tr[data-ed]')).backgroundColor;return /^rgba\\(255, 255, 255, 0\\.\\d+\\)$/.test(c)?'light':c})()"),'light')
     # small phone: nothing crushed or clipped
