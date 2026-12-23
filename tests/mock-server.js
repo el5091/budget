@@ -13,4 +13,4 @@ http.createServer((q,s)=>{s.setHeader('access-control-allow-origin','*');s.setHe
   if(u.pathname==='/prices'){asked.push(j.symbols);if(quotes.fail)return send({error:quotes.fail},500);const q={},bad=[];for(const s of j.symbols)if(quotes[s])q[s]=quotes[s];else bad.push(s);return send({q,bad})}
   if(u.pathname==='/asked')return send(asked);
   if(u.pathname==='/dump')return send([...rows.values()]);
-  send({error:'nope'},404)})}).listen(8081);
+  send({error:'nope'},404)})}).listen(Number(process.env.PORT));

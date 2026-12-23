@@ -1,5 +1,5 @@
 // Test-only remote with the same interface as the Supabase one.
-(function(){const API='http://127.0.0.1:8081';let s=null;try{s=JSON.parse(localStorage.getItem('mock-session')||'null')}catch(e){}
+(function(){const API='%API%';let s=null;try{s=JSON.parse(localStorage.getItem('mock-session')||'null')}catch(e){}
  const call=async(p,body)=>{const r=await fetch(API+p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error(j.error);return j};
  window.BT_REMOTE={
   async session(){return s},

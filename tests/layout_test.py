@@ -1,15 +1,7 @@
-import os,sys,json,subprocess,shutil,time,re,datetime
-HERE=os.path.dirname(os.path.abspath(__file__));APP=os.path.join(os.path.dirname(HERE),'dist');SITE=os.path.join(HERE,'.site')
-def stage(site=SITE,test_config=True):
-    shutil.rmtree(site,ignore_errors=True);shutil.copytree(APP,site,ignore=shutil.ignore_patterns('tests','.git','*.zip'))
-    if test_config: shutil.copy(os.path.join(HERE,'config.test.js'),os.path.join(site,'config.js'))
-    csp=os.path.join(site,'index.html');h=open(csp,encoding='utf-8').read();host='https://cpuojrqilhcbiqeergga.supabase.co';assert host in h;open(csp,'w',encoding='utf-8').write(h.replace(host,'http://127.0.0.1:8081'))  # let the page reach the stand-in server
+import sys
 from playwright.sync_api import sync_playwright
-os.environ.setdefault("NO_PROXY", "127.0.0.1,localhost")
-for n in ("NODE_OPTIONS","NODE_PATH","NODE_COMPILE_CACHE","PLAYWRIGHT_NODEJS_PATH"): os.environ.pop(n,None)
-os.environ["WS_NO_BUFFER_UTIL"]=os.environ["WS_NO_UTF_8_VALIDATE"]="1"
-stage()
-mock=subprocess.Popen(['node',os.path.join(HERE,'mock-server.js')]);web=subprocess.Popen(['python3','-m','http.server','8080','-d',SITE],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1.5)
+from harness import WEB,serve
+serve()
 # Owed to me and Where the money sits: nothing overlaps, and the bars match the words under them.
 P=F=0;fails=[]
 def ck(name,got,want):
@@ -21,7 +13,7 @@ try:
   with sync_playwright() as pw:
     br=pw.chromium.launch();ctx=br.new_context(viewport={'width':1280,'height':900},color_scheme='dark');ctx.set_default_timeout(6000);p=ctx.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)[:200]))
     J=lambda s,a=None:p.evaluate(s,a);W=lambda ms=400:p.wait_for_timeout(ms);T=lambda s:J("s=>document.querySelector(s).click()",s)
-    p.goto('http://localhost:8080/');p.click('#au-sw');p.fill('#au-e','look@example.com');p.fill('#au-p','velvet otter lantern quilt');p.click('#au-go');p.wait_for_selector('#lk-p2');p.fill('#lk-p1',PHRASE);p.fill('#lk-p2',PHRASE);p.click('#lk-go');p.wait_for_selector('#su-go');W(600)
+    p.goto(WEB);p.click('#au-sw');p.fill('#au-e','look@example.com');p.fill('#au-p','velvet otter lantern quilt');p.click('#au-go');p.wait_for_selector('#lk-p2');p.fill('#lk-p1',PHRASE);p.fill('#lk-p2',PHRASE);p.click('#lk-go');p.wait_for_selector('#su-go');W(600)
     J("document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
     def acct(n,t,b):
       T('#nv-add');T('.tabs button[data-t=acct]');p.fill('#a-name',n);p.select_option('#a-type',t);p.fill('#a-bal',b);T('#f-acct .pri');W(500)
@@ -58,5 +50,4 @@ try:
 except Exception as e:
   F+=1;print(f"\nRESULT {P} passed, {F} failed");[print(' -',f) for f in fails];print(' - stopped:',str(e)[:400])
   import traceback;print(' - at',[l.lineno for l in traceback.extract_tb(e.__traceback__) if 'layout_test' in l.filename])
-finally: mock.terminate();web.terminate()
 sys.exit(1 if F else 0)
