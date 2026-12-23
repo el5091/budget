@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (408 checks, see Testing)
+- [x] App complete and tested (486 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; GitHub Pages serves `main` root at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -32,7 +32,7 @@ A single-page, no-build web app (PWA): plain HTML, CSS and JS in `index.html`, i
 
 ## Layout
 
-Five views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/accounts`, `#/me`. The bar is at the bottom at 760px and below, at the top above that. **+ Add** opens the `#add` dialog from anywhere (`data-add="exp|pay|owed|acct"`). My account (`#/me`) holds all settings; don't put settings elsewhere.
+Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/invest`, `#/accounts`, `#/me`. The bar is at the bottom at 760px and below, at the top above that. **+ Add** opens the `#add` dialog from anywhere (`data-add="exp|pay|owed|acct|hold"`). My account (`#/me`) holds all settings; don't put settings elsewhere.
 
 - **First-time setup** (`#su`): balances → paycheck → targets. Drafts stay in memory and save only at the end. Opens by itself once, only when the budget is empty and `cfg/setup.done` is unset.
 - **Starter checklist** (`#chk`) and **tour** (`#tour`, steps in `TOUR`). Progress lives in the encrypted record `cfg/setup`: `done`, `tour`, `hide`, `backup` (last backup date).
@@ -53,6 +53,11 @@ Five views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#
 - **Buckets vs targets:** donut chart plus bars. Each target is % of take-home or a flat $/month, with one % / $ switch for all four (`setUnits`). `targets.was` remembers both sides, so switching there and back changes nothing.
 - **Trends:** net worth line and stacked spending bars with take-home dots, over 6 or 12 months.
 - **Accounts:** checking, savings, invest, cash, other, plus **credit and loan** (liabilities: balance = amount owed; spending from them raises it, transfers into them lower it). Balance = `open` + all flows, and Edit "balance right now" back-solves `open`.
+- **Investments** (`#/invest`):
+  - `hold` = a stock owned (`sh`, `cost` total paid, `acct`) or watched (`watch`). Balance = entries + (shares × price − `off`), see the comment above `market()`. Never write market moves into `open`.
+  - `mkt/last` holds the newest prices; `mkt/d{yyyymmdd}` one record per day (`v` value, `g` gain, `a` per-account effect), used for the line and for past months in Trends.
+  - Selling is part of the edit window (`holdEdit`). A new share count is a typing fix on the day it was added, and real (dividends, split) after that.
+  - Prices: `remote.prices()` → Supabase function `prices` → Finnhub. At most every 15 minutes, only while unlocked and visible. A typed price works when there is none.
 - **Transfers:** bucket `xfer` moves money between accounts without counting as spending (card payments).
 - **Expenses and paychecks tables:** filter, search, tap a row to edit, × to delete, Undo toast.
 - **Owed to me:** outstanding total, "Mark repaid" into an account, items older than 30 days flagged.
@@ -68,12 +73,13 @@ Five views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#
 - **Load rules (CSP)** in `index.html`: only own files, and only this Supabase project. If the project in `config.js` changes, change it there too; a test checks they match. Never add `unsafe-inline` or `unsafe-eval` for scripts.
 - **Auto-lock:** default 1 hour unused, per device (`localStorage` `bt-lock:{uid}`, `bt-seen:{uid}`). Checked on every tap and key, on return to the app, every 10s, and before a remembered key is used.
 - **Locking closes every dialog and empties it** (`hideAll`). Dialogs sit above `#lock`, so any new dialog that shows data must be emptied there.
+- **Prices:** only ticker symbols leave, through `supabase/functions/prices/index.ts`, which checks for a real signed-in user itself (Supabase's own check accepts the public key). `FINNHUB_KEY` lives only in Supabase secrets.
 - The app refuses to run inside a frame.
 - `supabase-separation-test.sql` checks on the live database that accounts are kept apart (11 checks, always undoes itself; success is reported as an intentional error). Rerun after any change to `supabase-setup.sql`. Passed on the live project Dec 22, 2026.
 
 ## Data and crypto (do not weaken)
 
-- **Lists in `S`:** `acct`, `pay`, `exp`, `owed`, `cfg` (doc `targets`), `rec`. Each item is one record `{coll, id, data}`.
+- **Lists in `S`:** `acct`, `pay`, `exp`, `owed`, `cfg` (doc `targets`), `rec`, `hold`, `mkt`. Each item is one record `{coll, id, data}`.
 - **Per-record encryption:** AES-256-GCM with additional data `"{coll}/{id}"`, so a sealed record can't be swapped between slots. Stored shape `{v, iv, ct}`.
 - **Key setup:**
   - A random 32-byte data key (DEK) encrypts everything.
@@ -128,6 +134,8 @@ cd tests && ./run_all.sh     # needs node, python3, playwright + chromium
 - `onboarding_test.py` (45): setup, tour and checklist at phone size, including locking halfway through.
 - `security_test.py` (54): forged, swapped and malformed records, missing key record, passphrase change across devices, password rules.
 - `paycheck_test.py` (40): splits, varying amounts, the payday card and early paydays, on a pretend clock.
+- `invest_test.py` (55): holdings, balances, buying, selling, price failures, past months, privacy and sizes.
+- `prices_test.js` (23): the Supabase price function, run in Node with stand-ins.
 - `layout_test.py` (20): Owed to me, account bars and small-phone forms do not overlap or get crushed.
 
 The mock server stands in for Supabase. The real Supabase calls were checked separately by recording supabase-js requests: `POST /rest/v1/records?on_conflict=user_id,coll,id` with `Prefer: resolution=merge-duplicates`, and `GET ...&order=updated_at.asc&limit=1000&updated_at=gte.…`, both sending the user's JWT. **The first real run against Edwin's Supabase project is the one untested piece.**

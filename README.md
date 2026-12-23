@@ -115,6 +115,17 @@ Now go back to Supabase → **Authentication → Sign In / Providers** and turn 
 - **Pausing:** Supabase pauses free projects after about a week of low activity. Using the app every few days keeps it awake. If it does pause, the app keeps working offline. Open the Supabase dashboard, click **Resume project**, and everything syncs again. You'll get a warning email before a pause.
 - **Limits:** a budget uses a tiny fraction of the free plan (500 MB database).
 
+## Automatic share prices (optional)
+
+The **Invest** tab works without this if you type prices in. To have them fetched for you:
+
+1. Make a free account at [finnhub.io](https://finnhub.io/register) and copy the **API key** from its dashboard. The free plan is for personal use and allows 60 lookups a minute.
+2. In Supabase, open **Edge Functions** → **Secrets**. Add `FINNHUB_KEY` with that key as the value, and save. Never put this key in the app, in GitHub or in a chat.
+3. Go to **Edge Functions** → **Deploy a new function** → **Via Editor**. Name it exactly `prices`, replace everything in the editor with `supabase/functions/prices/index.ts`, and deploy. Leave JWT verification on.
+4. Open the app → **Invest** → **Refresh prices**.
+
+Finnhub sees which ticker symbols were looked up, coming from Supabase. It never sees you, your share counts or your balances. In your database they are stored encrypted, like everything else.
+
 ## Updating the app later
 
 Upload the changed files to the same GitHub repository (Add file → Upload files → Commit). Each device picks up the new version the next time it opens the app online. If an update changes `supabase.js` or the icons, also change `VERSION` in `sw.js` (for example `bt-v2`) so devices refresh their offline copy.

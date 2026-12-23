@@ -7,5 +7,6 @@
   async signUp(email,pw){s=await call('/signup',{email,pw});localStorage.setItem('mock-session',JSON.stringify(s));return s},
   async signOut(){s=null;localStorage.removeItem('mock-session')},
   async upsert(rows){await call('/upsert',{uid:s.uid,rows})},
+  async prices(symbols){try{return await call('/prices',{symbols})}catch(e){e.code=e.message;throw e}},
   async pull(since){const r=await fetch(`${API}/pull?uid=${encodeURIComponent(s.uid)}&since=${encodeURIComponent(since||'')}`);return r.json()},
   subscribe(cb){const t=setInterval(cb,1500);return()=>clearInterval(t)}}})();

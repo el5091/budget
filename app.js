@@ -21,7 +21,7 @@ const sw=t=>LIAB.has(t)?'<i style="background:none;box-shadow:inset 0 0 0 2px va
 const cchip=k=>{const c=CNA[k]||CATS[0];return `<span class="chip">${k==='xfer'?'<i style="background:none;box-shadow:inset 0 0 0 2px var(--mute)"></i>':`<i style="background:${c.c}"></i>`}${c.n}</span>`};
 const FREQ={weekly:'Every week',biweekly:'Every 2 weeks',semi:'1st & 15th',monthly:'Every month'};
 const RULES=[[/rent|mortgage|electric|rg&e|util|water|heat|insur|grocer|wegmans|aldi|tops|phone|internet|wifi|car pay|medical|doctor|pharm|gas\b|fuel|toll|childcare|vet\b/i,'needs'],[/netflix|spotify|hulu|disney|hbo|steam|game|restaur|dinner|lunch|bar\b|coffee|starbucks|doordash|uber eats|amazon|movie|concert|cloth|shoe|tcg|pokemon|gift|trip|hobby/i,'wants'],[/sav|emergency|hysa|rainy/i,'savings'],[/invest|401|ira|roth|brokerage|fidelity|vanguard|schwab|robinhood|crypto|etf|stock|index/i,'invest'],[/card payment|credit card|pay off|payoff|transfer|loan payment/i,'xfer']];
-const S={acct:[],pay:[],exp:[],owed:[],cfg:[],rec:[]};
+const S={acct:[],pay:[],exp:[],owed:[],cfg:[],rec:[],hold:[],mkt:[]};
 const sum=(a,k)=>a.reduce((s,x)=>s+(+x[k]||0),0);
 const tgt=()=>Object.assign({needs:50,wants:30,savings:10,invest:10},S.cfg.find(x=>x.id==='targets')||{});
 const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -60,6 +60,10 @@ const isD=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&ymd(pd(s))===s,op
 const splits=v=>v==null||(Array.isArray(v)&&v.every(x=>!!x&&typeof x==='object'&&typeof x.to==='string'&&nums(x.amt,x.pct)));
 const SHAPE={exp:o=>isD(o.date)&&nums(o.amt)&&strs(o.desc,o.cat,o.from,o.to),pay:o=>isD(o.date)&&nums(o.gross,o.tax,o.net)&&strs(o.src,o.to)&&splits(o.split),owed:o=>optD(o.date,o.paidDate)&&nums(o.amt)&&strs(o.who,o.note,o.to),acct:o=>nums(o.open)&&strs(o.name,o.type),
  rec:o=>isD(o.start)&&optD(o.last)&&Object.hasOwn(FREQ,o.freq)&&!!o.t&&typeof o.t==='object'&&nums(o.day,o.t.amt,o.t.gross,o.t.tax,o.t.net)&&strs(o.t.desc,o.t.src,o.t.cat,o.t.from,o.t.to)&&splits(o.t.split),cfg:o=>nums(o.needs,o.wants,o.savings,o.invest)&&strs(o.backup)};
+/* hold: a stock you own or watch. mkt: 'last' (newest prices) and one closing record per day, for the line and past months */
+const SYM=/^[A-Z][A-Z0-9.\-]{0,11}$/,isObj=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
+SHAPE.hold=o=>typeof o.sym==='string'&&SYM.test(o.sym)&&nums(o.sh,o.cost,o.base,o.off,o.rg)&&strs(o.acct)&&optD(o.since);
+SHAPE.mkt=o=>o.q?isObj(o.q)&&nums(o.at)&&Object.values(o.q).every(x=>isObj(x)&&nums(x.p,x.pc,x.t)):isD(o.d)&&nums(o.v,o.g)&&isObj(o.a)&&nums(...Object.values(o.a));
 const okRec=(k,o)=>!!o&&typeof o==='object'&&SHAPE[k](o),badN={};
 function drawBad(){const n=key?Object.values(badN).reduce((a,b)=>a+b,0):0,e=$('#bad');e.hidden=!n;e.textContent=n?`${n} ${n>1?'entries':'entry'} could not be read, so ${n>1?'they are':'it is'} not counted. ${n>1?'They':'It'} may be damaged, or not saved by this app. Nothing was deleted. If something of yours is missing, restore a backup from My account.`:''}
 async function applyRaw(k){if(!key||!raw[k])return;const n=(seq[k]=(seq[k]||0)+1),out=[];let bad=0;
@@ -133,6 +137,8 @@ function supaRemote(cfg){const sb=supabase.createClient(cfg.supabaseUrl,cfg.supa
   async signOut(){try{await sb.auth.signOut({scope:'local'})}catch(e){}},
   async upsert(rows){const {error}=await sb.from('records').upsert(rows.map(r=>({user_id:uid,coll:r.coll,id:r.id,data:r.data,deleted:r.deleted})),{onConflict:'user_id,coll,id'});if(error)fail(error)},
   async pull(since){let q=sb.from('records').select('coll,id,data,deleted,updated_at').order('updated_at',{ascending:true}).limit(1000);if(since)q=q.gte('updated_at',since);const {data,error}=await q;if(error)fail(error);return data||[]},
+  async prices(symbols){const {data,error}=await sb.functions.invoke('prices',{body:{symbols}});if(!error)return data;const c=error.context,st=c&&c.status;let m='';try{m=(await c.json()).error}catch(e){}
+   throw Object.assign(new Error('prices'),{code:st===404?'setup':['key','busy'].includes(m)?m:st?'down':'net'})},
   subscribe(cb){const ch=sb.channel('bt-records-'+uid).on('postgres_changes',{event:'*',schema:'public',table:'records',filter:`user_id=eq.${uid}`},()=>cb()).subscribe();return()=>sb.removeChannel(ch)}}}
 
 let remote=null,store=null,acct=null;
@@ -320,10 +326,20 @@ const inM=d=>d&&d.slice(0,7)===cur;
 const payTo=(p,id)=>(p.split||[]).reduce((s,x)=>s+(x.to===id?+x.amt||0:0),p.to===id?(+p.net||0)-sum(p.split||[],'amt'):0);
 const payNames=p=>[p.to,...(p.split||[]).map(x=>x.to)].map(aname).filter(Boolean).join(' + ');
 const splitOf=(split,net)=>(split||[]).map(x=>({to:x.to,amt:x.pct!=null?r2(net*x.pct/100):+x.amt||0}));
+/* Shares and account balances. A holding is worth shares × price. `off` is the part of the account's typed-in balance
+   that those shares account for, so balance = entries + (value − off): adding shares you already had changes nothing,
+   and market moves do. Selling lowers `off` by the money received, which leaves that money in the account as cash.
+   `base` is the value when added (stands in for `cost` when that is unknown); `rg` is gain already taken by selling. */
+const pxRec=()=>S.mkt.find(x=>x.id==='last'),qt=s=>{const q=(pxRec()||{}).q;return q&&Object.hasOwn(q,s)&&q[s].p>0?q[s]:null};
+const own=()=>S.hold.filter(h=>!h.watch),hval=h=>{const q=qt(h.sym);return !(h.sh>0)?0:r2(q?h.sh*q.p:+h.base||0)};
+const hgain=h=>hval(h)-(h.cost!=null?+h.cost:+h.base||0)+(+h.rg||0);
+const shares=id=>own().reduce((s,h)=>s+(h.acct===id?hval(h):0),0);
+function market(id,upto){if(!upto||upto>=today)return own().reduce((s,h)=>s+(h.acct===id?hval(h)-(+h.off||0):0),0);
+ let m=null;for(const x of S.mkt)if(x.d&&x.d<=upto&&(!m||x.d>m.d))m=x;return m&&Object.hasOwn(m.a,id)?+m.a[id]:0}
 function bal(a,upto){const g=isL(a)?-1:1,ok=d=>!upto||(d&&d<=upto);let b=+a.open||0;
  for(const p of S.pay)if(ok(p.date))b+=g*payTo(p,a.id);
  for(const e of S.exp)if(ok(e.date)){if(e.from===a.id)b-=g*(+e.amt||0);if(e.to===a.id)b+=g*(+e.amt||0)}
- for(const o of S.owed)if(o.paid&&o.to===a.id&&ok(o.paidDate))b+=g*(+o.amt||0);return b}
+ for(const o of S.owed)if(o.paid&&o.to===a.id&&ok(o.paidDate))b+=g*(+o.amt||0);return isL(a)?b:b+market(a.id,upto)}
 const worth=upto=>S.acct.reduce((s,a)=>s+(isL(a)?-1:1)*bal(a,upto),0);
 function mstats(mo){const P=S.pay.filter(p=>p.date&&p.date.slice(0,7)===mo),E=S.exp.filter(e=>e.date&&e.date.slice(0,7)===mo&&CN[e.cat]);const by={};for(const c of CATS)by[c.k]=sum(E.filter(e=>e.cat===c.k),'amt');
  return{P,E,g:sum(P,'gross'),t:sum(P,'tax'),n:sum(P,'net'),by,sp:CATS.reduce((s,c)=>s+by[c.k],0)}}
@@ -550,7 +566,7 @@ function drawTr(){const D=trData(),a=$('#tr-nw'),b=$('#tr-sp');
   b.setAttribute('viewBox',`0 0 ${w} ${h}`);b.style.height=h+'px';
   b.innerHTML=axis(w,h,pl,0,hi,st)+D.map((x,i)=>{let y=h-24,s='';for(const c of CATS){const v=x.by[c.k];if(!v)continue;const hh=v/hi*(h-44);y-=hh;s+=`<rect x="${X(i)-bw/2}" y="${y}" width="${bw}" height="${Math.max(1,hh-1)}" fill="${c.c}" data-tip="${MN[+x.mo.slice(5)-1]} ${c.n}: ${m0(v)}"/>`}
    return s+(x.n?`<circle cx="${X(i)}" cy="${Y(x.n)}" r="5" fill="var(--bg)" stroke="var(--ink)" stroke-width="2.5" data-tip="Take-home ${m0(x.n)}"/>`:'')+`<text x="${X(i)}" y="${h-4}" text-anchor="middle" class="ax">${lbl(x,i,D.length)}</text>`}).join('')}}
-document.querySelectorAll('.rng button').forEach(b=>b.onclick=()=>{trR=+b.dataset.r;document.querySelectorAll('.rng button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawTr()});
+document.querySelectorAll('.rng button[data-r]').forEach(b=>b.onclick=()=>{trR=+b.dataset.r;document.querySelectorAll('.rng button[data-r]').forEach(x=>x.setAttribute('aria-pressed',x===b));drawTr()});
 
 /* accounts */
 let spA='';
@@ -558,7 +574,7 @@ const TR={checking:0,savings:1,invest:2,cash:3,other:4,credit:5,loan:6};
 function setOpts(s,html){if(s.dataset.h!==html){s.dataset.h=html;s.innerHTML=html}}
 function fillSel(s,list,none,def){const v=s.value;setOpts(s,`<option value="">${none}</option>`+list.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join(''));const want=v&&list.some(a=>a.id===v)?v:(!s.dataset.t&&def)||'';if(s.value!==want)s.value=want}
 /* whole percentages that always add up to 100 */
-function shares(v){const t=v.reduce((s,x)=>s+x,0);if(!(t>0))return v.map(()=>0);const ex=v.map(x=>x/t*100),out=ex.map(Math.floor);let left=100-out.reduce((s,x)=>s+x,0);
+function pcts(v){const t=v.reduce((s,x)=>s+x,0);if(!(t>0))return v.map(()=>0);const ex=v.map(x=>x/t*100),out=ex.map(Math.floor);let left=100-out.reduce((s,x)=>s+x,0);
  for(const i of ex.map((x,i)=>i).sort((a,b)=>(ex[b]-out[b])-(ex[a]-out[a]))){if(left--<=0)break;out[i]++}return out}
 function drawAc(){const A=S.acct.map(a=>({...a,b:bal(a)})).sort((x,y)=>(TR[x.type]??5)-(TR[y.type]??5)||String(x.name).localeCompare(String(y.name))),as=A.filter(a=>!isL(a)),li=A.filter(isL),pos=as.filter(a=>a.b>0),tp=sum(pos,'b'),debt=sum(li,'b');
  $('#k-nw').textContent=(sum(as,'b')-debt<0?'−':'')+m0(Math.abs(sum(as,'b')-debt));
@@ -567,12 +583,79 @@ function drawAc(){const A=S.acct.map(a=>({...a,b:bal(a)})).sort((x,y)=>(TR[x.typ
  $('#alloc').innerHTML=seg(pos,a=>`background:${(TY[a.type]||TY.other)[1]}`);$('#debt').innerHTML=seg(bad,()=>'');$('#debt').hidden=$('#owe').hidden=!bad.length;
  $('#have').innerHTML=pos.length?`What you have <b>${m0(tp)}</b>`:'';$('#owe').innerHTML=bad.length?`What you owe <b>${m0(td)}</b>`:'';
  const bt={};for(const a of pos)bt[a.type]=(bt[a.type]||0)+a.b;
- const ts=Object.entries(bt),pc=shares(ts.map(x=>x[1]));
+ const ts=Object.entries(bt),pc=pcts(ts.map(x=>x[1]));
  $('#alab').innerHTML=ts.map(([t,v],i)=>`<span class="chip">${sw(t)}${(TY[t]||TY.other)[0]} ${m0(v)} · ${pc[i]}%</span>`).join('');
  setH($('#cards'),A.length?A.map(a=>{const l=isL(a),inM2=d=>inM(d);
   const add=S.pay.reduce((s,p)=>s+(inM2(p.date)?payTo(p,a.id):0),0)+sum(S.exp.filter(e=>e.to===a.id&&inM2(e.date)),'amt')+sum(S.owed.filter(o=>o.paid&&o.to===a.id&&inM2(o.paidDate)),'amt'),out=sum(S.exp.filter(e=>e.from===a.id&&inM2(e.date)),'amt');
-  return `<div class="card"><div class="row"><span class="chip">${sw(a.type)}${esc((TY[a.type]||TY.other)[0])}</span><button data-ed="acct:${esc(a.id)}">Edit</button></div><b>${esc(a.name)}</b>${l?'<span class="mute" style="font-size:13px;margin-bottom:-6px">Owed</span>':''}<p class="num${(l&&a.b>0)||(!l&&a.b<0)?' neg':''}">${money(a.b)}</p><p class="mute" style="font-size:14px">This month: ${l?`+${m0(out)} charged · −${m0(add)} paid`:`+${m0(add)} in · −${m0(out)} out`}</p></div>`}).join(''):`<p class="mute">No accounts yet. Add checking, savings, investment, credit card and loan accounts with the Add account button.</p>`);
- fillSel($('#e-from'),S.acct,'Not tracked',dflt());fillSel($('#p-to'),mine(),'Not tracked',dflt());const ak=mine().map(a=>a.id+a.name).join('|');if(ak!==spA){spA=ak;spDraw('p')}showTo()}
+  return `<div class="card"><div class="row"><span class="chip">${sw(a.type)}${esc((TY[a.type]||TY.other)[0])}</span><button data-ed="acct:${esc(a.id)}">Edit</button></div><b>${esc(a.name)}</b>${l?'<span class="mute" style="font-size:13px;margin-bottom:-6px">Owed</span>':''}<p class="num${(l&&a.b>0)||(!l&&a.b<0)?' neg':''}">${money(a.b)}</p><p class="mute" style="font-size:14px">This month: ${l?`+${m0(out)} charged · −${m0(add)} paid`:`+${m0(add)} in · −${m0(out)} out`}</p>${shares(a.id)>0?`<p class="mute" style="font-size:14px">Shares ${m0(shares(a.id))} · Cash ${m0(a.b-shares(a.id))}</p>`:''}</div>`}).join(''):`<p class="mute">No accounts yet. Add checking, savings, investment, credit card and loan accounts with the Add account button.</p>`);
+ fillSel($('#e-from'),S.acct,'Not tracked',dflt());fillSel($('#p-to'),mine(),'Not tracked',dflt());const ak=mine().map(a=>a.id+a.name).join('|');if(ak!==spA){spA=ak;spDraw('p')}fillSel($('#h-acct'),mine(),'Not tracked',(S.acct.find(a=>a.type==='invest')||{}).id);hKind();showTo()}
+/* investments */
+let ivR=7,pxBusy=false,pxTry=0,pxErr='',pxBad=[];
+const PXE={setup:'Automatic prices are not set up yet, so these are the last ones saved. You can type prices in: tap a stock.',key:'The price key is missing or was not accepted. Check FINNHUB_KEY in Supabase.',busy:'Too many lookups in the last minute. Try again in a minute.',down:'The price service is not answering. Showing the last prices.',net:'Could not reach the price service. Showing the last prices.'};
+const sg=n=>(n<0?'−':'+')+money(Math.abs(n)),delta=(d,from)=>`<span class="${d<0?'neg':d>0?'up':''}">${sg(d)}${from>0?` (${d<0?'−':'+'}${Math.abs(d/from*100).toFixed(1)}%)`:''}</span>`,shn=n=>String(+(+n).toFixed(6));
+async function fetchPx(syms){const r=await wait(remote.prices(syms),20000),q={};for(const s of syms){const x=r&&r.q&&Object.hasOwn(r.q,s)?r.q[s]:null;if(x&&+x.p>0&&isFinite(x.p))q[s]={p:p4(x.p),pc:p4(+x.pc>0?x.pc:x.p),t:+x.t||0}}return q}
+/* a browser can't see the reply of a function that isn't there, only that the call failed; if no price ever came, it was never set up */
+const pxWhy=e=>e.code==='net'&&navigator.onLine&&!(pxRec()||{}).at?'setup':PXE[e.code]?e.code:'net';
+const p4=n=>+(+n).toFixed(4);
+const putQ=(q,at)=>put('mkt',{id:'last',at:at||(pxRec()||{}).at||0,q:{...(pxRec()||{}).q,...q}});
+async function refreshPx(force){const syms=[...new Set(S.hold.filter(h=>h.watch||h.sh>0).map(h=>h.sym))].sort();
+ if(!key||!ready()||pxBusy||!syms.length||!remote||!remote.prices||document.visibilityState!=='visible')return;
+ if(!force&&Math.abs(Date.now()-Math.max((pxRec()||{}).at||0,pxTry))<9e5)return; // every 15 minutes at most
+ pxBusy=true;pxTry=Date.now();drawIv();
+ try{const q=await fetchPx(syms);if(!key)return;pxErr='';pxBad=syms.filter(s=>!q[s]);await putQ(q,Date.now())}catch(e){pxErr=PXE[pxWhy(e)]}finally{pxBusy=false;if(key)drawIv()}}
+function snapDay(){if(!key||!ready())return;const id='d'+today.replace(/-/g,''),was=S.mkt.find(x=>x.id===id),H=own();if(!was&&!H.length)return;
+ const a={};for(const h of H)if(h.acct)a[h.acct]=r2((a[h.acct]||0)+hval(h)-(+h.off||0));
+ const n={id,d:today,v:r2(H.reduce((s,h)=>s+hval(h),0)),g:r2(H.reduce((s,h)=>s+hgain(h),0)),a},f=o=>JSON.stringify([o.v,o.g,Object.entries(o.a).sort()]);if(!was||f(was)!==f(n))put('mkt',n)}
+function pxDay(q){const d=q&&q.t?ymd(new Date(q.t*1000)):today;return d===today?'today':'on '+dlab(d)}
+function drawIv(){const H=own().filter(h=>h.sh>0),Wt=S.hold.filter(h=>h.watch),v=H.reduce((s,h)=>s+hval(h),0),pv=H.reduce((s,h)=>{const q=qt(h.sym);return s+(q?h.sh*(q.pc||q.p):hval(h))},0);
+ const any=key&&(H.length||Wt.length),newest=[...H,...Wt].map(h=>qt(h.sym)).filter(q=>q&&q.t).sort((x,y)=>y.t-x.t)[0];
+ $('#iv-e').hidden=!!any;$('#iv-b').hidden=!any;$('#iv-v').textContent=money(v);$('#iv-d').innerHTML=H.length?`${delta(v-pv,pv)} ${pxDay(newest)}`:'';
+ const L=pxRec(),bad=pxBad.filter(s=>S.hold.some(h=>h.sym===s&&(h.watch||h.sh>0)));$('#iv-m').textContent=[pxErr,bad.length?`No price found for ${bad.join(', ')}. Tap it to type one in.`:''].filter(Boolean).join(' ');
+ $('#iv-r').disabled=pxBusy;$('#iv-r').textContent=pxBusy?'Checking…':'Refresh prices';$('#iv-t').textContent=any&&L&&L.at?`Prices checked ${ymd(new Date(L.at))===today?'':dlab(ymd(new Date(L.at)))+', '}${new Date(L.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}. Only ticker symbols are looked up, never your shares or balances.`:'';
+ const rowH=h=>{const q=qt(h.sym),x=hval(h),c=h.cost!=null?+h.cost:null;return `<div class="hr" data-ed="hold:${esc(h.id)}"><b>${esc(h.sym)}</b> <span class="mute">${shn(h.sh)} share${+h.sh===1?'':'s'}${q?` · ${money(q.p)}`:''}</span> <span class="num">${money(x)}</span> <span class="hd1">${q?`${delta(h.sh*(q.p-(q.pc||q.p)),h.sh*(q.pc||q.p))} ${pxDay(q)}`:'No price yet'}</span> <span class="hd2">${c!=null?`${delta(x-c,c)} since you bought`:'<span class="mute">Tap to add what you paid</span>'}</span></div>`};
+ const by={};for(const h of H)(by[h.acct]=by[h.acct]||[]).push(h);
+ $('#iv-l').innerHTML=!any?'':Object.entries(by).map(([id,L])=>{const a=S.acct.find(x=>x.id===id),s=L.reduce((t,h)=>t+hval(h),0),cash=a?bal(a)-s:0;
+  return `<div class="hg"><div class="hgt"><h3>${a?esc(a.name):'Not in an account'}</h3><p class="mute">${a?`Shares ${money(s)} · Cash ${cash<-.005?'−':''}${money(Math.abs(cash))}`:'Not counted in net worth'}</p></div>${L.sort((x,y)=>hval(y)-hval(x)).map(rowH).join('')}</div>`}).join('')+
+  (Wt.length?`<div class="hg"><div class="hgt"><h3>Watching</h3><p class="mute">Not yours, just followed</p></div>${Wt.sort((x,y)=>x.sym<y.sym?-1:1).map(h=>{const q=qt(h.sym);return `<div class="hr w"><b>${esc(h.sym)}</b> <span class="num">${q?money(q.p):'—'}</span> <span class="hd1">${q?`${delta(q.p-(q.pc||q.p),q.pc||q.p)} ${pxDay(q)}`:'No price yet'}</span> <button class="x" data-del="hold:${esc(h.id)}" aria-label="Stop watching ${esc(h.sym)}">×</button></div>`}).join('')}</div>`:'');
+ drawIvC(any&&H.length)}
+function drawIvC(on){const c=$('#iv-c'),g=$('#iv-g'),from=addD(today,-ivR),D=on?S.mkt.filter(x=>x.d&&x.d>=from&&x.d<=today).sort((a,b)=>a.d<b.d?-1:1):[];$('#iv-cw').hidden=!on;
+ if(D.length<2){c.innerHTML='';c.style.height='0';g.innerHTML=on?'<span class="mute">Your line starts today and grows each day you open the app.</span>':'';return}
+ const z=D[D.length-1];g.innerHTML=`${delta(z.g-D[0].g)} ${D[0].d>addD(from,1)&&ivR>7?`since ${dlab(D[0].d)}`:{7:'this week',30:'this month',365:'this year'}[ivR]}`;
+ const w=Math.max(260,c.clientWidth||600),h=220,pl=58,vs=D.map(x=>+x.v);let lo=Math.min(...vs),hi=Math.max(...vs),st;const m=(hi-lo)*.15||hi*.05||1;[lo,hi,st]=scale(Math.max(0,lo-m),hi+m);
+ const t0=+pd(D[0].d),t1=+pd(z.d),X=x=>pl+12+(+pd(x.d)-t0)/(t1-t0)*(w-pl-40),Y=x=>h-24-(x.v-lo)/(hi-lo||1)*(h-44),pts=D.map(x=>`${X(x)},${Y(x)}`).join(' ');
+ c.setAttribute('viewBox',`0 0 ${w} ${h}`);c.style.height=h+'px';
+ c.innerHTML=axis(w,h,pl,lo,hi,st)+`<polygon points="${X(D[0])},${h-24} ${pts} ${X(z)},${h-24}" fill="var(--v)" opacity=".12"/><polyline points="${pts}" fill="none" stroke="var(--v)" stroke-width="3" stroke-linejoin="round"/>`+
+  (D.length<=31?D:[z]).map(x=>`<circle cx="${X(x)}" cy="${Y(x)}" r="${x===z?5:3.5}" fill="${x===z?'var(--v)':'var(--bg)'}" stroke="var(--v)" stroke-width="2" data-tip="${dlab(x.d)} · ${money(x.v)}"/>`).join('')+
+  `<text x="${X(D[0])}" y="${h-4}" class="ax">${dlab(D[0].d)}</text><text x="${X(z)}" y="${h-4}" text-anchor="end" class="ax">${dlab(z.d)}</text>`}
+document.querySelectorAll('#iv-rng button').forEach(b=>b.onclick=()=>{ivR=+b.dataset.iv;document.querySelectorAll('#iv-rng button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawIv()});
+$('#iv-r').onclick=()=>refreshPx(true);
+document.addEventListener('visibilitychange',()=>refreshPx());
+function hKind(){const w=$('#h-kind').value==='watch';for(const e of document.querySelectorAll('.hown'))e.hidden=w;$('#h-inw').hidden=w||!$('#h-acct').value}
+$('#h-kind').onchange=$('#h-acct').onchange=hKind;
+$('#h-sym').addEventListener('input',()=>{$('#h-pxw').hidden=true;$('#h-px').value='';addErr('')});
+let hBusy=false;
+$('#f-hold').onsubmit=async e=>{e.preventDefault();if(hBusy)return;const sym=$('#h-sym').value.trim().toUpperCase(),w=$('#h-kind').value==='watch',n=+(+$('#h-sh').value||0).toFixed(6),per=+$('#h-cost').value||0,typed=+$('#h-px').value||0,id=$('#h-acct').value,inn=$('#h-in').checked;
+ if(!SYM.test(sym))return addErr('Enter a ticker symbol, like AAPL.');if(!w&&!(n>0))return addErr('Enter how many shares you have.');
+ if(w&&S.hold.some(h=>h.sym===sym&&(h.watch||h.sh>0)))return addErr(`${sym} is already on your list.`);
+ const all=new Set(S.hold.filter(h=>h.watch||h.sh>0).map(h=>h.sym));if(!all.has(sym)&&all.size>=30)return addErr('The list holds up to 30 different stocks.');
+ let q=null,why='';if(typed>0)q={p:typed,pc:typed,t:0};else{hBusy=true;addErr('Looking up the price…');try{q=(await fetchPx([sym]))[sym]||null;if(!q)why=`No price found for ${sym}. Check the symbol, or type its price.`}catch(x){const c=pxWhy(x);why=c==='setup'?'Automatic prices are not set up yet. Type its price for now.':PXE[c].split('. ')[0]+'. You can type its price for now.'}finally{hBusy=false}
+  if(!key||!$('#add').open)return}
+ if(!q){addErr(why);$('#h-pxw').hidden=false;return}
+ await putQ({[sym]:q});const v=r2(n*q.p),a=S.acct.find(x=>x.id===id);let was=null,h;
+ if(w)h={id:nid(),sym,watch:true,sh:0};
+ else{const cash=a?Math.max(0,bal(a)-shares(id)):0,off=inn&&a?Math.min(v,r2(cash)):0;was=own().find(x=>x.sym===sym&&x.acct===id&&x.sh>0);
+  h=was?{...was,sh:+(+was.sh+n).toFixed(6),base:r2((+was.base||0)+v),off:r2((+was.off||0)+off)}:{id:nid(),sym,acct:id,sh:n,base:v,off,in:inn&&!!a,since:today};
+  if(was?was.cost!=null:per>0)h.cost=r2((was?+was.cost:0)+(per>0?n*per:v))}
+ await put('hold',h);const seen=S.hold.find(x=>x.watch&&x.sym===sym);if(!w&&seen)await del('hold',seen.id,false);
+ addErr('');$('#add').close();for(const i of ['sym','sh','cost','px'])$('#h-'+i).value='';$('#h-pxw').hidden=true;toast(w?`Watching ${sym}`:`${sym} added`,()=>was?put('hold',was):del('hold',h.id,false))};
+/* a corrected count, cost or price, or a sale */
+function holdEdit(o,v){if(!(v.sh>0))return 'Shares must be more than zero. To close it out, fill in the sale instead.';if(v.sell>v.sh)return `You only have ${shn(v.sh)} to sell.`;if(v.sell>0&&!(v.sellp>0))return 'Enter the price you sold at.';
+ // a new count on the day it was added is a typing fix, so the balance stays; later it is real (reinvested dividends, a split), so the balance moves and what you paid does not
+ const q=qt(o.sym),n={...o,sh:v.sh},k=v.sh/o.sh,fix=o.since===today,same=o.cost!=null&&v.cps===+(o.cost/o.sh).toFixed(4);
+ if(fix){n.base=r2((+o.base||0)*k);if(o.in&&k!==1)n.off=r2((+o.off||0)+(v.sh-o.sh)*(q?q.p:0))}
+ if(!(v.cps>0))delete n.cost;else if(!same||(fix&&k!==1))n.cost=r2(v.sh*v.cps);
+ if(v.sell>0){const f=v.sell/n.sh,got=r2(v.sell*v.sellp);n.rg=r2((+n.rg||0)+got-(n.cost!=null?n.cost:n.base)*f);if(n.cost!=null)n.cost=r2(n.cost*(1-f));n.base=r2(n.base*(1-f));n.off=r2((+n.off||0)-got);n.sh=+(n.sh-v.sell).toFixed(6)}
+ return n}
 function showTo(){const c=$('#e-cat').value,L=S.acct.filter(isL),w=$('#e-tow'),s=$('#e-to');
  const md=!S.acct.length?null:c==='savings'||c==='invest'?'into':c==='xfer'?'xfer':L.length?'pay':null;w.hidden=!md;if(!md){s.value='';return}
  $('#e-tol').textContent=md==='into'?'Moves into':md==='xfer'?'To account':'Pays down (optional)';
@@ -678,15 +761,15 @@ $('#tour').addEventListener('close',()=>{if(key&&!getSetup().tour)setCfg({tour:t
 addEventListener('resize',()=>{if($('#tour').open)drawTour()});
 
 /* views — one tab at a time; the address (#/plan) remembers which, so Back works */
-const VIEWS=['overview','activity','plan','accounts','me'];
+const VIEWS=['overview','activity','plan','invest','accounts','me'];
 function go(){const v=location.hash.slice(2),n=VIEWS.includes(v)?v:'overview';
  for(const e of document.querySelectorAll('[data-v]'))e.hidden=e.dataset.v!==n;
  for(const e of document.querySelectorAll('[data-go]'))if(e.dataset.go===n)e.setAttribute('aria-current','page');else e.removeAttribute('aria-current');
- $('#mon').hidden=n==='me';scrollTo(0,0)}
+ $('#mon').hidden=n==='me'||n==='invest';if(n==='invest')drawIv();scrollTo(0,0)}
 addEventListener('hashchange',go);
 function showList(s){for(const b of document.querySelectorAll('#av button')){b.setAttribute('aria-pressed',b.dataset.s===s);$('#'+b.dataset.s).hidden=b.dataset.s!==s}}
 $('#av').onclick=e=>{const b=e.target.closest('button');if(b)showList(b.dataset.s)};
-function openAdd(t){document.querySelector(`.tabs button[data-t="${t}"]`).click();const d=$('#add');if(!d.open)d.showModal();if(matchMedia('(pointer:fine)').matches)$({exp:'#e-desc',pay:'#p-src',owed:'#o-who',acct:'#a-name'}[t]).focus()}
+function openAdd(t){document.querySelector(`.tabs button[data-t="${t}"]`).click();const d=$('#add');if(!d.open)d.showModal();if(matchMedia('(pointer:fine)').matches)$({exp:'#e-desc',pay:'#p-src',owed:'#o-who',acct:'#a-name',hold:'#h-sym'}[t]).focus()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(b)openAdd(b.dataset.add)});
 $('#add-x').onclick=()=>$('#add').close();$('#add').addEventListener('mousedown',e=>{if(e.target===$('#add')){const r=$('#add').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('#add').close()}});
 const addErr=m=>{$('#add-e').textContent=m};
@@ -694,8 +777,8 @@ const addErr=m=>{$('#add-e').textContent=m};
 function render(){tick();const [y,m]=cur.split('-');$('#mlabel').innerHTML=`${MN[+m-1]} <span class="yl">${y}</span><span class="ys">’${y.slice(2)}</span>`;const M=month();
  $('#k-net').textContent=m0(M.n);$('#k-sp').textContent=m0(M.sp);const lf=M.n-M.sp,kl=$('#k-left');kl.textContent=(lf<0?'−':'')+m0(Math.abs(lf));kl.className='num'+(lf<0?' neg':'');
  $('#k-rate').textContent=M.n?Math.round((M.by.savings+M.by.invest)/M.n*100)+'%':'—';
- drawAc();drawSk();drawBk(M);drawTr();drawX();drawP(M);drawO();drawRec();drawPd();drawOv(M);drawChk();const sb=S.cfg.find(x=>x.id==='setup');$('#me-bk').textContent=`One encrypted file with everything in it. ${sb&&sb.backup?`Last backup: ${dlab(sb.backup)}, ${sb.backup.slice(0,4)}.`:'You have not made one yet.'}`;
- if(key&&!recBusy&&ready())setTimeout(runRec,0)}
+ drawAc();drawSk();drawBk(M);drawTr();drawX();drawP(M);drawO();drawRec();drawPd();drawIv();drawOv(M);drawChk();const sb=S.cfg.find(x=>x.id==='setup');$('#me-bk').textContent=`One encrypted file with everything in it. ${sb&&sb.backup?`Last backup: ${dlab(sb.backup)}, ${sb.backup.slice(0,4)}.`:'You have not made one yet.'}`;
+ if(key&&!recBusy&&ready())setTimeout(runRec,0);if(key&&ready()&&S.hold.length)setTimeout(()=>{snapDay();refreshPx()},0)}
 
 /* forms */
 for(const id of ['#e-date','#p-date','#o-date'])$(id).value=today;
@@ -738,9 +821,9 @@ $('#f-acct').onsubmit=e=>{e.preventDefault();const name=$('#a-name').value.trim(
 
 /* edit dialog */
 const FL={date:['Date','date'],desc:['Description','text',1],amt:['Amount','num'],cat:['Bucket','cat'],from:['Paid from','acct',1],to:['Moves into or pays down','acct',1],src:['Source','text',1],gross:['Gross','num'],tax:['Taxes + deductions','num'],net:['Take-home','num'],
- who:['Who','text'],note:['For','text'],paid:['Paid back','check'],paidDate:['Paid back on','date'],name:['Name','text',1],type:['Type','type'],bal:['Balance right now','num'],freq:['Repeats','freq'],next:['Next date','date'],active:['Active — keep logging this','check'],split:['','split'],vary:['The amount varies — ask me each payday','check'],adj:['Paid a day early before weekends and bank holidays','check']};
-const SPEC={exp:['date','desc','amt','cat','from','to'],pay:['date','src','gross','tax','net','to','split'],owed:['who','amt','date','note','paid','paidDate','to'],acct:['name','type','bal'],recexp:['desc','amt','cat','from','to','freq','next','active'],recpay:['src','gross','tax','net','to','split','freq','next','vary','adj','active']};
-const TTL={exp:'Edit expense',pay:'Edit paycheck',owed:'Edit IOU',acct:'Edit account',rec:'Edit repeating entry'};
+ who:['Who','text'],note:['For','text'],paid:['Paid back','check'],paidDate:['Paid back on','date'],name:['Name','text',1],type:['Type','type'],bal:['Balance right now','num'],freq:['Repeats','freq'],next:['Next date','date'],active:['Active — keep logging this','check'],sh:['Shares','any'],cps:['Paid per share','any'],pnow:['Price now','any',1],sell:['Sell this many','any'],sellp:['Sale price','any'],split:['','split'],vary:['The amount varies — ask me each payday','check'],adj:['Paid a day early before weekends and bank holidays','check']};
+const SPEC={exp:['date','desc','amt','cat','from','to'],pay:['date','src','gross','tax','net','to','split'],owed:['who','amt','date','note','paid','paidDate','to'],acct:['name','type','bal'],hold:['sh','cps','pnow','sell','sellp'],recexp:['desc','amt','cat','from','to','freq','next','active'],recpay:['src','gross','tax','net','to','split','freq','next','vary','adj','active']};
+const TTL={exp:'Edit expense',pay:'Edit paycheck',owed:'Edit IOU',acct:'Edit account',hold:'Edit shares',rec:'Edit repeating entry'};
 let ed=null;
 function fieldHTML(f,v){const [lab,t,full]=FL[f],id='ed-'+f,opt=(o,l)=>`<option value="${esc(o)}"${String(v??'')===String(o)?' selected':''}>${esc(l)}</option>`;
  if(t==='split')return spBox('ed');
@@ -749,24 +832,25 @@ function fieldHTML(f,v){const [lab,t,full]=FL[f],id='ed-'+f,opt=(o,l)=>`<option 
  else if(t==='acct')inp=`<select id="${id}">${opt('','Not tracked')}${S.acct.map(a=>opt(a.id,a.name)).join('')}</select>`;
  else if(t==='type')inp=`<select id="${id}">${Object.entries(TY).map(([k,x])=>opt(k,x[0])).join('')}</select>`;
  else if(t==='freq')inp=`<select id="${id}">${Object.entries(FREQ).map(([k,x])=>opt(k,x)).join('')}</select>`;
- else inp=`<input id="${id}" type="${t==='num'?'number':t}"${t==='num'?' step="0.01" inputmode="decimal"':''} value="${esc(v??'')}">`;
+ else inp=`<input id="${id}" type="${t==='num'||t==='any'?'number':t}"${t==='num'?' step="0.01" inputmode="decimal"':t==='any'?' step="any" min="0" inputmode="decimal"':''} value="${esc(v??'')}">`;
  return `<label${full?' class="full"':''}>${lab}${inp}</label>`}
 function openEd(k,id){const o=S[k].find(x=>x.id===id);if(!o)return;const sk=k==='rec'?'rec'+(o.kind==='pay'?'pay':'exp'):k,fields=SPEC[sk];
- const src=k==='rec'?{...o.t,freq:o.freq,active:o.active!==false,next:recNext(o),vary:!!o.vary,adj:!!o.adj}:k==='acct'?{...o,bal:r2(bal(o))}:o;
- ed={k,id,o,fields};$('#ed-t').textContent=TTL[k];$('#ed-e').textContent='';$('#ed-d').textContent='Delete';
+ const src=k==='rec'?{...o.t,freq:o.freq,active:o.active!==false,next:recNext(o),vary:!!o.vary,adj:!!o.adj}:k==='acct'?{...o,bal:r2(bal(o))}:k==='hold'?{sh:shn(o.sh),cps:o.cost!=null?+(o.cost/o.sh).toFixed(4):'',pnow:(qt(o.sym)||{}).p||'',sell:'',sellp:(qt(o.sym)||{}).p||''}:o;
+ ed={k,id,o,fields};$('#ed-t').textContent=k==='hold'?o.sym:TTL[k];$('#ed-e').textContent='';$('#ed-d').textContent='Delete';
  $('#ed-f').innerHTML=fields.map(f=>fieldHTML(f,src[f])).join('');if(fields.includes('split'))spSet('ed',spFrom(src.split));
- $('#ed-n').textContent=k==='acct'?(isL(o)?'Set what you owe right now; past entries stay as they are.':'Set the actual balance right now, for interest, market moves or anything you did not log. Past entries stay as they are.'):k==='rec'?'Changes apply from the next date on; entries already logged stay as they are. A next date in the past logs the missed ones.':o.rec?'This was logged by a repeating entry — edits change only this one.':'';
+ $('#ed-n').textContent=k==='hold'?`${aname(o.acct)?`Money from a sale stays in ${aname(o.acct)} as cash. `:''}Bought more? Use Add stock with the same symbol. Change the share count here for reinvested dividends or a split.`:k==='acct'?(isL(o)?'Set what you owe right now; past entries stay as they are.':'Set the actual balance right now, for interest, market moves or anything you did not log. Past entries stay as they are.'):k==='rec'?'Changes apply from the next date on; entries already logged stay as they are. A next date in the past logs the missed ones.':o.rec?'This was logged by a repeating entry — edits change only this one.':'';
  if(k==='pay'||sk==='recpay'){const up=()=>{$('#ed-net').value=r2((+$('#ed-gross').value||0)-(+$('#ed-tax').value||0));spNote('ed')};$('#ed-gross').oninput=up;$('#ed-tax').oninput=up}
  if(k==='acct'){const ty=$('#ed-type'),lb=ty.closest('.edf').querySelectorAll('label')[2];const f=()=>lb.firstChild.textContent=LIAB.has(ty.value)?'Amount owed right now':'Balance right now';ty.onchange=f;f()}
  $('#ed').showModal()}
 $('#ed-c').onclick=()=>$('#ed').close();
 $('#ed-s').onclick=()=>{if(!ed)return;const {k,o,fields}=ed,v={};
  const hasSp=fields.includes('split'),sp=hasSp?spOut('ed'):[],no=hasSp?spBad('ed',+$('#ed-net').value||0):'';if(no)return $('#ed-e').textContent=no;
- for(const f of fields){const el=$('#ed-'+f),t=FL[f][1];if(t==='split')continue;v[f]=t==='check'?el.checked:t==='num'?r2(+el.value||0):el.value.trim()}
+ for(const f of fields){const el=$('#ed-'+f),t=FL[f][1];if(t==='split')continue;v[f]=t==='check'?el.checked:t==='num'?r2(+el.value||0):t==='any'?+(+el.value||0).toFixed(6):el.value.trim()}
  let n;
  if(k==='exp'){if(!v.desc||!(v.amt>0))return $('#ed-e').textContent='Add a description and an amount.';n={...o,...v}}
  else if(k==='pay'){if(!(v.net>0))return $('#ed-e').textContent='Take-home must be more than zero.';n={...o,...v};delete n.split;if(sp.length)n.split=splitOf(sp,v.net)}
  else if(k==='owed'){if(!v.who||!(v.amt>0))return $('#ed-e').textContent='Add a name and an amount.';n={...o,...v};if(n.paid&&!n.paidDate)n.paidDate=today;if(!n.paid){delete n.paidDate}}
+ else if(k==='hold'){n=holdEdit(o,v);if(typeof n==='string')return $('#ed-e').textContent=n;const q=qt(o.sym);if(v.pnow>0&&v.pnow!==(q&&q.p))putQ({[o.sym]:{p:v.pnow,pc:v.pnow,t:0}})}
  else if(k==='acct'){n={...o,name:v.name||o.name,type:v.type};n.open=r2(v.bal-bal({...n,open:0}))}
  else{const {freq,active,next,vary,adj,...t}=v;if(o.kind!=='pay'&&(!t.desc||!(t.amt>0)))return $('#ed-e').textContent='Add a description and an amount.';if(o.kind==='pay'&&!vary&&!(t.net>0))return $('#ed-e').textContent='Take-home must be more than zero.';
   n={...o,t:{...o.t,...t},active,freq};if(o.kind==='pay'){n.vary=vary;n.adj=adj;delete n.t.split;if(sp.length)n.t.split=sp}const nx=next||recNext(o)||today;if(freq!==o.freq||nx!==recNext(o)){n.start=nx;n.day=+nx.slice(8);n.last=addD(nx,-1)}}
@@ -789,7 +873,7 @@ document.querySelectorAll('#xf button').forEach(b=>b.onclick=()=>{xf=b.dataset.f
 $('#xq').oninput=()=>drawX();
 let tt;function toast(msg,undo){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>`+(undo?'<button id="undo">Undo</button>':'');if(t.showPopover){try{t.hidePopover()}catch(e){}t.showPopover()}t.classList.add('show');if(undo)$('#undo').onclick=()=>{undo();t.classList.remove('show')};clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),5000)}
 let armed=0;$('#clear').onclick=async()=>{if(Date.now()-armed>4000){armed=Date.now();$('#clear').textContent='Tap again to erase everything';setTimeout(()=>$('#clear').textContent='Clear all data',4000);return}
- armed=0;$('#clear').textContent='Clear all data';for(const k of ['rec','exp','pay','owed','acct'])for(const o of [...S[k]])await del(k,o.id,false);toast('All entries cleared')};
+ armed=0;$('#clear').textContent='Clear all data';for(const k of ['rec','exp','pay','owed','hold','mkt','acct'])for(const o of [...S[k]])await del(k,o.id,false);toast('All entries cleared')};
 
 /* sample */
 $('#sample').onclick=async()=>{$('#sample').disabled=true;const pm=mAdd(cur,-1),td=cur===today.slice(0,7)?nd.getDate():28,D=(mo,n)=>`${mo}-${pad(Math.min(n,mo===cur?td:28))}`;
@@ -805,8 +889,8 @@ $('#sample').onclick=async()=>{$('#sample').disabled=true;const pm=mAdd(cur,-1),
 for(const f of document.querySelectorAll('form.frm,#lk-f,#au-f')){const h=f.onsubmit;if(!h)continue;const run=()=>h({preventDefault(){}});f.onsubmit=e=>e.preventDefault();
  const b=f.querySelector('button[type=submit],button:not([type])');if(b){b.type='button';b.addEventListener('click',run)}
  f.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.type!=='checkbox'){e.preventDefault();run()}})}
-const ro=new ResizeObserver(()=>{drawSk();drawTr()});ro.observe($('#sk'));ro.observe($('#tr-nw'));
+const ro=new ResizeObserver(()=>{drawSk();drawTr();drawIv()});ro.observe($('#sk'));ro.observe($('#tr-nw'));ro.observe($('#iv-cw'));
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 boot();
-setInterval(()=>{const t=today;tick();if(t!==today)render()},60000);
+setInterval(()=>{const t=today;tick();if(t!==today)render();else refreshPx()},60000);
 }
