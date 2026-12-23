@@ -1,76 +1,88 @@
-import { addMonths, shortDate } from '../lib/dates.ts';
-import { $, esc, setHtml } from '../lib/dom.ts';
+/* Activity: this month's expenses and paychecks. */
+import { shortDate, yearOf } from '../lib/dates.ts';
+import { $, $$, $input, esc, pressOnly, setHtml } from '../lib/dom.ts';
 import { money, moneyWhole } from '../lib/format.ts';
 import { sumBy } from '../lib/numbers.ts';
-import { accountName } from '../model/balances.ts';
-import { categoryChip } from '../model/buckets.ts';
-import { paycheckAccountNames } from '../model/paychecks.ts';
-import { clock, inViewedMonth } from '../state/clock.ts';
+import { accountName, paycheckAccountNames, viewedMonthExpenses } from '../model/balances.ts';
+import type { MonthStats } from '../model/balances.ts';
+import { BUCKETS, categoryChip } from '../model/buckets.ts';
+import type { Expense, Paycheck } from '../model/types.ts';
+import { clock } from '../state/clock.ts';
 import { records } from '../state/records.ts';
-import { render } from './render.ts';
+import { dateCell, deleteCell, emptyRow, refTo } from './entryRow.ts';
 
-/* tables */
-export let bucketFilter = 'all';
+const MAX_REMEMBERED = 60;
+let filter = 'all';
 
+function expenseRow(expense: Expense) {
+  const ref = refTo('exp', expense);
+  const accounts = [accountName(expense.from), expense.to ? `→ ${accountName(expense.to)}` : ''];
+  return `<tr data-ed="${ref}">${dateCell(expense)}<td class="a"><b>${esc(expense.desc)}</b></td><td class="m">${categoryChip(expense.cat)}</td><td class="m mute">${esc(accounts.filter(Boolean).join(' '))}</td><td class="r b"><b>${money(expense.amt)}</b></td>${deleteCell(ref)}</tr>`;
+}
 export function drawExpenses() {
-  const q = $('#xq').value.trim().toLowerCase();
-  const R = records.exp
-    .filter(
-      (e) =>
-        inViewedMonth(e.date) &&
-        (bucketFilter === 'all' || e.cat === bucketFilter) &&
-        (!q || String(e.desc).toLowerCase().includes(q)),
-    )
-    .sort((a, b) => b.date.localeCompare(a.date));
+  const search = $input('#xq').value.trim().toLowerCase();
+  const shown = viewedMonthExpenses().filter(
+    (e) => (filter === 'all' || e.cat === filter) && e.desc.toLowerCase().includes(search),
+  );
+  const isFiltered = filter !== 'all' || search;
   setHtml(
     $('#xt'),
-    R.length
-      ? R.map((e) => {
-          const ac = [accountName(e.from), e.to ? '→ ' + accountName(e.to) : ''].filter(Boolean).join(' ');
-          return `<tr data-ed="exp:${esc(e.id)}"><td class="m">${shortDate(e.date)}${e.rec ? ' ↻' : ''}</td><td class="a"><b>${esc(e.desc)}</b></td><td class="m">${categoryChip(e.cat)}</td><td class="m mute">${esc(ac)}</td><td class="r b"><b>${money(e.amt)}</b></td><td class="r z"><button class="x" data-del="exp:${esc(e.id)}" aria-label="Delete">×</button></td><td class="br"></td></tr>`;
-        }).join('')
-      : `<tr><td colspan="6" class="mute">No expenses${bucketFilter !== 'all' || q ? ' match' : ''} this month.</td></tr>`,
+    shown.map(expenseRow).join('') || emptyRow(6, `No expenses${isFiltered ? ' match' : ''} this month.`),
   );
-  $('#x-tot').textContent = R.length ? `${R.length} entries · ${money(sumBy(R, 'amt'))} ·` : '';
-  const h = [...new Set(records.exp.map((e) => e.desc))].slice(-60);
-  $('#e-hist').innerHTML = h.map((d) => `<option value="${esc(d)}">`).join('');
+  $('#x-tot').textContent = shown.length
+    ? `${shown.length} entries · ${money(sumBy(shown, (e) => e.amt))} ·`
+    : '';
+  const names = [...new Set(records.exp.map((e) => e.desc))].slice(-MAX_REMEMBERED);
+  $('#e-hist').innerHTML = names.map((name) => `<option value="${esc(name)}">`).join('');
 }
 
-export function drawPaychecks(M) {
-  const R = [...M.P].sort((a, b) => b.date.localeCompare(a.date));
-  setHtml(
-    $('#pt'),
-    R.length
-      ? R.map(
-          (p) =>
-            `<tr data-ed="pay:${esc(p.id)}"><td class="m">${shortDate(p.date)}${p.rec ? ' ↻' : ''}</td><td class="a"><b>${esc(p.src || 'Paycheck')}</b></td><td class="r m"><span class="mo">Gross </span>${money(p.gross)}</td><td class="r m"><span class="mo">Taxes </span>${money(p.tax)}</td><td class="r b"><b>${money(p.net)}</b></td><td class="r m">${p.gross ? ((p.tax / p.gross) * 100).toFixed(1) + '%' : '—'}</td><td class="m mute">${paycheckAccountNames(p) ? '<span class="mo">→ </span>' : ''}${esc(paycheckAccountNames(p))}</td><td class="r z"><button class="x" data-del="pay:${esc(p.id)}" aria-label="Delete">×</button></td><td class="br"></td></tr>`,
-        ).join('')
-      : `<tr><td colspan="8" class="mute">No paychecks logged this month.</td></tr>`,
-  );
-  const Y = records.pay.filter((p) => p.date && p.date.slice(0, 4) === clock.month.slice(0, 4)),
-    g = sumBy(Y, 'gross'),
-    t = sumBy(Y, 'tax');
-  $('#p-ytd').textContent = Y.length
-    ? `${clock.month.slice(0, 4)} so far: ${moneyWhole(g)} gross · ${moneyWhole(t)} taxes (${g ? ((t / g) * 100).toFixed(1) : 0}%) · ${moneyWhole(sumBy(Y, 'net'))} take-home ·`
+const taxRate = (tax: number, gross: number) => `${((tax / gross) * 100).toFixed(1)}%`;
+function paycheckRow(paycheck: Paycheck) {
+  const ref = refTo('pay', paycheck);
+  const accounts = paycheckAccountNames(paycheck);
+  const { gross, tax, net } = paycheck;
+  const onPhone = (label: string) => `<span class="mo">${label} </span>`;
+  return `<tr data-ed="${ref}">${dateCell(paycheck)}<td class="a"><b>${esc(paycheck.src || 'Paycheck')}</b></td><td class="r m">${onPhone('Gross')}${money(gross)}</td><td class="r m">${onPhone('Taxes')}${money(tax)}</td><td class="r b"><b>${money(net)}</b></td><td class="r m">${gross ? taxRate(tax, gross) : '—'}</td><td class="m mute">${accounts ? onPhone('→') : ''}${esc(accounts)}</td>${deleteCell(ref)}</tr>`;
+}
+export function drawPaychecks(stats: MonthStats) {
+  const sorted = [...stats.paychecks].sort((a, b) => b.date.localeCompare(a.date));
+  setHtml($('#pt'), sorted.map(paycheckRow).join('') || emptyRow(8, 'No paychecks logged this month.'));
+
+  const year = yearOf(clock.month);
+  const thisYear = records.pay.filter((p) => yearOf(p.date) === year);
+  const gross = sumBy(thisYear, (p) => p.gross);
+  const tax = sumBy(thisYear, (p) => p.tax);
+  const net = sumBy(thisYear, (p) => p.net);
+  $('#p-ytd').textContent = thisYear.length
+    ? `${year} so far: ${moneyWhole(gross)} gross · ${moneyWhole(tax)} taxes (${gross ? taxRate(tax, gross) : '0%'}) · ${moneyWhole(net)} take-home ·`
     : '';
 }
 
 export function initActivity() {
-  $('#prev').onclick = () => {
-    clock.month = addMonths(clock.month, -1);
-    render();
-  };
-  $('#next').onclick = () => {
-    clock.month = addMonths(clock.month, 1);
-    render();
-  };
-  document.querySelectorAll('#xf button').forEach(
-    (b) =>
-      (b.onclick = () => {
-        bucketFilter = b.dataset.f;
-        document.querySelectorAll('#xf button').forEach((x) => x.setAttribute('aria-pressed', x === b));
-        drawExpenses();
-      }),
+  const choices = [{ key: 'all', name: 'All' }, ...BUCKETS, { key: 'xfer', name: 'Transfers' }];
+  $input('#xq').insertAdjacentHTML(
+    'beforebegin',
+    choices
+      .map(({ key, name }) => `<button aria-pressed="${key === filter}" data-f="${key}">${name}</button>`)
+      .join(''),
   );
-  $('#xq').oninput = () => drawExpenses();
+  const buttons = $$('#xf button');
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      filter = button.dataset.f!;
+      pressOnly(buttons, button);
+      drawExpenses();
+    });
+  }
+  $('#xq').addEventListener('input', drawExpenses);
 }
+
+export interface RecentEntry {
+  ref: string;
+  date: string;
+  name: string;
+  kind: string;
+  amount: string;
+}
+export const recentRow = ({ ref, date, name, kind, amount }: RecentEntry) =>
+  `<div class="rc" data-ed="${ref}"><span><b>${esc(name)}</b><small>${shortDate(date)} · ${esc(kind)}</small></span><span class="num">${amount}</span></div>`;

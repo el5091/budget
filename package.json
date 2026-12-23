@@ -7,6 +7,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "test": "npm run build && python tests/run_all.py",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -19,7 +20,6 @@
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
     "prettier": "^3.10.3",
-    "ts-morph": "^29.1.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.77.0"
   }

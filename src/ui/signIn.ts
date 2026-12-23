@@ -1,101 +1,136 @@
-import { openAccount } from '../app/start.ts';
-import { $ } from '../lib/dom.ts';
-import { keyRecordCopyName, wipeDeviceKeys } from '../security/keyStore.ts';
+import { LAST_USER, openAccount } from '../app/start.ts';
+import { lock } from '../app/vault.ts';
+import { removeLocal } from '../lib/deviceStorage.ts';
+import { $, $button, $input, confirmTwice } from '../lib/dom.ts';
+import { onSubmit } from '../lib/forms.ts';
+import { plural } from '../lib/format.ts';
+import { removeKeyRecordCopy, wipeDeviceKeys } from '../security/keyStore.ts';
 import { passwordProblem } from '../security/passwordRules.ts';
-import { screen } from '../state/screen.ts';
-import { session } from '../state/session.ts';
-import { lock } from './lockScreen.ts';
+import { emailParts, session } from '../state/session.ts';
+import { lockMode } from './lockScreen.ts';
 import { updateStrength } from './passwordStrength.ts';
 import { toast } from './toast.ts';
 
-export function drawSignIn() {
-  updateStrength();
-  $('#au-go').textContent = screen.authMode === 'in' ? 'Sign in' : 'Create account';
-  $('#au-sw').textContent =
-    screen.authMode === 'in' ? 'New here? Create your account' : 'Already have an account? Sign in';
-  $('#au-p').autocomplete = screen.authMode === 'in' ? 'current-password' : 'new-password';
-  $('#lk-msg').textContent =
-    screen.authMode === 'in'
-      ? 'Sign in to the account your devices sync through.'
-      : 'Create the account your devices sync through. Your budget passphrase comes next — the two are separate.';
+const TEXT = {
+  in: {
+    button: 'Sign in',
+    progress: 'Signing in…',
+    other: 'New here? Create your account',
+    autocomplete: 'current-password',
+    message: 'Sign in to the account your devices sync through.',
+  },
+  up: {
+    button: 'Create account',
+    progress: 'Creating…',
+    other: 'Already have an account? Sign in',
+    autocomplete: 'new-password',
+    message:
+      'Create the account your devices sync through. Your budget passphrase comes next — the two are separate.',
+  },
+} as const;
+
+let mode: keyof typeof TEXT = 'in';
+export const isSigningUp = () => mode === 'up';
+
+/** Kept only until the first unlock, so the passphrase cannot be the same. */
+let newAccountPassword = '';
+export const wasAccountPassword = (text: string) => !!newAccountPassword && text === newAccountPassword;
+
+export function forgetAccountPassword() {
+  newAccountPassword = '';
 }
 
-export let signOutArmedAt = 0;
+export function drawSignIn() {
+  const text = TEXT[mode];
+  updateStrength();
+  $('#au-go').textContent = text.button;
+  $('#au-sw').textContent = text.other;
+  $input('#au-p').autocomplete = text.autocomplete;
+  $('#lk-msg').textContent = text.message;
+}
 
-export async function signOut(btn) {
-  if (Date.now() - signOutArmedAt > 4000) {
-    signOutArmedAt = Date.now();
-    const n = session.store ? session.store.pending : 0;
-    btn.textContent = n
-      ? `${n} change${n > 1 ? 's' : ''} not synced yet will be lost — tap again`
-      : 'Tap again to sign out';
-    setTimeout(() => (btn.textContent = btn.dataset.l), 4000);
+function explain(error: unknown) {
+  const { message } = error as Error;
+  if (/invalid login/i.test(message)) {
+    return 'That email or password is not right.';
+  }
+  if (/already registered/i.test(message)) {
+    return 'That email already has an account — sign in instead.';
+  }
+  return message;
+}
+
+async function submit() {
+  const email = $input('#au-e').value.trim();
+  const password = $input('#au-p').value;
+  const error = $('#au-err');
+  const button = $button('#au-go');
+  const problem =
+    !email || !password
+      ? 'Enter your email and password.'
+      : (isSigningUp() && passwordProblem(password, emailParts(email))) ||
+        (navigator.onLine ? '' : 'You are offline — connect to sign in.');
+  error.textContent = problem;
+  if (problem) {
     return;
   }
+  button.disabled = true;
+  button.textContent = TEXT[mode].progress;
+  let needsConfirming = false;
+  try {
+    const remote = session.remote!;
+    const result = await (isSigningUp() ? remote.signUp(email, password) : remote.signIn(email, password));
+    if ('confirm' in result) {
+      mode = 'in';
+      needsConfirming = true;
+      return;
+    }
+    newAccountPassword = isSigningUp() ? password : '';
+    $input('#au-p').value = '';
+    void openAccount(result);
+  } catch (e) {
+    error.textContent = explain(e);
+  } finally {
+    button.disabled = false;
+    if (lockMode() === 'auth') {
+      drawSignIn();
+    }
+    if (needsConfirming) {
+      $('#lk-msg').textContent =
+        'Check your email and tap the confirmation link, then come back here and sign in.';
+    }
+  }
+}
+
+async function signOut() {
   await wipeDeviceKeys();
-  try {
-    localStorage.removeItem(keyRecordCopyName());
-  } catch (e) {}
-  if (session.store) await session.store.wipe();
-  if (session.remote) await session.remote.signOut();
-  try {
-    localStorage.removeItem('bt-last-user');
-  } catch (e) {}
+  removeKeyRecordCopy();
+  await session.store?.wipe();
+  await session.remote?.signOut();
+  removeLocal(LAST_USER);
   location.reload();
 }
 
 export function initSignIn() {
-  $('#au-sw').onclick = () => {
-    screen.authMode = screen.authMode === 'in' ? 'up' : 'in';
+  onSubmit('#au-f', submit);
+  $('#au-sw').addEventListener('click', () => {
+    mode = isSigningUp() ? 'in' : 'up';
     $('#au-err').textContent = '';
     drawSignIn();
-  };
-  $('#au-f').onsubmit = async (e) => {
-    e.preventDefault();
-    const em = $('#au-e').value.trim(),
-      pw = $('#au-p').value,
-      err = $('#au-err'),
-      go = $('#au-go');
-    err.textContent = '';
-    if (!em || !pw) return (err.textContent = 'Enter your email and password.');
-    if (screen.authMode === 'up') {
-      const no = passwordProblem(pw, [em, em.split('@')[0]]);
-      if (no) return (err.textContent = no);
-    }
-    if (!navigator.onLine) return (err.textContent = 'You are offline — connect to sign in.');
-    go.disabled = true;
-    go.textContent = screen.authMode === 'in' ? 'Signing in…' : 'Creating…';
-    try {
-      const r =
-        screen.authMode === 'in' ? await session.remote.signIn(em, pw) : await session.remote.signUp(em, pw);
-      if (r.confirm) {
-        screen.authMode = 'in';
-        drawSignIn();
-        $('#lk-msg').textContent =
-          'Check your email and tap the confirmation link, then come back here and sign in.';
-        return;
-      }
-      if (screen.authMode === 'up') session.newAccountPassword = pw;
-      $('#au-p').value = '';
-      openAccount(r);
-    } catch (x) {
-      err.textContent = /invalid login/i.test(x.message)
-        ? 'That email or password is not right.'
-        : /already registered/i.test(x.message)
-          ? 'That email already has an account — sign in instead.'
-          : x.message;
-    } finally {
-      go.disabled = false;
-      if (screen.lockMode === 'auth') drawSignIn();
-    }
+  });
+  const askSignOut = () => {
+    const unsent = session.store?.pending ?? 0;
+    return unsent
+      ? `${unsent} ${plural(unsent, 'change')} not synced yet will be lost — tap again`
+      : 'Tap again to sign out';
   };
   for (const id of ['#sob', '#lk-so']) {
-    const b = $(id);
-    b.dataset.l = b.textContent;
-    b.onclick = () => signOut(b);
+    confirmTwice($button(id), { ask: askSignOut }, signOut);
   }
-  $('#lockb').onclick = $('#lockf').onclick = () => {
-    lock();
-    toast('Locked — this device will ask for your passphrase next time');
-  };
+  for (const id of ['#lockb', '#lockf']) {
+    $(id).addEventListener('click', () => {
+      lock();
+      toast('Locked — this device will ask for your passphrase next time');
+    });
+  }
 }

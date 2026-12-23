@@ -1,57 +1,138 @@
-import { parseDate, toIsoDate } from '../lib/dates.ts';
+/* Checks and tidies what comes out of storage. Whatever passes has the shape promised in types.ts, so the
+   rest of the app does not check again. Whatever fails is hidden, counted and reported, never trusted. */
+import { isIsoDate } from '../lib/dates.ts';
 import { FREQUENCIES } from './schedule.ts';
+import type { Collection, RecordOf } from './types.ts';
 
-/* a record counts only if it opens with our key and has the right shape; anything else is hidden, counted and reported, never trusted */
-export const isIsoDate = (s) =>
-  typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && toIsoDate(parseDate(s)) === s;
+type Fields = Record<string, unknown>;
 
-export const areOptionalDates = (...v) => v.every((s) => !s || isIsoDate(s));
+/** Raise this and add a migration when a saved field changes meaning. Entries without a version are 1. */
+const SCHEMA_VERSION = 1;
+/** MIGRATIONS[n] turns a version n entry into version n + 1. */
+const MIGRATIONS: Record<number, (collection: Collection, fields: Fields) => Fields> = {};
 
-export const areNumbers = (...v) => v.every((x) => x == null || (typeof x !== 'object' && isFinite(x)));
+export const TICKER_PATTERN = /^[A-Z][A-Z0-9.-]{0,11}$/;
 
-export const areStrings = (...v) => v.every((x) => x == null || typeof x === 'string');
+const isObject = (value: unknown): value is Fields =>
+  !!value && typeof value === 'object' && !Array.isArray(value);
+const isNumeric = (value: unknown) => typeof value !== 'object' && Number.isFinite(Number(value));
 
-export const isSplitList = (v) =>
-  v == null ||
-  (Array.isArray(v) &&
-    v.every((x) => !!x && typeof x === 'object' && typeof x.to === 'string' && areNumbers(x.amt, x.pct)));
-
-export const VALIDATORS = {
-  exp: (o) => isIsoDate(o.date) && areNumbers(o.amt) && areStrings(o.desc, o.cat, o.from, o.to),
-  pay: (o) =>
-    isIsoDate(o.date) && areNumbers(o.gross, o.tax, o.net) && areStrings(o.src, o.to) && isSplitList(o.split),
-  owed: (o) => areOptionalDates(o.date, o.paidDate) && areNumbers(o.amt) && areStrings(o.who, o.note, o.to),
-  acct: (o) => areNumbers(o.open) && areStrings(o.name, o.type),
-  rec: (o) =>
-    isIsoDate(o.start) &&
-    areOptionalDates(o.last) &&
-    Object.hasOwn(FREQUENCIES, o.freq) &&
-    !!o.t &&
-    typeof o.t === 'object' &&
-    areNumbers(o.day, o.t.amt, o.t.gross, o.t.tax, o.t.net) &&
-    areStrings(o.t.desc, o.t.src, o.t.cat, o.t.from, o.t.to) &&
-    isSplitList(o.t.split),
-  cfg: (o) => areNumbers(o.needs, o.wants, o.savings, o.invest) && areStrings(o.backup),
+/* Each reader returns the tidied value, or throws if it cannot be used. */
+const reject = (): never => {
+  throw new Error('invalid');
 };
+const optionalNumber = (value: unknown) =>
+  value == null ? undefined : isNumeric(value) ? Number(value) : reject();
+const number = (value: unknown) => optionalNumber(value) ?? 0;
+const optionalText = (value: unknown) =>
+  value == null ? undefined : typeof value === 'string' ? value : reject();
+const text = (value: unknown) => optionalText(value) ?? '';
+const date = (value: unknown) => (isIsoDate(value) ? value : reject());
+const optionalDate = (value: unknown) => (value ? date(value) : undefined);
+const requiredText = (value: unknown) => (typeof value === 'string' ? value : reject());
+const object = (value: unknown) => (isObject(value) ? value : reject());
+const ticker = (value: unknown) =>
+  typeof value === 'string' && TICKER_PATTERN.test(value) ? value : reject();
+const frequency = (value: unknown) =>
+  typeof value === 'string' && Object.hasOwn(FREQUENCIES, value) ? value : reject();
+const listOf = (read: (value: unknown) => unknown) => (value: unknown) =>
+  value == null ? undefined : Array.isArray(value) ? value.map(read) : reject();
+const mapOf = (read: (value: unknown) => unknown) => (value: unknown) =>
+  Object.fromEntries(Object.entries(object(value)).map(([key, item]) => [key, read(item)]));
 
-/* hold: a stock you own or watch. mkt: 'last' (newest prices) and one closing record per day, for the line and past months */
-export const TICKER_PATTERN = /^[A-Z][A-Z0-9.\-]{0,11}$/;
+type Shape = Record<string, (value: unknown) => unknown>;
+/** Reads the listed fields and keeps the others as they are, in case a newer version added them. */
+function shape(fields: Shape) {
+  return (value: unknown): Fields => {
+    const source = object(value);
+    const result: Fields = { ...source };
+    for (const [name, read] of Object.entries(fields)) {
+      const tidy = read(source[name]);
+      if (tidy === undefined) {
+        delete result[name];
+      } else {
+        result[name] = tidy;
+      }
+    }
+    return result;
+  };
+}
 
-export const isPlainObject = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+const split = listOf(shape({ to: requiredText, amt: optionalNumber, pct: optionalNumber }));
+const expenseFields = { desc: text, amt: number, cat: text, from: text, to: text };
+const paycheckFields = { src: text, gross: number, tax: number, net: number, to: text, split };
+const repeatingFields = {
+  freq: frequency,
+  start: date,
+  last: optionalDate,
+  day: number,
+  active: (value: unknown) => value !== false,
+};
+const readRepeatingPaycheck = shape({ ...repeatingFields, t: shape(paycheckFields) });
+const readRepeatingExpense = shape({ ...repeatingFields, t: shape(expenseFields) });
+const readLatestPrices = shape({ at: number, q: mapOf(shape({ p: number, pc: number, t: number })) });
+const readSnapshot = shape({ d: date, v: number, g: number, a: mapOf(number) });
 
-export const isValidRecord = (k, o) => !!o && typeof o === 'object' && VALIDATORS[k](o);
+const READERS: Record<Collection, (value: unknown) => Fields> = {
+  acct: shape({ name: text, type: text, open: number }),
+  pay: shape({ date, ...paycheckFields }),
+  exp: shape({ date, ...expenseFields }),
+  owed: shape({
+    who: text,
+    amt: number,
+    note: text,
+    date: (value) => optionalDate(value) ?? '',
+    paidDate: optionalDate,
+    to: optionalText,
+  }),
+  cfg: shape({
+    needs: optionalNumber,
+    wants: optionalNumber,
+    savings: optionalNumber,
+    invest: optionalNumber,
+    backup: optionalText,
+    words: (value) => (value == null ? undefined : mapOf(listOf(requiredText))(value)),
+  }),
+  rec: (value) => (object(value).kind === 'pay' ? readRepeatingPaycheck : readRepeatingExpense)(value),
+  hold: shape({
+    sym: ticker,
+    sh: number,
+    cost: optionalNumber,
+    base: optionalNumber,
+    off: optionalNumber,
+    rg: optionalNumber,
+    acct: optionalText,
+    since: optionalDate,
+  }),
+  mkt: (value) => (object(value).q ? readLatestPrices : readSnapshot)(value),
+};
+export const COLLECTIONS = Object.keys(READERS) as Collection[];
 
-export function initValidate() {
-  VALIDATORS.hold = (o) =>
-    typeof o.sym === 'string' &&
-    TICKER_PATTERN.test(o.sym) &&
-    areNumbers(o.sh, o.cost, o.base, o.off, o.rg) &&
-    areStrings(o.acct) &&
-    areOptionalDates(o.since);
-  VALIDATORS.mkt = (o) =>
-    o.q
-      ? isPlainObject(o.q) &&
-        areNumbers(o.at) &&
-        Object.values(o.q).every((x) => isPlainObject(x) && areNumbers(x.p, x.pc, x.t))
-      : isIsoDate(o.d) && areNumbers(o.v, o.g) && isPlainObject(o.a) && areNumbers(...Object.values(o.a));
+/** A saved entry, brought up to date and checked; null if it cannot be used. */
+export function readRecord<C extends Collection>(
+  collection: C,
+  value: unknown,
+): Omit<RecordOf<C>, 'id'> | null {
+  if (!isObject(value)) {
+    return null;
+  }
+  const { _v = 1, ...rest } = value;
+  if (typeof _v !== 'number' || _v > SCHEMA_VERSION) {
+    return null; // saved by a newer version of the app
+  }
+  try {
+    let fields: Fields = rest;
+    for (let version = _v; version < SCHEMA_VERSION; version++) {
+      fields = MIGRATIONS[version]!(collection, fields);
+    }
+    return READERS[collection](fields) as unknown as Omit<RecordOf<C>, 'id'>;
+  } catch {
+    return null;
+  }
+}
+
+/** What gets sealed and stored: the entry without its id, stamped with the version of its shape. */
+export function toStored<C extends Collection>(record: RecordOf<C>): Fields {
+  const { id: _id, ...fields } = record as unknown as Fields;
+  return { ...fields, _v: SCHEMA_VERSION };
 }

@@ -1,95 +1,159 @@
+/* The flow chart on Overview: gross pay to taxes and take-home, and from there into the buckets. */
 import { $ } from '../lib/dom.ts';
 import { moneyWhole } from '../lib/format.ts';
+import { sumBy } from '../lib/numbers.ts';
 import { viewedMonthStats } from '../model/balances.ts';
-import { BUCKETS } from '../model/buckets.ts';
-import { isLoaded } from '../state/loadRecords.ts';
+import type { MonthStats } from '../model/balances.ts';
+import { BUCKETS, perBucket } from '../model/buckets.ts';
+import { isLoaded } from '../state/records.ts';
 
-/* sankey */
+const GAP = 24;
+const NODE_WIDTH = 12;
+const NARROW = 560;
+const SMALLEST = 0.005; // less than a cent is rounding noise
+const HATCH = 'url(#hat)';
+
+interface FlowNode {
+  id: string;
+  column: 0 | 1 | 2;
+  value: number;
+  name: string;
+  fill: string;
+  linkFill?: string;
+  outline?: boolean;
+}
+interface Link {
+  from: string;
+  to: string;
+  value: number;
+}
+interface Placed extends FlowNode {
+  x: number;
+  y: number;
+  height: number;
+  /** How far down its sides the links already reach. */
+  used: { out: number; in: number };
+}
+
+/** A made-up month, drawn in grey while there is nothing to show. */
+const EXAMPLE: MonthStats = {
+  paychecks: [],
+  gross: 100,
+  tax: 22,
+  net: 78,
+  spent: 78,
+  byBucket: perBucket((b) => (78 * b.startPercent) / 100),
+};
+
+function buildFlow(stats: MonthStats) {
+  const fromBalances = Math.max(0, stats.spent - stats.net);
+  const unassigned = Math.max(0, stats.net - stats.spent);
+  const nodes: FlowNode[] = [
+    { id: 'gross', column: 0, value: stats.gross, name: 'Gross pay', fill: 'var(--ink)' },
+    { id: 'tax', column: 1, value: stats.tax, name: 'Taxes', fill: HATCH, linkFill: 'var(--g)' },
+    { id: 'net', column: 1, value: stats.net, name: 'Take-home', fill: 'var(--ink)' },
+    { id: 'balances', column: 1, value: fromBalances, name: 'From balances', fill: 'var(--v)' },
+    ...BUCKETS.map((b) => ({
+      id: b.key,
+      column: 2 as const,
+      value: stats.byBucket[b.key],
+      name: b.name,
+      fill: b.color,
+    })),
+    { id: 'rest', column: 2, value: unassigned, name: 'Unassigned', fill: 'var(--line)', outline: true },
+  ];
+  const links: Link[] = [
+    { from: 'gross', to: 'tax', value: stats.tax },
+    { from: 'gross', to: 'net', value: stats.net },
+  ];
+  // take-home fills the buckets in order; what it cannot cover comes from balances
+  let left = stats.net;
+  for (const { key } of BUCKETS) {
+    const value = stats.byBucket[key];
+    const covered = Math.min(value, left);
+    left -= covered;
+    links.push(
+      { from: 'net', to: key, value: covered },
+      { from: 'balances', to: key, value: value - covered },
+    );
+  }
+  links.push({ from: 'net', to: 'rest', value: unassigned });
+  const isVisible = ({ value }: { value: number }) => value > SMALLEST;
+  return { nodes: nodes.filter(isVisible), links: links.filter(isVisible) };
+}
+
 export function drawMoneyFlow() {
-  const svg = $('#sk'),
-    w = Math.max(280, svg.clientWidth || 600);
-  let M = viewedMonthStats();
-  const ghost = !M.g && !M.sp,
-    ske = $('#ske');
-  ske.hidden = !ghost;
-  if (ghost) {
-    ske.textContent = isLoaded()
+  const svg = $<SVGSVGElement>('#sk');
+  const note = $('#ske');
+  const width = Math.max(280, svg.clientWidth || 600);
+  const isNarrow = width < NARROW;
+  const height = Math.round(Math.min(460, Math.max(isNarrow ? 360 : 280, width * 0.56)));
+  const month = viewedMonthStats();
+  const isEmpty = !month.gross && !month.spent;
+  note.hidden = !isEmpty;
+  note.textContent = !isEmpty
+    ? ''
+    : isLoaded()
       ? 'Log a paycheck or expense to see where this month’s money goes.'
       : 'Loading…';
-    M = { g: 100, t: 22, n: 78, sp: 78, by: { needs: 40, wants: 20, savings: 10, invest: 8 } };
-  }
-  const short = Math.max(0, M.sp - M.n),
-    un = Math.max(0, M.n - M.sp);
-  const N = [];
-  if (M.g) N.push({ id: 'g', c: 0, v: M.g, n: 'Gross pay', f: 'var(--ink)' });
-  if (M.t) N.push({ id: 't', c: 1, v: M.t, n: 'Taxes', f: 'url(#hat)', l: 'var(--g)' });
-  if (M.n) N.push({ id: 'h', c: 1, v: M.n, n: 'Take-home', f: 'var(--ink)' });
-  if (short > 0.005) N.push({ id: 's', c: 1, v: short, n: 'From balances', f: 'var(--v)' });
-  for (const c of BUCKETS) if (M.by[c.k]) N.push({ id: c.k, c: 2, v: M.by[c.k], n: c.n, f: c.c });
-  if (un > 0.005) N.push({ id: 'u', c: 2, v: un, n: 'Unassigned', f: 'var(--line)' });
-  const L = [];
-  if (M.t) L.push(['g', 't', M.t]);
-  if (M.n) L.push(['g', 'h', M.n]);
-  let hr = M.n;
-  for (const c of BUCKETS) {
-    const v = M.by[c.k];
-    if (!v) continue;
-    const a = Math.min(v, hr);
-    if (a > 0.005) {
-      L.push(['h', c.k, a]);
-      hr -= a;
-    }
-    if (v - a > 0.005) L.push(['s', c.k, v - a]);
-  }
-  if (un > 0.005) L.push(['h', 'u', un]);
-  const H = Math.round(Math.min(460, Math.max(w < 560 ? 360 : 280, w * 0.56))),
-    gap = 24,
-    nw = 12,
-    lw = w < 560 ? 112 : 150;
-  const xs = [0, Math.round((w - lw - nw) * 0.46), w - lw - nw];
-  const cols = [0, 1, 2].map((c) => N.filter((n) => n.c === c)).filter((c) => c.length);
-  const tot = Math.max(...cols.map((c) => c.reduce((s, n) => s + n.v, 0))),
-    mx = Math.max(...cols.map((c) => c.length));
-  const k = (H - gap * (mx - 1)) / tot;
-  for (const c of cols) {
-    const ch = c.reduce((s, n) => s + n.v * k, 0) + gap * (c.length - 1);
-    let y = (H - ch) / 2;
-    for (const n of c) {
-      n.x = xs[n.c];
-      n.y = y;
-      n.h = Math.max(2, n.v * k);
-      n.o = 0;
-      n.i = 0;
-      y += n.v * k + gap;
+
+  const { nodes, links } = buildFlow(isEmpty ? EXAMPLE : month);
+  const columns = [0, 1, 2].map((c) => nodes.filter((n) => n.column === c)).filter((c) => c.length);
+  const mostNodes = Math.max(...columns.map((c) => c.length));
+  const largest = Math.max(...columns.map((c) => sumBy(c, (n) => n.value)));
+  const scale = (height - GAP * (mostNodes - 1)) / largest;
+  const labelWidth = isNarrow ? 112 : 150;
+  const lastX = width - labelWidth - NODE_WIDTH;
+  const columnX = [0, Math.round(lastX * 0.46), lastX];
+
+  const placed = new Map<string, Placed>();
+  for (const column of columns) {
+    const total = sumBy(column, (n) => n.value * scale) + GAP * (column.length - 1);
+    let y = (height - total) / 2;
+    for (const node of column) {
+      const size = node.value * scale;
+      placed.set(node.id, {
+        ...node,
+        x: columnX[node.column]!,
+        y,
+        height: Math.max(2, size),
+        used: { out: 0, in: 0 },
+      });
+      y += size + GAP;
     }
   }
-  const B = Object.fromEntries(N.map((n) => [n.id, n]));
-  let p = '',
-    r = '';
-  for (const [a, b, v] of L) {
-    const s = B[a],
-      t = B[b];
-    if (!s || !t) continue;
-    const hh = v * k,
-      y0 = s.y + s.o,
-      y1 = t.y + t.i;
-    s.o += hh;
-    t.i += hh;
-    const x0 = s.x + nw,
-      x1 = t.x,
-      m = (x0 + x1) / 2;
-    p += `<path d="M${x0},${y0}C${m},${y0} ${m},${y1} ${x1},${y1}L${x1},${y1 + hh}C${m},${y1 + hh} ${m},${y0 + hh} ${x0},${y0 + hh}Z" fill="${ghost ? 'var(--line)' : t.l || t.f}" opacity="${ghost ? 0.6 : t.id === 'u' ? 0.9 : 0.3}"/>`;
+  const ribbons = links.map((link) => ribbon(link, placed, scale, isEmpty));
+  const bars = [...placed.values()].map((node) => bar(node, isEmpty));
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  svg.style.height = `${height}px`;
+  svg.innerHTML = `<defs><pattern id="hat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--g)"/><rect width="2.5" height="6" fill="var(--bg)"/></pattern></defs>${ribbons.join('')}${bars.join('')}`;
+}
+
+function ribbon({ from, to, value }: Link, nodes: Map<string, Placed>, scale: number, isExample: boolean) {
+  const source = nodes.get(from);
+  const target = nodes.get(to);
+  if (!source || !target) {
+    return '';
   }
-  for (const n of N) {
-    if (ghost) {
-      r += `<rect x="${n.x}" y="${n.y}" width="${nw}" height="${n.h}" rx="2" fill="var(--line)"/>`;
-      continue;
-    }
-    r += `<rect x="${n.x}" y="${n.y}" width="${nw}" height="${n.h}" rx="2" fill="${n.f}"${n.id === 'u' ? ' stroke="var(--g)" stroke-dasharray="3 3"' : ''}/>`;
-    const ly = n.y + n.h / 2;
-    r += `<text x="${n.x + nw + 8}" y="${ly - 3}" class="sk-n">${n.n}</text><text x="${n.x + nw + 8}" y="${ly + 14}" class="sk-v">${moneyWhole(n.v)}</text>`;
+  const thickness = value * scale;
+  const y0 = source.y + source.used.out;
+  const y1 = target.y + target.used.in;
+  source.used.out += thickness;
+  target.used.in += thickness;
+  const x0 = source.x + NODE_WIDTH;
+  const x1 = target.x;
+  const middle = (x0 + x1) / 2;
+  const fill = isExample ? 'var(--line)' : (target.linkFill ?? target.fill);
+  const opacity = isExample ? 0.6 : target.outline ? 0.9 : 0.3;
+  return `<path d="M${x0},${y0}C${middle},${y0} ${middle},${y1} ${x1},${y1}L${x1},${y1 + thickness}C${middle},${y1 + thickness} ${middle},${y0 + thickness} ${x0},${y0 + thickness}Z" fill="${fill}" opacity="${opacity}"/>`;
+}
+function bar(node: Placed, isExample: boolean) {
+  const shape = `<rect x="${node.x}" y="${node.y}" width="${NODE_WIDTH}" height="${node.height}" rx="2"`;
+  if (isExample) {
+    return `${shape} fill="var(--line)"/>`;
   }
-  svg.setAttribute('viewBox', `0 0 ${w} ${H}`);
-  svg.style.height = H + 'px';
-  svg.innerHTML = `<defs><pattern id="hat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--g)"/><rect width="2.5" height="6" fill="var(--bg)"/></pattern></defs>${p}${r}`;
+  const outline = node.outline ? ' stroke="var(--g)" stroke-dasharray="3 3"' : '';
+  const x = node.x + NODE_WIDTH + 8;
+  const middle = node.y + node.height / 2;
+  return `${shape} fill="${node.fill}"${outline}/><text x="${x}" y="${middle - 3}" class="sk-n">${node.name}</text><text x="${x}" y="${middle + 14}" class="sk-v">${moneyWhole(node.value)}</text>`;
 }

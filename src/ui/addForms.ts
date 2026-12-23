@@ -1,251 +1,320 @@
+/* Adding an expense, a paycheck, an IOU or an account. (Stocks are in addStock.ts.) */
 import { addRepeating } from '../app/repeating.ts';
-import { shortDate } from '../lib/dates.ts';
-import { $, esc, setSelectOptions } from '../lib/dom.ts';
-import { money, moneyWhole } from '../lib/format.ts';
+import { guessCategory } from '../app/sortWords.ts';
+import { addDays } from '../lib/dates.ts';
+import { $, $input, $select, esc, setHtml } from '../lib/dom.ts';
+import { clearInputs, numberOf, onSubmit, textOf } from '../lib/forms.ts';
+import { money, moneyWhole, nextDateNote } from '../lib/format.ts';
 import { newId, roundCents } from '../lib/numbers.ts';
-import { LIABILITY_TYPES, isLiability } from '../model/accountTypes.ts';
-import { BUCKETS, CATEGORY_BY_KEY, SORT_RULES } from '../model/buckets.ts';
-import { splitAmounts } from '../model/paychecks.ts';
-import { FREQUENCIES } from '../model/schedule.ts';
-import { getTargets } from '../model/targets.ts';
+import { accountTypeOptions, isOwedType } from '../model/accountTypes.ts';
+import { assetAccounts, defaultAccountId, liabilityAccounts } from '../model/balances.ts';
+import { BUCKETS, bucketInfo, categoryInfo, categoryOptions } from '../model/buckets.ts';
+import { splitAmounts, withSplit } from '../model/paychecks.ts';
+import { FREQUENCIES, frequencyOptions } from '../model/schedule.ts';
+import { getTargets, isAmountTarget } from '../model/targets.ts';
+import type {
+  AccountType,
+  Category,
+  ExpenseTemplate,
+  Frequency,
+  IsoDate,
+  PaycheckTemplate,
+} from '../model/types.ts';
 import { clock } from '../state/clock.ts';
 import { records, saveRecord } from '../state/records.ts';
-import { showAddError } from './addDialog.ts';
-import { drawSplitNote, readSplit, setSplitRows, splitProblem, splitToRows } from './splitEditor.ts';
+import { fillAccountSelect, keepChoice } from './accounts.ts';
+import { closeAddDialog, showAddError } from './addDialog.ts';
+import { SplitEditor } from './splitEditor.ts';
 import { toast } from './toast.ts';
 
-export function updateToAccount() {
-  const c = $('#e-cat').value,
-    L = records.acct.filter(isLiability),
-    w = $('#e-tow'),
-    s = $('#e-to');
-  const md = !records.acct.length
-    ? null
-    : c === 'savings' || c === 'invest'
-      ? 'into'
-      : c === 'xfer'
-        ? 'xfer'
-        : L.length
-          ? 'pay'
-          : null;
-  w.hidden = !md;
-  if (!md) {
-    s.value = '';
+const DATE_INPUTS = ['#e-date', '#p-date', '#o-date'];
+const paycheckSplit = new SplitEditor('p');
+let splitAccounts = '';
+
+/** Keeps the forms' account lists in step with the accounts. */
+export function drawAddForms() {
+  const assets = assetAccounts();
+  fillAccountSelect($select('#e-from'), records.acct, {
+    empty: 'Not tracked',
+    suggested: defaultAccountId(),
+  });
+  fillAccountSelect($select('#p-to'), assets, { empty: 'Not tracked', suggested: defaultAccountId() });
+  const key = assets.map((a) => a.id + a.name).join('|');
+  if (key !== splitAccounts) {
+    splitAccounts = key;
+    paycheckSplit.draw();
+  }
+  drawDestination();
+}
+/** Moves untouched date boxes along at midnight. */
+export function followNewDay() {
+  for (const selector of DATE_INPUTS) {
+    if ($input(selector).value === addDays(clock.today, -1)) {
+      $input(selector).value = clock.today;
+    }
+  }
+}
+const repeatNote = (freq: Frequency, next: IsoDate | null) =>
+  `repeats ${FREQUENCIES[freq].name.toLowerCase()}${nextDateNote(next)}`;
+
+/* ---- Expense ---- */
+
+let hasChosenBucket = false;
+/** The bucket the destination was last offered for: a new bucket gets a new suggestion. */
+let destinationFor = '';
+
+/** Which accounts the money can go to, and what that means, for the chosen bucket. */
+function destinationChoices(category: string) {
+  const cards = liabilityAccounts();
+  const into = bucketInfo(category)?.accountType;
+  if (!records.acct.length) {
+    return null;
+  }
+  if (into) {
+    const suggested = records.acct.find((a) => a.type === into)?.id;
+    return { label: 'Moves into', accounts: records.acct, empty: 'Not tracked', suggested };
+  }
+  if (category === 'xfer') {
+    return { label: 'To account', accounts: records.acct, empty: 'Not tracked' };
+  }
+  return cards.length ? { label: 'Pays down (optional)', accounts: cards, empty: 'Nothing' } : null;
+}
+function drawDestination() {
+  const category = $select('#e-cat').value;
+  const select = $select('#e-to');
+  const choices = destinationChoices(category);
+  $('#e-tow').hidden = !choices;
+  if (!choices) {
+    select.value = '';
     return;
   }
-  $('#e-tol').textContent =
-    md === 'into' ? 'Moves into' : md === 'xfer' ? 'To account' : 'Pays down (optional)';
-  const list = md === 'pay' ? L : records.acct,
-    def =
-      md === 'into'
-        ? (records.acct.find((a) => a.type === (c === 'savings' ? 'savings' : 'invest')) || {}).id
-        : '',
-    v = s.value;
-  setSelectOptions(
-    s,
-    `<option value="">${md === 'pay' ? 'Nothing' : 'Not tracked'}</option>` +
-      list.map((a) => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join(''),
-  );
-  const same = s.dataset.c === c;
-  s.dataset.c = c;
-  const want = same && v && list.some((a) => a.id === v) ? v : def || '';
-  if (s.value !== want) s.value = want;
+  $('#e-tol').textContent = choices.label;
+  if (category !== destinationFor) {
+    select.value = '';
+  }
+  destinationFor = category;
+  fillAccountSelect(select, choices.accounts, choices);
 }
 
-export let categoryChosen = false;
+function sortByDescription() {
+  const description = textOf('#e-desc');
+  const hint = $('#e-hint');
+  const lower = description.toLowerCase();
+  const past = description ? records.exp.findLast((e) => e.desc.toLowerCase() === lower) : undefined;
+  const guess = past ? null : guessCategory(description);
+  if (past) {
+    $input('#e-amt').value ||= String(past.amt);
+    if (past.from) {
+      $select('#e-from').value = past.from;
+    }
+  }
+  const category = past?.cat ?? guess?.category;
+  if (!category) {
+    hint.textContent = '';
+    return;
+  }
+  if (hasChosenBucket) {
+    return;
+  }
+  $select('#e-cat').value = category;
+  drawDestination();
+  if (past?.to) {
+    $select('#e-to').value = past.to;
+  }
+  const reason = past ? 'matched your past entry' : `keyword “${guess!.word}”`;
+  hint.innerHTML = `Auto-sorted into <b>${categoryInfo(category).name}</b> — ${esc(reason)}`;
+}
 
-export let lastEdited = 'net';
+async function addExpense() {
+  const template: ExpenseTemplate = {
+    desc: textOf('#e-desc'),
+    amt: numberOf('#e-amt'),
+    cat: $select('#e-cat').value as Category,
+    from: $select('#e-from').value,
+    to: $('#e-tow').hidden ? '' : $select('#e-to').value,
+  };
+  if (!template.desc || !(template.amt > 0)) {
+    return showAddError('Add a description and an amount');
+  }
+  const date = $input('#e-date').value || clock.today;
+  const repeats = $select('#e-rep').value as Frequency | '';
+  closeAddDialog();
+  clearInputs('#e-desc', '#e-amt', '#e-rep');
+  showAddError('');
+  $('#e-hint').textContent = '';
+  hasChosenBucket = false;
+  destinationFor = '';
+  if (repeats) {
+    const next = await addRepeating(repeats, date, { kind: 'exp', t: template });
+    toast(`${template.desc} ${repeatNote(repeats, next)}`);
+  } else {
+    void saveRecord('exp', { id: newId(), date, ...template });
+    toast(`Added ${money(template.amt)} to ${categoryInfo(template.cat).name}`);
+  }
+}
 
-export const numberIn = (id) => +$(id).value || 0;
+/* ---- Paycheck: gross, taxes and take-home fill each other in ---- */
 
-export function payHint() {
-  drawSplitNote('p');
-  const g = numberIn('#p-gross'),
-    t = numberIn('#p-tax'),
-    n = numberIn('#p-net'),
-    T = getTargets();
-  if (!g && !n) {
+/** Whichever of the two was typed last stays; the other follows gross. */
+let lastTyped: 'tax' | 'net' = 'net';
+const setNumber = (selector: string, value: number) => {
+  $input(selector).value = String(roundCents(value));
+};
+
+function drawPaycheckHint() {
+  paycheckSplit.drawNote();
+  const gross = numberOf('#p-gross');
+  const net = numberOf('#p-net');
+  const targets = getTargets();
+  if (!gross && !net) {
     $('#p-hint').textContent = 'Enter gross plus either taxes or take-home — the other fills itself.';
     return;
   }
-  $('#p-hint').innerHTML =
-    `${g ? `Effective rate <b>${((t / g) * 100).toFixed(1)}%</b> · ` : ''}Targets from this check: ` +
-    BUCKETS.map((c) =>
-      T['m_' + c.k] === 'amt'
-        ? `${c.n} ${moneyWhole(T[c.k])}/mo flat`
-        : `${c.n} ${moneyWhole((n * (+T[c.k] || 0)) / 100)}`,
-    ).join(' · ');
+  const rate = gross ? `Effective rate <b>${((numberOf('#p-tax') / gross) * 100).toFixed(1)}%</b> · ` : '';
+  const shares = BUCKETS.map(({ key, name }) =>
+    isAmountTarget(targets, key)
+      ? `${name} ${moneyWhole(targets[key])}/mo flat`
+      : `${name} ${moneyWhole((net * targets[key]) / 100)}`,
+  );
+  $('#p-hint').innerHTML = `${rate}Targets from this check: ${shares.join(' · ')}`;
+}
+function onGross() {
+  if (lastTyped === 'net' && $input('#p-net').value) {
+    setNumber('#p-tax', numberOf('#p-gross') - numberOf('#p-net'));
+  } else if ($input('#p-tax').value) {
+    setNumber('#p-net', numberOf('#p-gross') - numberOf('#p-tax'));
+  }
+  drawPaycheckHint();
+}
+function onTax() {
+  lastTyped = 'tax';
+  setNumber('#p-net', numberOf('#p-gross') - numberOf('#p-tax'));
+  drawPaycheckHint();
+}
+function onNet() {
+  lastTyped = 'net';
+  if ($input('#p-gross').value) {
+    setNumber('#p-tax', numberOf('#p-gross') - numberOf('#p-net'));
+  }
+  drawPaycheckHint();
+}
+function copyLastPaycheck() {
+  const [last] = [...records.pay].sort((a, b) => b.date.localeCompare(a.date));
+  if (!last) {
+    return showAddError('No paycheck logged yet');
+  }
+  $input('#p-src').value = last.src;
+  $input('#p-gross').value = String(last.gross);
+  $input('#p-tax').value = String(last.tax);
+  $input('#p-net').value = String(last.net);
+  if (last.to) {
+    $select('#p-to').value = last.to;
+  }
+  paycheckSplit.load(last.split);
+  drawPaycheckHint();
+}
+
+async function addPaycheck() {
+  const gross = numberOf('#p-gross');
+  const net = numberOf('#p-net');
+  const problem = net > 0 ? paycheckSplit.problem(net) : 'Add at least a take-home amount';
+  if (problem) {
+    return showAddError(problem);
+  }
+  const date = $input('#p-date').value || clock.today;
+  const repeats = $select('#p-rep').value as Frequency | '';
+  const split = paycheckSplit.read();
+  const template: PaycheckTemplate = {
+    src: textOf('#p-src'),
+    gross: gross || net,
+    tax: gross ? numberOf('#p-tax') : 0,
+    net,
+    to: $select('#p-to').value,
+    ...withSplit(repeats ? split : splitAmounts(split, net)), // a rule keeps its percentages
+  };
+  const vary = $input('#p-vary').checked;
+  const adj = $input('#p-adj').checked;
+  showAddError('');
+  closeAddDialog();
+  clearInputs('#p-gross', '#p-tax', '#p-net', '#p-rep');
+  $('#p-rx').hidden = true;
+  $input('#p-vary').checked = false;
+  paycheckSplit.setRows([]);
+  drawPaycheckHint();
+  if (repeats) {
+    const next = await addRepeating(repeats, date, {
+      kind: 'pay',
+      t: template,
+      adj,
+      ...(vary ? { vary } : {}),
+    });
+    toast(`Paycheck ${repeatNote(repeats, next)}`);
+  } else {
+    void saveRecord('pay', { id: newId(), date, ...template });
+    toast(`Paycheck added · ${money(net)} take-home`);
+  }
+}
+
+/* ---- IOU and account ---- */
+
+function addIou() {
+  const who = textOf('#o-who');
+  const amt = numberOf('#o-amt');
+  if (!who || !(amt > 0)) {
+    return showAddError('Add a name and an amount');
+  }
+  const date = $input('#o-date').value || clock.today;
+  void saveRecord('owed', { id: newId(), who, amt, date, note: textOf('#o-note'), paid: false });
+  showAddError('');
+  closeAddDialog();
+  clearInputs('#o-who', '#o-amt', '#o-note');
+  toast(`${who} owes you ${money(amt)}`);
+}
+function addAccount() {
+  const name = textOf('#a-name');
+  if (!name) {
+    return showAddError('Name the account');
+  }
+  const type = $select('#a-type').value as AccountType;
+  void saveRecord('acct', { id: newId(), name, type, open: numberOf('#a-bal') });
+  showAddError('');
+  closeAddDialog();
+  clearInputs('#a-name', '#a-bal');
+  toast(`${name} added`);
 }
 
 export function initAddForms() {
-  /* forms */
-  for (const id of ['#e-date', '#p-date', '#o-date']) $(id).value = clock.today;
-  document.querySelectorAll('.tabs button').forEach(
-    (b) =>
-      (b.onclick = () => {
-        document.querySelectorAll('.tabs button').forEach((x) => x.setAttribute('aria-selected', x === b));
-        showAddError('');
-        document
-          .querySelectorAll('.frm')
-          .forEach((f) => f.classList.toggle('on', f.id === 'f-' + b.dataset.t));
-      }),
-  );
-  for (const id of ['#e-from', '#e-to', '#p-to'])
-    $(id).addEventListener('change', (e) => (e.target.dataset.t = 1));
-  $('#e-cat').onchange = () => {
-    categoryChosen = true;
-    updateToAccount();
-  };
-  $('#a-type').onchange = () => {
-    $('#a-bl').textContent = LIABILITY_TYPES.has($('#a-type').value) ? 'Amount owed now' : 'Current balance';
-  };
-  $('#e-desc').oninput = () => {
-    const d = $('#e-desc').value.trim(),
-      h = $('#e-hint');
-    if (!d) {
-      h.textContent = '';
-      return;
-    }
-    const past = [...records.exp].reverse().find((e) => String(e.desc).toLowerCase() === d.toLowerCase());
-    let cat, why;
-    if (past) {
-      cat = past.cat;
-      why = 'matched your past entry';
-      if (!$('#e-amt').value) $('#e-amt').value = past.amt;
-      if (past.from) $('#e-from').value = past.from;
-    } else
-      for (const [re, c] of SORT_RULES) {
-        const m = d.match(re);
-        if (m) {
-          cat = c;
-          why = `keyword “${m[0]}”`;
-          break;
-        }
-      }
-    if (cat && !categoryChosen) {
-      $('#e-cat').value = cat;
-      updateToAccount();
-      if (past && past.to) $('#e-to').value = past.to;
-      h.innerHTML = `Auto-sorted into <b>${CATEGORY_BY_KEY[cat].n}</b> — ${esc(why)}`;
-    } else if (!cat) h.textContent = '';
-  };
-  $('#f-exp').onsubmit = async (e) => {
-    e.preventDefault();
-    const amt = +$('#e-amt').value,
-      desc = $('#e-desc').value.trim();
-    if (!desc || !(amt > 0)) return showAddError('Add a description and an amount');
-    const cat = $('#e-cat').value,
-      date = $('#e-date').value || clock.today,
-      t = { desc, amt, cat, from: $('#e-from').value, to: $('#e-tow').hidden ? '' : $('#e-to').value },
-      rep = $('#e-rep').value;
-    showAddError('');
-    $('#add').close();
-    $('#e-desc').value = '';
-    $('#e-amt').value = '';
-    $('#e-hint').textContent = '';
-    categoryChosen = false;
-    $('#e-rep').value = '';
-    $('#e-to').dataset.c = '';
-    if (rep) {
-      const nx = await addRepeating('exp', rep, date, t);
-      toast(`${desc} repeats ${FREQUENCIES[rep].toLowerCase()}${nx ? ' — next ' + shortDate(nx) : ''}`);
-    } else {
-      saveRecord('exp', { id: newId(), date, ...t });
-      toast(`Added ${money(amt)} to ${CATEGORY_BY_KEY[cat].n}`);
-    }
-  };
-  $('#p-rep').addEventListener('change', () => {
-    $('#p-rx').hidden = !$('#p-rep').value;
+  setHtml($('#e-cat'), categoryOptions());
+  setHtml($('#a-type'), accountTypeOptions());
+  for (const selector of ['#e-rep', '#p-rep']) {
+    setHtml($(selector), `<option value="">Just once</option>${frequencyOptions()}`);
+  }
+  for (const selector of DATE_INPUTS) {
+    $input(selector).value = clock.today;
+  }
+  for (const selector of ['#e-from', '#p-to']) {
+    $(selector).addEventListener('change', () => keepChoice($select(selector)));
+  }
+
+  $('#e-cat').addEventListener('change', () => {
+    hasChosenBucket = true;
+    drawDestination();
   });
-  $('#p-gross').oninput = () => {
-    const g = numberIn('#p-gross');
-    if (lastEdited === 'net' && $('#p-net').value) $('#p-tax').value = roundCents(g - numberIn('#p-net'));
-    else if ($('#p-tax').value) $('#p-net').value = roundCents(g - numberIn('#p-tax'));
-    payHint();
-  };
-  $('#p-tax').oninput = () => {
-    lastEdited = 'tax';
-    $('#p-net').value = roundCents(numberIn('#p-gross') - numberIn('#p-tax'));
-    payHint();
-  };
-  $('#p-net').oninput = () => {
-    lastEdited = 'net';
-    if ($('#p-gross').value) $('#p-tax').value = roundCents(numberIn('#p-gross') - numberIn('#p-net'));
-    payHint();
-  };
-  $('#p-last').onclick = () => {
-    const p = [...records.pay].sort((a, b) => a.date.localeCompare(b.date)).pop();
-    if (!p) return showAddError('No paycheck logged yet');
-    $('#p-src').value = p.src || '';
-    $('#p-gross').value = p.gross;
-    $('#p-tax').value = p.tax;
-    $('#p-net').value = p.net;
-    if (p.to) $('#p-to').value = p.to;
-    setSplitRows('p', splitToRows(p.split));
-    payHint();
-  };
-  $('#f-pay').onsubmit = async (e) => {
-    e.preventDefault();
-    const g = numberIn('#p-gross'),
-      t = numberIn('#p-tax'),
-      n = numberIn('#p-net');
-    if (!(n > 0)) return showAddError('Add at least a take-home amount');
-    const no = splitProblem('p', n);
-    if (no) return showAddError(no);
-    const date = $('#p-date').value || clock.today,
-      sp = readSplit('p'),
-      rep = $('#p-rep').value,
-      tm = {
-        src: $('#p-src').value.trim(),
-        gross: g || n,
-        tax: g ? t : 0,
-        net: n,
-        to: $('#p-to').value,
-        ...(sp.length ? { split: rep ? sp : splitAmounts(sp, n) } : {}),
-      },
-      more = { adj: $('#p-adj').checked, ...($('#p-vary').checked ? { vary: true } : {}) };
-    showAddError('');
-    $('#add').close();
-    for (const i of ['#p-gross', '#p-tax', '#p-net']) $(i).value = '';
-    $('#p-rep').value = '';
-    $('#p-rx').hidden = true;
-    $('#p-vary').checked = false;
-    setSplitRows('p', []);
-    payHint();
-    if (rep) {
-      const nx = await addRepeating('pay', rep, date, tm, more);
-      toast(`Paycheck repeats ${FREQUENCIES[rep].toLowerCase()}${nx ? ' — next ' + shortDate(nx) : ''}`);
-    } else {
-      saveRecord('pay', { id: newId(), date, ...tm });
-      toast(`Paycheck added · ${money(n)} take-home`);
-    }
-  };
-  $('#f-owed').onsubmit = (e) => {
-    e.preventDefault();
-    const who = $('#o-who').value.trim(),
-      amt = +$('#o-amt').value;
-    if (!who || !(amt > 0)) return showAddError('Add a name and an amount');
-    saveRecord('owed', {
-      id: newId(),
-      who,
-      amt,
-      date: $('#o-date').value || clock.today,
-      note: $('#o-note').value.trim(),
-      paid: false,
-    });
-    showAddError('');
-    $('#add').close();
-    $('#o-who').value = $('#o-amt').value = $('#o-note').value = '';
-    toast(`${who} owes you ${money(amt)}`);
-  };
-  $('#f-acct').onsubmit = (e) => {
-    e.preventDefault();
-    const name = $('#a-name').value.trim();
-    if (!name) return showAddError('Name the account');
-    saveRecord('acct', { id: newId(), name, type: $('#a-type').value, open: +$('#a-bal').value || 0 });
-    showAddError('');
-    $('#add').close();
-    $('#a-name').value = $('#a-bal').value = '';
-    toast(`${name} added`);
-  };
+  $('#e-desc').addEventListener('input', sortByDescription);
+  onSubmit('#f-exp', addExpense);
+
+  $('#p-gross').addEventListener('input', onGross);
+  $('#p-tax').addEventListener('input', onTax);
+  $('#p-net').addEventListener('input', onNet);
+  $('#p-last').addEventListener('click', copyLastPaycheck);
+  $('#p-rep').addEventListener('change', () => {
+    $('#p-rx').hidden = !$select('#p-rep').value;
+  });
+  onSubmit('#f-pay', addPaycheck);
+
+  $('#a-type').addEventListener('change', () => {
+    $('#a-bl').textContent = isOwedType($select('#a-type').value) ? 'Amount owed now' : 'Current balance';
+  });
+  onSubmit('#f-owed', addIou);
+  onSubmit('#f-acct', addAccount);
 }

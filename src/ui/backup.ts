@@ -1,120 +1,163 @@
-import { sleep } from '../lib/async.ts';
-import { $ } from '../lib/dom.ts';
+/* One encrypted file with everything in it. It opens with the passphrase used when it was made. */
+import { openWith } from '../app/vault.ts';
+import { withTimeout } from '../lib/async.ts';
+import { $, $button, $dialog, $input } from '../lib/dom.ts';
+import { shortDate, yearOf } from '../lib/dates.ts';
+import { clearInputs, whileBusy } from '../lib/forms.ts';
 import { saveFile } from '../lib/saveFile.ts';
-import { isValidRecord } from '../model/validate.ts';
-import { importDataKey, seal, unseal, unwrapDataKey } from '../security/crypto.ts';
+import type { Collection, RecordOf } from '../model/types.ts';
+import { COLLECTIONS, readRecord, toStored } from '../model/validate.ts';
+import { seal, unseal } from '../security/crypto.ts';
+import type { KeyRecord, Sealed } from '../security/crypto.ts';
 import { clock } from '../state/clock.ts';
-import { records, saveRecord } from '../state/records.ts';
+import { records, saveRecords } from '../state/records.ts';
 import { session } from '../state/session.ts';
-import { saveSetupProgress, setupProgress } from '../state/setupProgress.ts';
+import { SETUP_ID, saveSetupProgress, setupProgress } from '../state/setupProgress.ts';
+import { onLockScreen } from './lockScreen.ts';
 import { toast } from './toast.ts';
 
-/* backup */
-export const buildBackup = async () =>
-  JSON.stringify({
-    app: 'budget-tracker-backup',
+const APP_ID = 'budget-tracker-backup';
+const LABEL = 'backup';
+
+interface Backup {
+  app: typeof APP_ID;
+  v: 1;
+  created: string;
+  vault: KeyRecord;
+  data: Sealed;
+}
+
+async function buildBackup() {
+  const { v, salt, it, wk, check, kid } = session.keyRecord!;
+  const everything = Object.fromEntries(
+    COLLECTIONS.map((c) => [c, records[c].map((r) => ({ ...toStored(r), id: r.id }))]),
+  );
+  const backup: Backup = {
+    app: APP_ID,
     v: 1,
     created: new Date().toISOString(),
-    vault: {
-      v: session.keyRecord.v,
-      salt: session.keyRecord.salt,
-      it: session.keyRecord.it,
-      wk: session.keyRecord.wk,
-      check: session.keyRecord.check,
-      kid: session.keyRecord.kid,
-    },
-    data: await seal(records, 'backup'),
+    vault: { v, salt, it, wk, check, kid },
+    data: await seal(everything, LABEL, session.key!),
+  };
+  return JSON.stringify(backup);
+}
+
+function parseBackup(text: string): Backup | null {
+  try {
+    const backup = JSON.parse(text) as Backup;
+    return backup.app === APP_ID ? backup : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Puts the backup's entries into the open budget. Returns null if the passphrase does not open it. */
+async function restore(backup: Backup, passphrase: string) {
+  let contents: Record<string, unknown>;
+  try {
+    const opened = await openWith(passphrase, backup.vault);
+    contents = (await unseal(backup.data, LABEL, opened!.key)) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  const entries: { collection: Collection; record: RecordOf<Collection> }[] = [];
+  let skipped = 0;
+  for (const collection of COLLECTIONS) {
+    const list = Array.isArray(contents[collection]) ? (contents[collection] as { id?: unknown }[]) : [];
+    for (const item of list) {
+      const fields = readRecord(collection, item);
+      const id = item?.id;
+      if (!fields || typeof id !== 'string' || !id) {
+        skipped++;
+      } else if (collection === 'cfg' && id === SETUP_ID) {
+        // keep this budget's own progress and last-backup date
+        await saveSetupProgress({ ...fields, ...setupProgress() });
+      } else {
+        entries.push({ collection, record: { ...fields, id } as RecordOf<Collection> });
+      }
+    }
+  }
+  await saveRecords(entries);
+  return { restored: entries.length, skipped };
+}
+
+function open() {
+  clearInputs('#bk-x', '#bk-t', '#bk-p', '#bk-f');
+  $('#bk-x').hidden = true;
+  $('#bk-e').textContent = '';
+  showFileName();
+  $dialog('#bk').showModal();
+}
+function showFileName() {
+  $('#bk-fn').textContent = $input('#bk-f').files?.[0]?.name ?? 'No file chosen';
+}
+
+async function download() {
+  try {
+    await saveFile(`budget-backup-${clock.today}.json`, await buildBackup());
+    void saveSetupProgress({ backup: clock.today });
+    toast('Backup ready — keep the file somewhere safe');
+  } catch {
+    $('#bk-e').textContent = 'The download was cancelled or blocked — try Copy backup text instead.';
+  }
+}
+async function copy() {
+  const text = await buildBackup();
+  const box = $input('#bk-x');
+  box.value = text;
+  box.hidden = false;
+  box.focus();
+  box.select();
+  void saveSetupProgress({ backup: clock.today });
+  try {
+    await withTimeout(navigator.clipboard.writeText(text), 1500);
+    toast('Backup copied — paste it into a note or file you keep');
+  } catch {
+    toast('Select the text in the box and copy it');
+  }
+}
+async function submitRestore() {
+  const error = $('#bk-e');
+  error.textContent = '';
+  const file = $input('#bk-f').files?.[0];
+  const text = file ? await file.text() : $input('#bk-t').value.trim();
+  if (!text) {
+    error.textContent = 'Choose a backup file or paste the backup text.';
+    return;
+  }
+  const backup = parseBackup(text);
+  if (!backup) {
+    error.textContent = 'That is not a backup from this tracker.';
+    return;
+  }
+  await whileBusy($button('#bk-r'), 'Restoring…', async () => {
+    const result = await restore(backup, $input('#bk-p').value);
+    if (!result) {
+      error.textContent = 'That passphrase does not open this backup.';
+      return;
+    }
+    $dialog('#bk').close();
+    toast(
+      `Restored ${result.restored} entries${result.skipped ? ` · skipped ${result.skipped} damaged` : ''}`,
+    );
   });
+}
+
+export function drawBackupStatus() {
+  const { backup } = setupProgress();
+  const last = backup
+    ? `Last backup: ${shortDate(backup)}, ${yearOf(backup)}.`
+    : 'You have not made one yet.';
+  $('#me-bk').textContent = `One encrypted file with everything in it. ${last}`;
+}
+export const openBackup = open;
 
 export function initBackup() {
-  $('#bkb').onclick = () => {
-    $('#bk-x').hidden = true;
-    $('#bk-x').value = '';
-    $('#bk-e').textContent = '';
-    $('#bk-t').value = '';
-    $('#bk-p').value = '';
-    $('#bk-f').value = '';
-    $('#bk-fn').textContent = 'No file chosen';
-    $('#bk').showModal();
-  };
-  $('#bk-f').onchange = (e) => {
-    $('#bk-fn').textContent = e.target.files[0] ? e.target.files[0].name : 'No file chosen';
-  };
-  $('#bk-c').onclick = () => $('#bk').close();
-  $('#bk-dl').onclick = async () => {
-    try {
-      await saveFile(`budget-backup-${clock.today}.json`, await buildBackup());
-      saveSetupProgress({ backup: clock.today });
-      toast('Backup ready — keep the file somewhere safe');
-    } catch (x) {
-      $('#bk-e').textContent = 'The download was cancelled or blocked — try Copy backup text instead.';
-    }
-  };
-  $('#bk-cp').onclick = async () => {
-    const t = await buildBackup(),
-      x = $('#bk-x');
-    x.value = t;
-    x.hidden = false;
-    x.focus();
-    x.select();
-    saveSetupProgress({ backup: clock.today });
-    try {
-      await Promise.race([
-        navigator.clipboard.writeText(t),
-        sleep(1500).then(() => {
-          throw 0;
-        }),
-      ]);
-      toast('Backup copied — paste it into a note or file you keep');
-    } catch (e) {
-      toast('Select the text in the box and copy it');
-    }
-  };
-  $('#bk-r').onclick = async () => {
-    const e = $('#bk-e'),
-      b = $('#bk-r');
-    e.textContent = '';
-    let txt = $('#bk-t').value.trim();
-    const f = $('#bk-f').files[0];
-    if (f) txt = await f.text();
-    if (!txt) return (e.textContent = 'Choose a backup file or paste the backup text.');
-    let o;
-    try {
-      o = JSON.parse(txt);
-      if (o.app !== 'budget-tracker-backup') throw 0;
-    } catch (x) {
-      return (e.textContent = 'That is not a backup from this tracker.');
-    }
-    b.disabled = true;
-    b.textContent = 'Restoring…';
-    try {
-      let d;
-      try {
-        const k = await importDataKey(await unwrapDataKey($('#bk-p').value, o.vault));
-        d = await unseal(o.data, 'backup', k);
-      } catch (x) {
-        return (e.textContent = 'That passphrase does not open this backup.');
-      }
-      let n = 0,
-        skip = 0;
-      for (const k in records)
-        for (const it of Array.isArray(d[k]) ? d[k] : []) {
-          if (!isValidRecord(k, it) || typeof it.id !== 'string' || !it.id) {
-            skip++;
-            continue;
-          }
-          if (k === 'cfg' && it.id === 'setup') {
-            await saveSetupProgress({ ...it, ...setupProgress() });
-            continue;
-          } // keep this budget's own progress and last-backup date
-          await saveRecord(k, it);
-          n++;
-        }
-      $('#bk').close();
-      toast(`Restored ${n} entries${skip ? ` · skipped ${skip} damaged` : ''}`);
-    } finally {
-      b.disabled = false;
-      b.textContent = 'Restore';
-    }
-  };
+  $('#bkb').addEventListener('click', open);
+  $('#bk-f').addEventListener('change', showFileName);
+  $('#bk-c').addEventListener('click', () => $dialog('#bk').close());
+  $('#bk-dl').addEventListener('click', download);
+  $('#bk-cp').addEventListener('click', copy);
+  $('#bk-r').addEventListener('click', submitRestore);
+  onLockScreen(() => clearInputs('#bk-x'));
 }

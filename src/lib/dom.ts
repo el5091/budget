@@ -1,21 +1,96 @@
-export const $ = (s) => document.querySelector(s);
+/** The element, or null if the page does not have it right now. */
+export const find = <T extends Element = HTMLElement>(selector: string) =>
+  document.querySelector<T>(selector);
 
-export const esc = (s) =>
-  String(s ?? '').replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-  );
+/** An element that must be there. */
+export function $<T extends Element = HTMLElement>(selector: string): T {
+  const element = document.querySelector<T>(selector);
+  if (!element) {
+    throw new Error(`Missing element: ${selector}`);
+  }
+  return element;
+}
+export const $input = (selector: string) => $<HTMLInputElement>(selector);
+export const $select = (selector: string) => $<HTMLSelectElement>(selector);
+export const $button = (selector: string) => $<HTMLButtonElement>(selector);
+export const $dialog = (selector: string) => $<HTMLDialogElement>(selector);
+export const $$ = <T extends Element = HTMLElement>(selector: string) => [
+  ...document.querySelectorAll<T>(selector),
+];
 
-export function setSelectOptions(s, html) {
-  if (s.dataset.h !== html) {
-    s.dataset.h = html;
-    s.innerHTML = html;
+/** The closest matching ancestor of whatever an event hit. */
+export const closest = <T extends Element = HTMLElement>(event: Event, selector: string) =>
+  event.target instanceof Element ? event.target.closest<T>(selector) : null;
+
+const ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+/** Makes text safe inside HTML. Everything a person typed must go through this. */
+export const esc = (text: unknown) => String(text ?? '').replace(/[&<>"']/g, (c) => ESCAPES[c]!);
+
+const lastHtml = new WeakMap<Element, string>();
+/** Sets the HTML only if it changed, so redrawing does not disturb focus or open lists. */
+export function setHtml(element: Element, html: string) {
+  if (lastHtml.get(element) !== html) {
+    lastHtml.set(element, html);
+    element.innerHTML = html;
   }
 }
 
-export const setHtml = (el, h) => {
-  if (el._h !== h) {
-    el._h = h;
-    el.innerHTML = h;
+export interface Named {
+  id: string;
+  name: string;
+}
+export const optionHtml = (value: string, label: string, selected = false) =>
+  `<option value="${esc(value)}"${selected ? ' selected' : ''}>${esc(label)}</option>`;
+export const accountOptions = (accounts: Named[], selectedId?: string) =>
+  accounts.map((a) => optionHtml(a.id, a.name, a.id === selectedId)).join('');
+
+/* Older browsers have no popovers: the element then simply shows in the page. */
+const hasPopover = () => 'showPopover' in HTMLElement.prototype;
+export function showPopover(element: HTMLElement) {
+  if (hasPopover() && !element.matches(':popover-open')) {
+    element.showPopover();
   }
-};
+}
+export function hidePopover(element: HTMLElement) {
+  if (hasPopover() && element.matches(':popover-open')) {
+    element.hidePopover();
+  }
+}
+
+/** Marks one button of a group as the chosen one. */
+export function pressOnly(buttons: Element[], chosen: Element) {
+  for (const button of buttons) {
+    button.setAttribute('aria-pressed', String(button === chosen));
+  }
+}
+
+/** A button that needs a second tap: the first one changes its text for a few seconds. */
+export function confirmTwice(
+  button: HTMLButtonElement,
+  { ask, ms = 4000 }: { ask: () => string; ms?: number },
+  action: () => void | Promise<void>,
+) {
+  const label = button.textContent;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const reset = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    button.textContent = label;
+  };
+  button.addEventListener('click', () => {
+    if (timer === undefined) {
+      button.textContent = ask();
+      timer = setTimeout(reset, ms);
+      return;
+    }
+    reset();
+    void action();
+  });
+  return reset;
+}

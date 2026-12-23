@@ -1,100 +1,150 @@
+/* Share prices. Only ticker symbols ever leave the device; see supabase/functions/prices. */
 import { withTimeout } from '../lib/async.ts';
-import { shortDate, toIsoDate } from '../lib/dates.ts';
-import { roundCents, roundPrice } from '../lib/numbers.ts';
-import { holdingGain, holdingValue, latestPrices, ownedHoldings } from '../model/holdings.ts';
+import { compactDate } from '../lib/dates.ts';
+import { roundCents, roundPrice, sumBy } from '../lib/numbers.ts';
+import {
+  LATEST_PRICES_ID,
+  dailySnapshots,
+  holdingDrift,
+  holdingGain,
+  holdingValue,
+  latestPrices,
+  listedSymbols,
+  ownedHoldings,
+} from '../model/holdings.ts';
+import type { DailySnapshot, Quote, Quotes } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
-import { isLoaded } from '../state/loadRecords.ts';
-import { records, saveRecord } from '../state/records.ts';
+import { isLoaded, saveRecord } from '../state/records.ts';
 import { session } from '../state/session.ts';
-import { drawInvestments } from '../ui/investments.ts';
+import type { PriceError } from '../sync/remote.ts';
 
-export const prices = { busy: false, lastTry: 0, error: '', notFound: [] };
+/** Keep in step with MAX_SYMBOLS in supabase/functions/prices/index.ts. */
+export const MAX_SYMBOLS = 30;
+const REFRESH_EVERY_MS = 15 * 60_000;
+const REQUEST_TIMEOUT_MS = 20_000;
 
-export const PRICE_ERRORS = {
-  setup:
-    'Automatic prices are not set up yet, so these are the last ones saved. You can type prices in: tap a stock.',
-  key: 'The price key is missing or was not accepted. Check FINNHUB_KEY in Supabase.',
-  busy: 'Too many lookups in the last minute. Try again in a minute.',
-  down: 'The price service is not answering. Showing the last prices.',
-  net: 'Could not reach the price service. Showing the last prices.',
+/** What each problem means, and the short form used while adding a stock. */
+export const PRICE_ERRORS: Record<PriceError, { text: string; whileAdding: string }> = {
+  setup: {
+    text: 'Automatic prices are not set up yet, so these are the last ones saved. You can type prices in: tap a stock.',
+    whileAdding: 'Automatic prices are not set up yet. Type its price for now.',
+  },
+  key: {
+    text: 'The price key is missing or was not accepted. Check FINNHUB_KEY in Supabase.',
+    whileAdding: 'The price key is missing or was not accepted. You can type its price for now.',
+  },
+  busy: {
+    text: 'Too many lookups in the last minute. Try again in a minute.',
+    whileAdding: 'Too many lookups in the last minute. You can type its price for now.',
+  },
+  down: {
+    text: 'The price service is not answering. Showing the last prices.',
+    whileAdding: 'The price service is not answering. You can type its price for now.',
+  },
+  net: {
+    text: 'Could not reach the price service. Showing the last prices.',
+    whileAdding: 'Could not reach the price service. You can type its price for now.',
+  },
 };
 
-export async function fetchQuotes(syms) {
-  const r = await withTimeout(session.remote.prices(syms), 20000),
-    q = {};
-  for (const s of syms) {
-    const x = r && r.q && Object.hasOwn(r.q, s) ? r.q[s] : null;
-    if (x && +x.p > 0 && isFinite(x.p))
-      q[s] = { p: roundPrice(x.p), pc: roundPrice(+x.pc > 0 ? x.pc : x.p), t: +x.t || 0 };
+export const priceStatus = { busy: false, error: '', notFound: [] as string[] };
+let lastTry = 0;
+let onStatus = () => {};
+export const onPriceStatus = (listener: () => void) => {
+  onStatus = listener;
+};
+
+export async function fetchQuotes(symbols: string[]): Promise<Quotes> {
+  const reply = await withTimeout(session.remote!.prices!(symbols), REQUEST_TIMEOUT_MS);
+  const quotes: Quotes = {};
+  for (const symbol of symbols) {
+    const quote = reply?.q && Object.hasOwn(reply.q, symbol) ? reply.q[symbol] : undefined;
+    const price = Number(quote?.p);
+    if (quote && price > 0 && Number.isFinite(price)) {
+      const previous = Number(quote.pc);
+      quotes[symbol] = {
+        p: roundPrice(price),
+        pc: roundPrice(previous > 0 ? previous : price),
+        t: Number(quote.t) || 0,
+      };
+    }
   }
-  return q;
+  return quotes;
 }
 
-/* a browser can't see the reply of a function that isn't there, only that the call failed; if no price ever came, it was never set up */
-export const priceErrorCode = (e) =>
-  e.code === 'net' && navigator.onLine && !(latestPrices() || {}).at
-    ? 'setup'
-    : PRICE_ERRORS[e.code]
-      ? e.code
-      : 'net';
+/** A browser cannot see the reply of a function that is not there, only that the call failed; if no price ever
+    came, it was never set up. */
+export function priceErrorCode(error: unknown): PriceError {
+  const code = (error as { code?: string }).code ?? '';
+  if (code === 'net' && navigator.onLine && !latestPrices()?.at) {
+    return 'setup';
+  }
+  return Object.hasOwn(PRICE_ERRORS, code) ? (code as PriceError) : 'net';
+}
 
-export const saveQuotes = (q, at) =>
-  saveRecord('mkt', {
-    id: 'last',
-    at: at || (latestPrices() || {}).at || 0,
-    q: { ...(latestPrices() || {}).q, ...q },
-  });
+export const saveQuotes = (quotes: Quotes, checkedAt = latestPrices()?.at ?? 0) =>
+  saveRecord('mkt', { id: LATEST_PRICES_ID, at: checkedAt, q: { ...latestPrices()?.q, ...quotes } });
+/** A price the person typed in. */
+export const typedQuote = (price: number): Quote => ({ p: price, pc: price, t: 0 });
 
-export async function refreshPrices(force) {
-  const syms = [...new Set(records.hold.filter((h) => h.watch || h.sh > 0).map((h) => h.sym))].sort();
-  if (
-    !session.key ||
-    !isLoaded() ||
-    prices.busy ||
-    !syms.length ||
-    !session.remote ||
-    !session.remote.prices ||
-    document.visibilityState !== 'visible'
-  )
+export async function refreshPrices({ force = false } = {}) {
+  const symbols = listedSymbols();
+  const canAsk =
+    session.key && isLoaded() && session.remote?.prices && document.visibilityState === 'visible';
+  if (!canAsk || priceStatus.busy || !symbols.length) {
     return;
-  if (!force && Math.abs(Date.now() - Math.max((latestPrices() || {}).at || 0, prices.lastTry)) < 9e5) return; // every 15 minutes at most
-  prices.busy = true;
-  prices.lastTry = Date.now();
-  drawInvestments();
+  }
+  const sinceLast = Math.abs(Date.now() - Math.max(latestPrices()?.at ?? 0, lastTry));
+  if (!force && sinceLast < REFRESH_EVERY_MS) {
+    return;
+  }
+  priceStatus.busy = true;
+  lastTry = Date.now();
+  onStatus();
   try {
-    const q = await fetchQuotes(syms);
-    if (!session.key) return;
-    prices.error = '';
-    prices.notFound = syms.filter((s) => !q[s]);
-    await saveQuotes(q, Date.now());
-  } catch (e) {
-    prices.error = PRICE_ERRORS[priceErrorCode(e)];
+    const quotes = await fetchQuotes(symbols);
+    if (!session.key) {
+      return;
+    }
+    priceStatus.error = '';
+    priceStatus.notFound = symbols.filter((s) => !quotes[s]);
+    await saveQuotes(quotes, Date.now());
+  } catch (error) {
+    priceStatus.error = PRICE_ERRORS[priceErrorCode(error)].text;
   } finally {
-    prices.busy = false;
-    if (session.key) drawInvestments();
+    priceStatus.busy = false;
+    if (session.key) {
+      onStatus();
+    }
   }
 }
 
+/** Keeps one closing record a day, for the chart and for past months' balances. */
 export function saveDailySnapshot() {
-  if (!session.key || !isLoaded()) return;
-  const id = 'd' + clock.today.replace(/-/g, ''),
-    was = records.mkt.find((x) => x.id === id),
-    H = ownedHoldings();
-  if (!was && !H.length) return;
-  const a = {};
-  for (const h of H) if (h.acct) a[h.acct] = roundCents((a[h.acct] || 0) + holdingValue(h) - (+h.off || 0));
-  const n = {
-      id,
-      d: clock.today,
-      v: roundCents(H.reduce((s, h) => s + holdingValue(h), 0)),
-      g: roundCents(H.reduce((s, h) => s + holdingGain(h), 0)),
-      a,
-    },
-    f = (o) => JSON.stringify([o.v, o.g, Object.entries(o.a).sort()]);
-  if (!was || f(was) !== f(n)) saveRecord('mkt', n);
-}
-
-export function quoteDay(q) {
-  const d = q && q.t ? toIsoDate(new Date(q.t * 1000)) : clock.today;
-  return d === clock.today ? 'today' : 'on ' + shortDate(d);
+  if (!session.key || !isLoaded()) {
+    return;
+  }
+  const id = `d${compactDate(clock.today)}`;
+  const before = dailySnapshots().find((s) => s.id === id);
+  const holdings = ownedHoldings();
+  if (!before && !holdings.length) {
+    return;
+  }
+  const byAccount: Record<string, number> = {};
+  for (const h of holdings) {
+    if (h.acct) {
+      byAccount[h.acct] = roundCents((byAccount[h.acct] ?? 0) + holdingDrift(h));
+    }
+  }
+  const snapshot: DailySnapshot = {
+    id,
+    d: clock.today,
+    v: roundCents(sumBy(holdings, holdingValue)),
+    g: roundCents(sumBy(holdings, holdingGain)),
+    a: byAccount,
+  };
+  const contents = (s: DailySnapshot) => JSON.stringify([s.v, s.g, Object.entries(s.a).sort()]);
+  if (!before || contents(before) !== contents(snapshot)) {
+    void saveRecord('mkt', snapshot);
+  }
 }

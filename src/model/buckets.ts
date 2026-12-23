@@ -1,29 +1,53 @@
-export const BUCKETS = [
-  { k: 'needs', n: 'Needs', c: 'var(--ink)' },
-  { k: 'wants', n: 'Wants', c: 'var(--v)' },
-  { k: 'savings', n: 'Savings', c: 'var(--g)' },
-  { k: 'invest', n: 'Investments', c: 'var(--vt)' },
+import { esc, optionHtml } from '../lib/dom.ts';
+import type { Bucket, Category } from './types.ts';
+
+interface CategoryInfo {
+  key: Category;
+  name: string;
+  color: string;
+  /** Longer name for the dropdown. */
+  choice?: string;
+}
+export interface BucketInfo extends CategoryInfo {
+  key: Bucket;
+  /** Share of take-home suggested to someone new. */
+  startPercent: number;
+  /** Money set aside: going over target is good, and it moves into an account of `accountType`. */
+  accountType?: 'savings' | 'invest';
+}
+
+/** Every bucket, in display order. A new one goes here and in the Bucket type. */
+export const BUCKETS: BucketInfo[] = [
+  { key: 'needs', name: 'Needs', color: 'var(--ink)', startPercent: 50 },
+  { key: 'wants', name: 'Wants', color: 'var(--v)', startPercent: 30 },
+  { key: 'savings', name: 'Savings', color: 'var(--g)', startPercent: 10, accountType: 'savings' },
+  { key: 'invest', name: 'Investments', color: 'var(--vt)', startPercent: 10, accountType: 'invest' },
 ];
-
-export const BUCKET_BY_KEY = Object.fromEntries(BUCKETS.map((c) => [c.k, c]));
-
-export const CATEGORY_BY_KEY = { ...BUCKET_BY_KEY, xfer: { k: 'xfer', n: 'Transfer', c: 'transparent' } };
-
-export const categoryChip = (k) => {
-  const c = CATEGORY_BY_KEY[k] || BUCKETS[0];
-  return `<span class="chip">${k === 'xfer' ? '<i style="background:none;box-shadow:inset 0 0 0 2px var(--mute)"></i>' : `<i style="background:${c.c}"></i>`}${c.n}</span>`;
+const TRANSFER: CategoryInfo = {
+  key: 'xfer',
+  name: 'Transfer',
+  color: 'transparent',
+  choice: 'Transfer / card payment',
 };
+export const CATEGORIES: CategoryInfo[] = [...BUCKETS, TRANSFER];
 
-export const SORT_RULES = [
-  [
-    /rent|mortgage|electric|rg&e|util|water|heat|insur|grocer|wegmans|aldi|tops|phone|internet|wifi|car pay|medical|doctor|pharm|gas\b|fuel|toll|childcare|vet\b/i,
-    'needs',
-  ],
-  [
-    /netflix|spotify|hulu|disney|hbo|steam|game|restaur|dinner|lunch|bar\b|coffee|starbucks|doordash|uber eats|amazon|movie|concert|cloth|shoe|tcg|pokemon|gift|trip|hobby/i,
-    'wants',
-  ],
-  [/sav|emergency|hysa|rainy/i, 'savings'],
-  [/invest|401|ira|roth|brokerage|fidelity|vanguard|schwab|robinhood|crypto|etf|stock|index/i, 'invest'],
-  [/card payment|credit card|pay off|payoff|transfer|loan payment/i, 'xfer'],
-];
+/** One value per bucket. */
+export const perBucket = <T>(value: (bucket: BucketInfo) => T) =>
+  Object.fromEntries(BUCKETS.map((b) => [b.key, value(b)])) as Record<Bucket, T>;
+
+export const isBucket = (key: string): key is Bucket => BUCKETS.some((b) => b.key === key);
+export const bucketInfo = (key: string) => BUCKETS.find((b) => b.key === key);
+export const categoryInfo = (key: string): CategoryInfo =>
+  CATEGORIES.find((c) => c.key === key) ?? BUCKETS[0]!;
+
+export const categoryOptions = (selected?: string) =>
+  CATEGORIES.map((c) => optionHtml(c.key, c.choice ?? c.name, c.key === selected)).join('');
+
+export const chip = (color: string, name: string) =>
+  `<span class="chip"><i style="background:${color}"></i>${esc(name)}</span>`;
+export function categoryChip(key: string) {
+  const { color, name } = categoryInfo(key);
+  return key === 'xfer'
+    ? `<span class="chip"><i style="background:none;box-shadow:inset 0 0 0 2px var(--mute)"></i>${name}</span>`
+    : chip(color, name);
+}

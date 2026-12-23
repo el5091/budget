@@ -1,17 +1,24 @@
-import { roundCents } from '../lib/numbers.ts';
+/* − and + around a number: 5 points of a percent, $10 of an amount. */
+import { closest } from '../lib/dom.ts';
+import { clamp, roundCents, toNumber } from '../lib/numbers.ts';
 
-/* − / + for targets: 5 points of a percent target, $10 of a flat one */
-export const stepper = (attrs, name) =>
-  `<span class="stp"><button type="button" data-stp="-1" aria-label="Less for ${name}">−</button><input type="number" min="0" step="1" inputmode="decimal" ${attrs}><button type="button" data-stp="1" aria-label="More for ${name}">+</button></span>`;
+const STEP = { percent: 5, amount: 10 };
+
+export const stepper = (attributes: string, name: string) =>
+  `<span class="stp"><button type="button" data-stp="-1" aria-label="Less for ${name}">−</button><input type="number" min="0" step="1" inputmode="decimal" ${attributes}><button type="button" data-stp="1" aria-label="More for ${name}">+</button></span>`;
 
 export function initStepper() {
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-stp]');
-    if (!b) return;
-    const i = b.parentElement.querySelector('input'),
-      pct = i.max === '100',
-      v = (+i.value || 0) + b.dataset.stp * (pct ? 5 : 10);
-    i.value = roundCents(Math.max(0, pct ? Math.min(100, v) : v));
-    for (const t of ['input', 'change']) i.dispatchEvent(new Event(t, { bubbles: true }));
+  document.addEventListener('click', (event) => {
+    const button = closest(event, '[data-stp]');
+    if (!button) {
+      return;
+    }
+    const input = button.parentElement!.querySelector('input')!;
+    const isPercent = input.max === '100';
+    const change = Number(button.dataset.stp) * (isPercent ? STEP.percent : STEP.amount);
+    input.value = String(roundCents(clamp(toNumber(input.value) + change, 0, isPercent ? 100 : Infinity)));
+    for (const type of ['input', 'change']) {
+      input.dispatchEvent(new Event(type, { bubbles: true }));
+    }
   });
 }

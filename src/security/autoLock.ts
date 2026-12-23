@@ -1,67 +1,33 @@
+/* Auto-lock: the last time the app was used is kept on this device; past the limit, the key is dropped. */
 import { readLocal, writeLocal } from '../lib/deviceStorage.ts';
-import { $ } from '../lib/dom.ts';
-import { session } from '../state/session.ts';
-import { lock } from '../ui/lockScreen.ts';
-import { toast } from '../ui/toast.ts';
+import { userId } from '../state/session.ts';
 
-export const activity = { lastSeen: 0, lastSaved: 0 };
+const MINUTE_MS = 60_000;
+const DEFAULT_MINUTES = 60;
+const SAVE_EVERY_MS = 3000;
 
-export const autoLockMinutes = () => {
-  const v = readLocal('bt-lock:' + session.userId);
-  return v === null || !(+v >= 0) ? 60 : +v;
-};
+const limitName = () => `bt-lock:${userId()}`;
+const seenName = () => `bt-seen:${userId()}`;
+let lastSeen = 0;
+let lastSaved = 0;
 
-export const isIdleTooLong = () => {
-  const m = autoLockMinutes(),
-    s = Math.max(activity.lastSeen, +readLocal('bt-seen:' + session.userId) || 0);
-  return m > 0 && s > 0 && Date.now() - s > m * 6e4;
-};
-
-export function recordActivity() {
-  const n = Date.now();
-  if (n - activity.lastSaved < 3000) return;
-  activity.lastSaved = activity.lastSeen = n;
-  writeLocal('bt-seen:' + session.userId, n);
+/** Minutes without use before locking; 0 means never. */
+export function autoLockMinutes() {
+  const saved = readLocal(limitName());
+  return saved === null || !(Number(saved) >= 0) ? DEFAULT_MINUTES : Number(saved);
 }
+export const setAutoLockMinutes = (minutes: string) => writeLocal(limitName(), minutes);
 
-export function lockIfIdle() {
-  if (session.key && isIdleTooLong()) {
-    lock('Locked after a while without use. Enter your passphrase to continue.');
-    return true;
+export function isIdleTooLong() {
+  const minutes = autoLockMinutes();
+  const seen = Math.max(lastSeen, Number(readLocal(seenName())) || 0);
+  return minutes > 0 && seen > 0 && Date.now() - seen > minutes * MINUTE_MS;
+}
+export function recordActivity({ now = false } = {}) {
+  const time = Date.now();
+  if (!now && time - lastSaved < SAVE_EVERY_MS) {
+    return;
   }
-  return false;
-}
-
-export function drawAutoLock() {
-  const m = autoLockMinutes();
-  $('#al').value = m;
-  $('#lk-rl').textContent =
-    'Stay unlocked on this device' +
-    (m
-      ? ` until it sits unused for ${{ 5: '5 minutes', 15: '15 minutes', 60: '1 hour', 1440: 'a day' }[m] || m + ' minutes'}`
-      : '');
-}
-
-export function initAutoLock() {
-  for (const ev of ['pointerdown', 'keydown'])
-    document.addEventListener(
-      ev,
-      (e) => {
-        if (!session.key) return;
-        if (lockIfIdle()) {
-          e.preventDefault();
-          e.stopPropagation();
-        } else recordActivity();
-      },
-      true,
-    );
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') lockIfIdle();
-  });
-  setInterval(lockIfIdle, 10000);
-  $('#al').onchange = () => {
-    writeLocal('bt-lock:' + session.userId, $('#al').value);
-    drawAutoLock();
-    toast('Auto-lock updated for this device');
-  };
+  lastSaved = lastSeen = time;
+  writeLocal(seenName(), time);
 }

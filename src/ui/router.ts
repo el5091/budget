@@ -1,32 +1,45 @@
-import { $ } from '../lib/dom.ts';
+/* One tab at a time. The address (#/plan) remembers which, so Back works. */
+import { $, $$ } from '../lib/dom.ts';
 import { drawInvestments } from './investments.ts';
 
-/* views — one tab at a time; the address (#/plan) remembers which, so Back works */
-export const VIEWS = ['overview', 'activity', 'plan', 'invest', 'accounts', 'me'];
+const HOME = 'overview';
+/** Views about now, not about a month. */
+const WITHOUT_MONTH = ['me', 'invest'];
+
+export const goTo = (view: string) => {
+  location.hash = `#/${view}`;
+};
 
 export function showCurrentView() {
-  const v = location.hash.slice(2),
-    n = VIEWS.includes(v) ? v : 'overview';
-  for (const e of document.querySelectorAll('[data-v]')) e.hidden = e.dataset.v !== n;
-  for (const e of document.querySelectorAll('[data-go]'))
-    if (e.dataset.go === n) e.setAttribute('aria-current', 'page');
-    else e.removeAttribute('aria-current');
-  $('#mon').hidden = n === 'me' || n === 'invest';
-  if (n === 'invest') drawInvestments();
-  scrollTo(0, 0);
-}
-
-export function showList(s) {
-  for (const b of document.querySelectorAll('#av button')) {
-    b.setAttribute('aria-pressed', b.dataset.s === s);
-    $('#' + b.dataset.s).hidden = b.dataset.s !== s;
+  const views = $$('[data-v]');
+  const wanted = location.hash.slice(2);
+  const view = views.some((v) => v.dataset.v === wanted) ? wanted : HOME;
+  for (const element of views) {
+    element.hidden = element.dataset.v !== view;
   }
+  for (const link of $$('[data-go]')) {
+    if (link.dataset.go === view) {
+      link.setAttribute('aria-current', 'page');
+    } else {
+      link.removeAttribute('aria-current');
+    }
+  }
+  $('#mon').hidden = WITHOUT_MONTH.includes(view);
+  if (view === 'invest') {
+    drawInvestments(); // the chart needs to know how wide it is
+  }
+  scrollTo(0, 0);
 }
 
 export function initRouter() {
   addEventListener('hashchange', showCurrentView);
-  $('#av').onclick = (e) => {
-    const b = e.target.closest('button');
-    if (b) showList(b.dataset.s);
-  };
+  const lists = $$('#av button');
+  for (const button of lists) {
+    button.addEventListener('click', () => {
+      for (const other of lists) {
+        other.setAttribute('aria-pressed', String(other === button));
+        $(`#${other.dataset.s}`).hidden = other !== button;
+      }
+    });
+  }
 }

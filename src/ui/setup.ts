@@ -1,281 +1,409 @@
-import { addDays, parseDate, toIsoDate } from '../lib/dates.ts';
-import { $, esc } from '../lib/dom.ts';
+/* First-time setup: balances, paycheck, targets. Nothing is saved until the end; locking discards the draft. */
+import { addDays, dayOf, parseDate } from '../lib/dates.ts';
+import { $, $dialog, $input, $select, accountOptions, closest, esc, find } from '../lib/dom.ts';
 import { moneyWhole } from '../lib/format.ts';
-import { newId, roundCents } from '../lib/numbers.ts';
-import { ACCOUNT_TYPES, LIABILITY_TYPES } from '../model/accountTypes.ts';
-import { BUCKETS } from '../model/buckets.ts';
-import { CHECKS_PER_MONTH, FREQUENCIES } from '../model/schedule.ts';
-import { getTargets } from '../model/targets.ts';
+import { newId, roundCents, sumBy, toNumber } from '../lib/numbers.ts';
+import { accountType, accountTypeOptions, isOwedType } from '../model/accountTypes.ts';
+import { BUCKETS, chip, perBucket } from '../model/buckets.ts';
+import { withSplit } from '../model/paychecks.ts';
+import { FREQUENCIES, frequencyOptions } from '../model/schedule.ts';
+import { getTargets, isAmountTarget, unitFields } from '../model/targets.ts';
+import type { AccountType, Bucket, Frequency } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
 import { saveRecord } from '../state/records.ts';
-import { screen } from '../state/screen.ts';
 import { session } from '../state/session.ts';
-import { saveSetupProgress, setupProgress } from '../state/setupProgress.ts';
-import { readSplit, setSplitRows, splitBox, splitEditors, splitProblem } from './splitEditor.ts';
+import { hasNoData, saveSetupProgress, setupProgress } from '../state/setupProgress.ts';
+import { openBackup } from './backup.ts';
+import { onLockScreen } from './lockScreen.ts';
+import { goTo } from './router.ts';
+import { SplitEditor } from './splitEditor.ts';
 import { stepper } from './stepper.ts';
 import { toast } from './toast.ts';
 import { startTour } from './tour.ts';
 
-export const accountTypeOptions = (t) =>
-  Object.entries(ACCOUNT_TYPES)
-    .map(([k, x]) => `<option value="${k}"${k === t ? ' selected' : ''}>${x[0]}</option>`)
-    .join('');
-
-export const newSetupAccount = (name, type) => ({ id: newId(), name, type, bal: '' });
-
-export function openSetup() {
-  screen.setupOffered = true;
-  const d = parseDate(clock.today);
-  d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7 || 7));
-  const T = getTargets();
-  screen.setup = {
-    step: 1,
-    ok: {},
-    rows: [
-      newSetupAccount('Checking', 'checking'),
-      newSetupAccount('Savings', 'savings'),
-      newSetupAccount('Credit card', 'credit'),
-    ],
-    pay: { vary: '1', adj: true, net: '', gross: '', freq: 'biweekly', next: toIsoDate(d), to: '', rows: [] },
-    t: Object.fromEntries(BUCKETS.map((c) => [c.k, T['m_' + c.k] === 'amt' ? 0 : +T[c.k]])),
+interface DraftAccount {
+  id: string;
+  name: string;
+  type: AccountType;
+  balance: string;
+}
+type StepName = 'accounts' | 'paycheck' | 'targets';
+interface Draft {
+  step: number;
+  /** Which steps were filled in rather than skipped. */
+  done: Partial<Record<StepName, boolean>>;
+  accounts: DraftAccount[];
+  paycheck: {
+    varies: boolean;
+    paidEarly: boolean;
+    net: string;
+    gross: string;
+    freq: Frequency;
+    next: string;
+    to: string;
   };
-  drawSetup();
-  if (!$('#su').open) $('#su').showModal();
+  targets: Record<Bucket, number>;
+}
+interface Step {
+  name: StepName;
+  title: string;
+  intro: (draft: Draft) => string;
+  html: (draft: Draft) => string;
+  /** Copies what is on screen into the draft. */
+  read: (draft: Draft) => void;
+  problem: (draft: Draft) => string;
+  setUp?: () => void;
 }
 
-export const filledAccounts = () => screen.setup.rows.filter((r) => String(r.bal).trim() !== '');
+let draft: Draft | null = null;
+let wasOffered = false;
 
-export function readSetup() {
-  if (!screen.setup) return;
-  if (screen.setup.step === 1)
-    for (const r of screen.setup.rows)
-      for (const f of ['name', 'type', 'bal']) {
-        const e = document.getElementById(`su-${f}-${r.id}`);
-        if (e) r[f] = e.value;
-      }
-  if (screen.setup.step === 2) {
-    for (const f of ['vary', 'net', 'gross', 'freq', 'next', 'to']) {
-      const e = $('#su-' + f);
-      if (e) screen.setup.pay[f] = e.value;
-    }
-    screen.setup.pay.adj = $('#su-adj').checked;
-    screen.setup.pay.rows = splitEditors.su.rows;
-  }
-  if (screen.setup.step === 3)
-    for (const c of BUCKETS) screen.setup.t[c.k] = Math.max(0, +$('#su-t-' + c.k).value || 0);
+const isFilled = (a: DraftAccount) => a.balance.trim() !== '';
+const nameOf = (a: DraftAccount) => a.name.trim() || accountType(a.type).name;
+const assetsIn = (d: Draft) =>
+  d.accounts
+    .filter((a) => isFilled(a) && !isOwedType(a.type))
+    .map((a) => ({ id: a.id, name: nameOf(a), type: a.type }));
+const split = new SplitEditor('su', () => (draft ? assetsIn(draft) : []));
+
+const draftAccount = (name: string, type: AccountType): DraftAccount => ({
+  id: newId(),
+  name,
+  type,
+  balance: '',
+});
+function nextFriday() {
+  const FRIDAY = 5;
+  const days = (FRIDAY - parseDate(clock.today).getDay() + 7) % 7;
+  return addDays(clock.today, days || 7);
+}
+function newDraft(): Draft {
+  const targets = getTargets();
+  return {
+    step: 0,
+    done: {},
+    accounts: [
+      draftAccount('Checking', 'checking'),
+      draftAccount('Savings', 'savings'),
+      draftAccount('Credit card', 'credit'),
+    ],
+    paycheck: {
+      varies: true,
+      paidEarly: true,
+      net: '',
+      gross: '',
+      freq: 'biweekly',
+      next: nextFriday(),
+      to: '',
+    },
+    targets: perBucket(({ key }) => (isAmountTarget(targets, key) ? 0 : targets[key])),
+  };
 }
 
-export function drawSetup() {
-  const n = screen.setup.step,
-    p = screen.setup.pay;
-  $('#su-n').textContent = `Step ${n} of 3`;
-  $('#su-st').dataset.l = n;
-  $('#su-e').textContent = '';
-  $('#su-h').textContent = [
-    '',
-    'What do you have right now?',
-    'When do you get paid?',
-    'How do you want to split it?',
-  ][n];
-  $('#su-p').textContent = [
-    '',
+const amountInput = (id: string, value: string, more = '') =>
+  `<input id="${id}" type="number" step="0.01"${more} inputmode="decimal" placeholder="0.00" value="${esc(value)}">`;
+const balanceLabel = (type: string) => (isOwedType(type) ? 'You owe now' : 'Balance now');
+
+const accountsStep: Step = {
+  name: 'accounts',
+  title: 'What do you have right now?',
+  intro: () =>
     'Enter today’s balances, so your budget starts from real numbers. Leave any you don’t have blank. For cards and loans, enter what you owe.',
-    p.vary
+  html: (d) =>
+    `${d.accounts
+      .map(
+        ({ id, name, type, balance }) =>
+          `<div class="sur"><label>Account<input id="su-name-${id}" value="${esc(name)}" autocomplete="off"></label><label>Type<select id="su-type-${id}" data-su="type">${accountTypeOptions(type)}</select></label><label><span>${balanceLabel(type)}</span>${amountInput(`su-bal-${id}`, balance)}</label><button type="button" class="x" data-su="remove" data-id="${id}" aria-label="Remove ${esc(name || 'account')}">×</button></div>`,
+      )
+      .join(
+        '',
+      )}<div class="row"><button type="button" data-su="add">Add another account</button><button type="button" class="sg" data-su="restore">I have a backup to restore</button></div>`,
+  read(d) {
+    for (const account of d.accounts) {
+      account.name = $input(`#su-name-${account.id}`).value;
+      account.type = $select(`#su-type-${account.id}`).value as AccountType;
+      account.balance = $input(`#su-bal-${account.id}`).value;
+    }
+  },
+  problem: (d) => (d.accounts.some(isFilled) ? '' : 'Enter at least one balance, or skip setup for now.'),
+};
+
+const paycheckStep: Step = {
+  name: 'paycheck',
+  title: 'When do you get paid?',
+  intro: (d) =>
+    d.paycheck.varies
       ? 'On payday, the app asks how much came in. Nothing is logged until you answer.'
       : 'The same paycheck is added on its own every payday.',
-    'Pick a share of your take-home for each bucket. You can change these any time in Plan.',
-  ][n];
-  $('#su-x').textContent = n === 1 ? 'Skip setup' : 'Finish now';
-  $('#su-bk').hidden = n === 1;
-  $('#su-sk').hidden = n === 1;
-  $('#su-go').textContent = n === 3 ? 'Finish' : 'Continue';
-  $('#su-b').innerHTML =
-    n === 1
-      ? screen.setup.rows
-          .map(
-            (r) =>
-              `<div class="sur"><label>Account<input id="su-name-${r.id}" value="${esc(r.name)}" autocomplete="off"></label><label>Type<select id="su-type-${r.id}" data-su="type">${accountTypeOptions(r.type)}</select></label><label><span>${LIABILITY_TYPES.has(r.type) ? 'You owe now' : 'Balance now'}</span><input id="su-bal-${r.id}" type="number" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(r.bal)}"></label><button type="button" class="x" data-su="rm" data-id="${r.id}" aria-label="Remove ${esc(r.name || 'account')}">×</button></div>`,
-          )
-          .join('') +
-        '<div class="row"><button type="button" data-su="add">Add another account</button><button type="button" class="sg" data-su="restore">I have a backup to restore</button></div>'
-      : n === 2
-        ? `<div class="edf"><label class="full">Amount<select id="su-vary"><option value="1"${p.vary ? ' selected' : ''}>It varies</option><option value=""${p.vary ? '' : ' selected'}>Same every time</option></select></label><label${p.vary ? ' class="full"' : ''}>${p.vary ? 'Typical take-home (optional, a guess is fine)' : 'Take-home per check'}<input id="su-net" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" value="${esc(p.net)}"></label>${p.vary ? '' : `<label>Before taxes (optional)<input id="su-gross" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" value="${esc(p.gross)}"></label>`}<label>How often<select id="su-freq">${Object.entries(
-            FREQUENCIES,
-          )
-            .map(([k, x]) => `<option value="${k}"${k === p.freq ? ' selected' : ''}>${x}</option>`)
-            .join(
-              '',
-            )}</select></label><label>Next payday<input id="su-next" type="date" min="${addDays(clock.today, 1)}" value="${esc(p.next)}"></label><label class="full">Goes into<select id="su-to"><option value="">Not tracked</option>${
-            (p.to && filledAccounts().some((r) => r.id === p.to)
-              ? 0
-              : (p.to =
-                  (
-                    filledAccounts().find((r) => r.type === 'checking') ||
-                    filledAccounts().find((r) => !LIABILITY_TYPES.has(r.type)) ||
-                    {}
-                  ).id || ''),
-            filledAccounts()
-              .filter((r) => !LIABILITY_TYPES.has(r.type))
-              .map(
-                (r) =>
-                  `<option value="${r.id}"${r.id === p.to ? ' selected' : ''}>${esc(r.name || ACCOUNT_TYPES[r.type][0])}</option>`,
-              )
-              .join(''))
-          }</select></label>${splitBox('su')}<label class="ck"><input type="checkbox" id="su-adj"${p.adj ? ' checked' : ''}>Paid a day early when payday is a weekend or bank holiday</label></div>`
-        : BUCKETS.map(
-            (c) =>
-              `<div class="sut"><span class="chip"><i style="background:${c.c}"></i>${c.n}</span><span class="mute" id="su-a-${c.k}"></span><span class="pc">${stepper(`id="su-t-${c.k}" max="100" aria-label="${c.n}, percent of take-home" value="${screen.setup.t[c.k]}"`, c.n)}%</span></div>`,
-          ).join('') + '<p id="su-sum" class="mute"></p>';
-  if (n === 2) setSplitRows('su', p.rows);
-  if (n === 3) drawSetupTotal();
+  html(d) {
+    const { paycheck } = d;
+    const accounts = assetsIn(d);
+    if (!accounts.some((a) => a.id === paycheck.to)) {
+      paycheck.to = (accounts.find((a) => a.type === 'checking') ?? accounts[0])?.id ?? '';
+    }
+    const { varies } = paycheck;
+    const selected = (isOn: boolean) => (isOn ? ' selected' : '');
+    const net = amountInput('su-net', paycheck.net, ' min="0"');
+    const gross = `<label>Before taxes (optional)${amountInput('su-gross', paycheck.gross, ' min="0"')}</label>`;
+    return `<div class="edf"><label class="full">Amount<select id="su-vary"><option value="1"${selected(varies)}>It varies</option><option value=""${selected(!varies)}>Same every time</option></select></label>
+      <label${varies ? ' class="full"' : ''}>${varies ? 'Typical take-home (optional, a guess is fine)' : 'Take-home per check'}${net}</label>${varies ? '' : gross}
+      <label>How often<select id="su-freq">${frequencyOptions(paycheck.freq)}</select></label>
+      <label>Next payday<input id="su-next" type="date" min="${addDays(clock.today, 1)}" value="${esc(paycheck.next)}"></label>
+      <label class="full">Goes into<select id="su-to"><option value="">Not tracked</option>${accountOptions(accounts, paycheck.to)}</select></label>${split.html}
+      <label class="ck"><input type="checkbox" id="su-adj"${paycheck.paidEarly ? ' checked' : ''}>Paid a day early when payday is a weekend or bank holiday</label></div>`;
+  },
+  setUp: () => split.draw(),
+  read({ paycheck }) {
+    paycheck.varies = $select('#su-vary').value === '1';
+    paycheck.net = $input('#su-net').value;
+    paycheck.gross = find<HTMLInputElement>('#su-gross')?.value ?? paycheck.gross;
+    paycheck.freq = $select('#su-freq').value as Frequency;
+    paycheck.next = $input('#su-next').value;
+    paycheck.to = $select('#su-to').value;
+    paycheck.paidEarly = $input('#su-adj').checked;
+  },
+  problem({ paycheck }) {
+    const net = toNumber(paycheck.net);
+    const gross = toNumber(paycheck.gross);
+    if (!paycheck.varies && !(net > 0)) {
+      return 'Enter your take-home amount, or skip this step.';
+    }
+    if (!paycheck.varies && gross && gross < net) {
+      return 'Before taxes should be more than take-home.';
+    }
+    if (paycheck.next <= clock.today) {
+      return 'Pick a date after today — today’s balances already include past paychecks.';
+    }
+    return split.problem(net);
+  },
+};
+
+const targetTotal = (d: Draft) => sumBy(BUCKETS, (b) => d.targets[b.key]);
+const targetsStep: Step = {
+  name: 'targets',
+  title: 'How do you want to split it?',
+  intro: () => 'Pick a share of your take-home for each bucket. You can change these any time in Plan.',
+  html: (d) =>
+    `${BUCKETS.map(({ key, name, color }) => {
+      const attributes = `id="su-t-${key}" max="100" aria-label="${name}, percent of take-home" value="${d.targets[key]}"`;
+      return `<div class="sut">${chip(color, name)}<span class="mute" id="su-a-${key}"></span><span class="pc">${stepper(attributes, name)}%</span></div>`;
+    }).join('')}<p id="su-sum" class="mute"></p>`,
+  setUp: drawTargetTotal,
+  read(d) {
+    d.targets = perBucket(({ key }) => Math.max(0, toNumber($input(`#su-t-${key}`).value)));
+  },
+  problem: (d) => (targetTotal(d) === 100 ? '' : 'The four shares need to add up to 100%.'),
+};
+
+function drawTargetTotal() {
+  if (!draft) {
+    return;
+  }
+  targetsStep.read(draft);
+  const { paycheck, targets } = draft;
+  const monthly = draft.done.paycheck ? toNumber(paycheck.net) * FREQUENCIES[paycheck.freq].perMonth : 0;
+  for (const { key } of BUCKETS) {
+    $(`#su-a-${key}`).textContent = monthly
+      ? `about ${moneyWhole((monthly * targets[key]) / 100)} a month`
+      : '';
+  }
+  const total = targetTotal(draft);
+  const rest =
+    total < 100 ? `${roundCents(100 - total)}% left to place` : `${roundCents(total - 100)}% too much`;
+  $('#su-sum').textContent = total === 100 ? 'Adds up to 100%.' : `Adds up to ${total}% — ${rest}.`;
+  $('#su-sum').className = total === 100 ? 'mute' : 'neg';
+}
+
+const STEPS = [accountsStep, paycheckStep, targetsStep];
+const currentStep = (d: Draft) => STEPS[d.step]!;
+
+function drawSetup() {
+  if (!draft) {
+    return;
+  }
+  const step = currentStep(draft);
+  const isFirst = draft.step === 0;
+  const isLast = draft.step === STEPS.length - 1;
+  $('#su-n').textContent = `Step ${draft.step + 1} of ${STEPS.length}`;
+  $('#su-st').dataset.l = String(draft.step + 1);
+  $('#su-h').textContent = step.title;
+  $('#su-p').textContent = step.intro(draft);
+  $('#su-e').textContent = '';
+  $('#su-x').textContent = isFirst ? 'Skip setup' : 'Finish now';
+  $('#su-bk').hidden = $('#su-sk').hidden = isFirst;
+  $('#su-go').textContent = isLast ? 'Finish' : 'Continue';
+  $('#su-b').innerHTML = step.html(draft);
+  step.setUp?.();
   $('#su').scrollTop = 0;
 }
 
-export function drawSetupTotal() {
-  readSetup();
-  const t = BUCKETS.reduce((s, c) => s + screen.setup.t[c.k], 0),
-    m = screen.setup.ok[2] ? (+screen.setup.pay.net || 0) * CHECKS_PER_MONTH[screen.setup.pay.freq] : 0;
-  for (const c of BUCKETS)
-    $('#su-a-' + c.k).textContent = m ? `about ${moneyWhole((m * screen.setup.t[c.k]) / 100)} a month` : '';
-  const e = $('#su-sum');
-  e.textContent =
-    t === 100
-      ? 'Adds up to 100%.'
-      : `Adds up to ${t}% — ${t < 100 ? `${roundCents(100 - t)}% left to place` : `${roundCents(t - 100)}% too much`}.`;
-  e.className = t === 100 ? 'mute' : 'neg';
+export function openSetup() {
+  wasOffered = true;
+  draft = newDraft();
+  split.rows = [];
+  drawSetup();
+  if (!$dialog('#su').open) {
+    $dialog('#su').showModal();
+  }
 }
-
-export function setupProblem() {
-  readSetup();
-  const p = screen.setup.pay;
-  if (screen.setup.step === 1)
-    return filledAccounts().length ? '' : 'Enter at least one balance, or skip setup for now.';
-  if (screen.setup.step === 2)
-    return !p.vary && !(+p.net > 0)
-      ? 'Enter your take-home amount, or skip this step.'
-      : !p.vary && +p.gross && +p.gross < +p.net
-        ? 'Before taxes should be more than take-home.'
-        : !p.next || p.next <= clock.today
-          ? 'Pick a date after today — today’s balances already include past paychecks.'
-          : splitProblem('su', +p.net || 0);
-  return BUCKETS.reduce((s, c) => s + screen.setup.t[c.k], 0) === 100
-    ? ''
-    : 'The four shares need to add up to 100%.';
-}
-
 export function closeSetup() {
-  screen.setup = null;
+  draft = null;
   $('#su-b').innerHTML = '';
-  if ($('#su').open) $('#su').close();
+  $dialog('#su').close();
+}
+/** Opens setup by itself, once, for someone with nothing entered yet. */
+export function offerSetup() {
+  if (wasOffered) {
+    return;
+  }
+  wasOffered = true;
+  setTimeout(() => {
+    if (session.key && hasNoData() && !setupProgress().done) {
+      openSetup();
+    }
+  }, 0);
+}
+/** Entries arrived from another device while setup was open. */
+export function closeSetupIfOpen() {
+  if (draft) {
+    closeSetup();
+  }
 }
 
-export async function finishSetup() {
-  if (!screen.setup) return;
-  const d = screen.setup,
-    split = d.ok[2] ? readSplit('su') : [];
-  if (d.step === 1) d.ok = {};
+/** Leaves the current step, filled in or skipped. */
+function advance(isFilledIn: boolean) {
+  if (!draft) {
+    return;
+  }
+  const step = currentStep(draft);
+  if (isFilledIn) {
+    step.read(draft);
+    const problem = step.problem(draft);
+    if (problem) {
+      $('#su-e').textContent = problem;
+      return;
+    }
+  }
+  draft.done[step.name] = isFilledIn;
+  if (draft.step === STEPS.length - 1) {
+    void finish();
+    return;
+  }
+  draft.step++;
+  drawSetup();
+}
+function goBack() {
+  if (draft) {
+    currentStep(draft).read(draft);
+    draft.step--;
+    drawSetup();
+  }
+}
+
+async function finish() {
+  if (!draft) {
+    return;
+  }
+  const { accounts, paycheck, targets, done } = draft;
+  const parts = done.paycheck ? split.read() : [];
   closeSetup();
-  if (d.ok[1])
-    for (const r of d.rows)
-      if (String(r.bal).trim() !== '')
-        await saveRecord('acct', {
-          id: r.id,
-          name: r.name.trim() || ACCOUNT_TYPES[r.type][0],
-          type: r.type,
-          open: roundCents(+r.bal || 0),
-        });
-  if (d.ok[2]) {
-    const p = d.pay,
-      net = roundCents(+p.net || 0),
-      g = p.vary ? 0 : roundCents(+p.gross || 0);
+  if (done.accounts) {
+    for (const account of accounts.filter(isFilled)) {
+      const { id, type } = account;
+      const open = roundCents(toNumber(account.balance));
+      await saveRecord('acct', { id, name: nameOf(account), type, open });
+    }
+  }
+  if (done.paycheck) {
+    const { varies, freq, next } = paycheck;
+    const net = roundCents(toNumber(paycheck.net));
+    const gross = varies ? 0 : roundCents(toNumber(paycheck.gross));
     await saveRecord('rec', {
       id: newId(),
       kind: 'pay',
-      freq: p.freq,
-      start: p.next,
-      day: +p.next.slice(8),
+      freq,
+      start: next,
+      day: dayOf(next),
+      active: true,
+      adj: paycheck.paidEarly,
+      ...(varies ? { vary: true } : {}),
       t: {
         src: 'Paycheck',
-        gross: g || net,
-        tax: g ? roundCents(g - net) : 0,
+        gross: gross || net,
+        tax: gross ? roundCents(gross - net) : 0,
         net,
-        to: p.to,
-        ...(split.length ? { split } : {}),
+        to: paycheck.to,
+        ...withSplit(parts),
       },
-      ...(p.vary ? { vary: true } : {}),
-      adj: p.adj,
-      active: true,
     });
   }
-  if (d.ok[3]) {
-    const T = { ...getTargets(), ...d.t, id: 'targets' };
-    for (const c of BUCKETS) T['m_' + c.k] = 'pct';
-    await saveRecord('cfg', T);
+  if (done.targets) {
+    await saveRecord('cfg', { ...getTargets(), ...targets, ...unitFields('pct') });
   }
   await saveSetupProgress({ done: clock.today });
-  if (!session.key) return;
-  location.hash = '#/overview';
-  if (d.ok[1]) {
+  if (!session.key) {
+    return;
+  }
+  goTo('overview');
+  if (done.accounts) {
     toast('Your budget is ready');
-    if (!setupProgress().tour)
+    if (!setupProgress().tour) {
       setTimeout(() => {
-        if (session.key) startTour();
+        if (session.key) {
+          startTour();
+        }
       }, 500);
+    }
+  }
+}
+
+function onButton(event: Event) {
+  const button = closest(event, 'button[data-su]');
+  if (!button || !draft) {
+    return;
+  }
+  accountsStep.read(draft);
+  if (button.dataset.su === 'add') {
+    const account = draftAccount('', 'checking');
+    draft.accounts.push(account);
+    drawSetup();
+    $(`#su-name-${account.id}`).focus();
+  } else if (button.dataset.su === 'remove') {
+    draft.accounts = draft.accounts.filter((a) => a.id !== button.dataset.id);
+    drawSetup();
+  } else {
+    closeSetup();
+    openBackup();
+  }
+}
+function onChange(event: Event) {
+  const target = event.target as HTMLSelectElement;
+  if (!draft) {
+    return;
+  }
+  if (target.id === 'su-vary') {
+    paycheckStep.read(draft);
+    drawSetup();
+  } else if (target.dataset.su === 'type') {
+    target.closest('.sur')!.querySelector('label span')!.textContent = balanceLabel(target.value);
   }
 }
 
 export function initSetup() {
   $('#su-b').addEventListener('input', () => {
-    if (screen.setup && screen.setup.step === 3) drawSetupTotal();
-  });
-  $('#su-b').addEventListener('change', (e) => {
-    if (screen.setup && e.target.id === 'su-vary') {
-      readSetup();
-      drawSetup();
-      return;
-    }
-    if (screen.setup && e.target.dataset.su === 'type')
-      e.target.closest('.sur').querySelectorAll('label span')[0].textContent = LIABILITY_TYPES.has(
-        e.target.value,
-      )
-        ? 'You owe now'
-        : 'Balance now';
-  });
-  $('#su-b').addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-su]');
-    if (!b) return;
-    readSetup();
-    if (b.dataset.su === 'add') {
-      screen.setup.rows.push(newSetupAccount('', 'checking'));
-      drawSetup();
-      $(`#su-name-${screen.setup.rows[screen.setup.rows.length - 1].id}`).focus();
-    } else if (b.dataset.su === 'rm') {
-      screen.setup.rows = screen.setup.rows.filter((r) => r.id !== b.dataset.id);
-      drawSetup();
-    } else {
-      closeSetup();
-      $('#bkb').click();
+    if (draft && currentStep(draft) === targetsStep) {
+      drawTargetTotal();
     }
   });
-  $('#su-go').onclick = () => {
-    const m = setupProblem();
-    if (m) return ($('#su-e').textContent = m);
-    screen.setup.ok[screen.setup.step] = true;
-    if (screen.setup.step === 3) return finishSetup();
-    screen.setup.step++;
-    drawSetup();
-  };
-  $('#su-bk').onclick = () => {
-    readSetup();
-    screen.setup.step--;
-    drawSetup();
-  };
-  $('#su-sk').onclick = () => {
-    screen.setup.ok[screen.setup.step] = false;
-    if (screen.setup.step === 3) return finishSetup();
-    screen.setup.step++;
-    drawSetup();
-  };
-  $('#su-x').onclick = () => finishSetup();
-  $('#su').addEventListener('cancel', (e) => e.preventDefault());
+  $('#su-b').addEventListener('change', onChange);
+  $('#su-b').addEventListener('click', onButton);
+  $('#su-go').addEventListener('click', () => advance(true));
+  $('#su-sk').addEventListener('click', () => advance(false));
+  $('#su-bk').addEventListener('click', goBack);
+  $('#su-x').addEventListener('click', () => void finish());
+  $('#su').addEventListener('cancel', (event) => event.preventDefault());
+  onLockScreen(() => {
+    closeSetup();
+    wasOffered = false;
+  });
 }

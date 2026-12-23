@@ -1,138 +1,179 @@
-import { prices, quoteDay, refreshPrices } from '../app/prices.ts';
-import { addDays, parseDate, shortDate, toIsoDate } from '../lib/dates.ts';
-import { $, esc } from '../lib/dom.ts';
-import { changeHtml, formatShares, money } from '../lib/format.ts';
-import { balanceOf } from '../model/balances.ts';
-import { holdingValue, latestPrices, ownedHoldings, quoteFor } from '../model/holdings.ts';
+import { onPriceStatus, priceStatus, refreshPrices } from '../app/prices.ts';
+import { DAY_MS, addDays, parseDate, shortDate, toIsoDate } from '../lib/dates.ts';
+import { $, $$, $button, esc, pressOnly } from '../lib/dom.ts';
+import { changeHtml, formatShares, money, plural } from '../lib/format.ts';
+import { groupBy, sumBy } from '../lib/numbers.ts';
+import { balanceOf, findAccount } from '../model/balances.ts';
+import {
+  dailySnapshots,
+  holdingValue,
+  isListed,
+  latestPrices,
+  ownedHoldings,
+  previousPrice,
+  quoteFor,
+} from '../model/holdings.ts';
+import type { Holding, Quote } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
 import { records } from '../state/records.ts';
 import { chartRange } from '../state/screen.ts';
 import { session } from '../state/session.ts';
-import { chartAxis, chartScale } from './chart.ts';
+import { chartScale, clearChart, drawLineChart } from './chart.ts';
+
+const CHART = '#iv-c';
+const RANGE_NAMES: Record<number, string> = { 7: 'this week', 30: 'this month', 365: 'this year' };
+const MAX_DOTS = 31;
+
+/** Which day a price change is about: the market may have been closed today. */
+function quoteDay(quote: Quote | null | undefined) {
+  const day = quote?.t ? toIsoDate(new Date(quote.t * 1000)) : clock.today;
+  return day === clock.today ? 'today' : `on ${shortDate(day)}`;
+}
+const isPresent = <T>(value: T | null): value is T => value !== null;
 
 export function drawInvestments() {
-  const H = ownedHoldings().filter((h) => h.sh > 0),
-    Wt = records.hold.filter((h) => h.watch),
-    v = H.reduce((s, h) => s + holdingValue(h), 0),
-    pv = H.reduce((s, h) => {
-      const q = quoteFor(h.sym);
-      return s + (q ? h.sh * (q.pc || q.p) : holdingValue(h));
-    }, 0);
-  const any = session.key && (H.length || Wt.length),
-    newest = [...H, ...Wt]
-      .map((h) => quoteFor(h.sym))
-      .filter((q) => q && q.t)
-      .sort((x, y) => y.t - x.t)[0];
-  $('#iv-e').hidden = !!any;
-  $('#iv-b').hidden = !any;
-  $('#iv-v').textContent = money(v);
-  $('#iv-d').innerHTML = H.length ? `${changeHtml(v - pv, pv)} ${quoteDay(newest)}` : '';
-  const L = latestPrices(),
-    bad = prices.notFound.filter((s) => records.hold.some((h) => h.sym === s && (h.watch || h.sh > 0)));
-  $('#iv-m').textContent = [
-    prices.error,
-    bad.length ? `No price found for ${bad.join(', ')}. Tap it to type one in.` : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
-  $('#iv-r').disabled = prices.busy;
-  $('#iv-r').textContent = prices.busy ? 'Checking…' : 'Refresh prices';
-  $('#iv-t').textContent =
-    any && L && L.at
-      ? `Prices checked ${toIsoDate(new Date(L.at)) === clock.today ? '' : shortDate(toIsoDate(new Date(L.at))) + ', '}${new Date(L.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Only ticker symbols are looked up, never your shares or balances.`
-      : '';
-  const rowH = (h) => {
-    const q = quoteFor(h.sym),
-      x = holdingValue(h),
-      c = h.cost != null ? +h.cost : null;
-    return `<div class="hr" data-ed="hold:${esc(h.id)}"><b>${esc(h.sym)}</b> <span class="mute">${formatShares(h.sh)} share${+h.sh === 1 ? '' : 's'}${q ? ` · ${money(q.p)}` : ''}</span> <span class="num">${money(x)}</span> <span class="hd1">${q ? `${changeHtml(h.sh * (q.p - (q.pc || q.p)), h.sh * (q.pc || q.p))} ${quoteDay(q)}` : 'No price yet'}</span> <span class="hd2">${c != null ? `${changeHtml(x - c, c)} since you bought` : '<span class="mute">Tap to add what you paid</span>'}</span></div>`;
-  };
-  const by = {};
-  for (const h of H) (by[h.acct] = by[h.acct] || []).push(h);
-  $('#iv-l').innerHTML = !any
-    ? ''
-    : Object.entries(by)
-        .map(([id, L]) => {
-          const a = records.acct.find((x) => x.id === id),
-            s = L.reduce((t, h) => t + holdingValue(h), 0),
-            cash = a ? balanceOf(a) - s : 0;
-          return `<div class="hg"><div class="hgt"><h3>${a ? esc(a.name) : 'Not in an account'}</h3><p class="mute">${a ? `Shares ${money(s)} · Cash ${cash < -0.005 ? '−' : ''}${money(Math.abs(cash))}` : 'Not counted in net worth'}</p></div>${L.sort(
-            (x, y) => holdingValue(y) - holdingValue(x),
-          )
-            .map(rowH)
-            .join('')}</div>`;
-        })
-        .join('') +
-      (Wt.length
-        ? `<div class="hg"><div class="hgt"><h3>Watching</h3><p class="mute">Not yours, just followed</p></div>${Wt.sort(
-            (x, y) => (x.sym < y.sym ? -1 : 1),
-          )
-            .map((h) => {
-              const q = quoteFor(h.sym);
-              return `<div class="hr w"><b>${esc(h.sym)}</b> <span class="num">${q ? money(q.p) : '—'}</span> <span class="hd1">${q ? `${changeHtml(q.p - (q.pc || q.p), q.pc || q.p)} ${quoteDay(q)}` : 'No price yet'}</span> <button class="x" data-del="hold:${esc(h.id)}" aria-label="Stop watching ${esc(h.sym)}">×</button></div>`;
-            })
-            .join('')}</div>`
-        : '');
-  drawInvestmentChart(any && H.length);
+  const owned = ownedHoldings().filter((h) => h.sh > 0);
+  const watched = records.hold.filter((h) => h.watch).sort((a, b) => (a.sym < b.sym ? -1 : 1));
+  const hasAny = !!session.key && owned.length + watched.length > 0;
+  $('#iv-e').hidden = hasAny;
+  $('#iv-b').hidden = !hasAny;
+  drawTotals(owned, watched);
+  drawPriceStatus(hasAny);
+  $('#iv-l').innerHTML = hasAny ? groupsHtml(owned) + watchedHtml(watched) : '';
+  drawChart(hasAny && owned.length > 0);
 }
 
-export function drawInvestmentChart(on) {
-  const c = $('#iv-c'),
-    g = $('#iv-g'),
-    from = addDays(clock.today, -chartRange.investments),
-    D = on
-      ? records.mkt
-          .filter((x) => x.d && x.d >= from && x.d <= clock.today)
-          .sort((a, b) => (a.d < b.d ? -1 : 1))
-      : [];
-  $('#iv-cw').hidden = !on;
-  if (D.length < 2) {
-    c.innerHTML = '';
-    c.style.height = '0';
-    g.innerHTML = on
+function drawTotals(owned: Holding[], watched: Holding[]) {
+  const value = sumBy(owned, holdingValue);
+  const before = sumBy(owned, (h) => {
+    const quote = quoteFor(h.sym);
+    return quote ? h.sh * previousPrice(quote) : holdingValue(h);
+  });
+  const [newest] = [...owned, ...watched]
+    .map((h) => quoteFor(h.sym))
+    .filter(isPresent)
+    .filter((q) => q.t)
+    .sort((a, b) => b.t - a.t);
+  $('#iv-v').textContent = money(value);
+  $('#iv-d').innerHTML = owned.length ? `${changeHtml(value - before, before)} ${quoteDay(newest)}` : '';
+}
+
+function drawPriceStatus(hasAny: boolean) {
+  const missing = priceStatus.notFound.filter((symbol) =>
+    records.hold.some((h) => h.sym === symbol && isListed(h)),
+  );
+  const notFound = missing.length ? `No price found for ${missing.join(', ')}. Tap it to type one in.` : '';
+  $('#iv-m').textContent = [priceStatus.error, notFound].filter(Boolean).join(' ');
+  $button('#iv-r').disabled = priceStatus.busy;
+  $('#iv-r').textContent = priceStatus.busy ? 'Checking…' : 'Refresh prices';
+  const checkedAt = latestPrices()?.at;
+  $('#iv-t').textContent =
+    hasAny && checkedAt
+      ? `Prices checked ${timeText(new Date(checkedAt))}. Only ticker symbols are looked up, never your shares or balances.`
+      : '';
+}
+function timeText(time: Date) {
+  const day = toIsoDate(time);
+  const clockTime = time.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return `${day === clock.today ? '' : `${shortDate(day)}, `}${clockTime}`;
+}
+
+const groupHtml = (title: string, note: string, rows: string) =>
+  `<div class="hg"><div class="hgt"><h3>${title}</h3><p class="mute">${note}</p></div>${rows}</div>`;
+
+function groupsHtml(owned: Holding[]) {
+  return groupBy(owned, (h) => h.acct ?? '')
+    .map(([accountId, holdings]) => {
+      const rows = holdings.sort((a, b) => holdingValue(b) - holdingValue(a)).map(ownedRow);
+      const account = findAccount(accountId);
+      if (!account) {
+        return groupHtml('Not in an account', 'Not counted in net worth', rows.join(''));
+      }
+      const shares = sumBy(holdings, holdingValue);
+      const cash = balanceOf(account) - shares;
+      const note = `Shares ${money(shares)} · Cash ${cash < -0.005 ? '−' : ''}${money(Math.abs(cash))}`;
+      return groupHtml(esc(account.name), note, rows.join(''));
+    })
+    .join('');
+}
+function dayChange(quote: Quote | null, shares = 1) {
+  if (!quote) {
+    return 'No price yet';
+  }
+  const before = previousPrice(quote);
+  return `${changeHtml(shares * (quote.p - before), shares * before)} ${quoteDay(quote)}`;
+}
+function ownedRow(h: Holding) {
+  const quote = quoteFor(h.sym);
+  const value = holdingValue(h);
+  const count = `${formatShares(h.sh)} ${plural(h.sh, 'share')}${quote ? ` · ${money(quote.p)}` : ''}`;
+  const sinceBought =
+    h.cost != null
+      ? `${changeHtml(value - h.cost, h.cost)} since you bought`
+      : '<span class="mute">Tap to add what you paid</span>';
+  return `<div class="hr" data-ed="hold:${esc(h.id)}"><b>${esc(h.sym)}</b> <span class="mute">${count}</span> <span class="num">${money(value)}</span> <span class="hd1">${dayChange(quote, h.sh)}</span> <span class="hd2">${sinceBought}</span></div>`;
+}
+function watchedHtml(watched: Holding[]) {
+  const rows = watched.map((h) => {
+    const quote = quoteFor(h.sym);
+    return `<div class="hr w"><b>${esc(h.sym)}</b> <span class="num">${quote ? money(quote.p) : '—'}</span> <span class="hd1">${dayChange(quote)}</span> <button class="x" data-del="hold:${esc(h.id)}" aria-label="Stop watching ${esc(h.sym)}">×</button></div>`;
+  });
+  return rows.length ? groupHtml('Watching', 'Not yours, just followed', rows.join('')) : '';
+}
+
+function drawChart(isShown: boolean) {
+  const from = addDays(clock.today, -chartRange.investments);
+  const days = isShown
+    ? dailySnapshots()
+        .filter((s) => s.d >= from && s.d <= clock.today)
+        .sort((a, b) => (a.d < b.d ? -1 : 1))
+    : [];
+  const first = days[0];
+  const last = days.at(-1);
+  $('#iv-cw').hidden = !isShown;
+  if (!first || !last || first === last) {
+    clearChart(CHART);
+    $('#iv-g').innerHTML = isShown
       ? '<span class="mute">Your line starts today and grows each day you open the app.</span>'
       : '';
     return;
   }
-  const z = D[D.length - 1];
-  g.innerHTML = `${changeHtml(z.g - D[0].g)} ${D[0].d > addDays(from, 1) && chartRange.investments > 7 ? `since ${shortDate(D[0].d)}` : { 7: 'this week', 30: 'this month', 365: 'this year' }[chartRange.investments]}`;
-  const w = Math.max(260, c.clientWidth || 600),
-    h = 220,
-    pl = 58,
-    vs = D.map((x) => +x.v);
-  let lo = Math.min(...vs),
-    hi = Math.max(...vs),
-    st;
-  const m = (hi - lo) * 0.15 || hi * 0.05 || 1;
-  [lo, hi, st] = chartScale(Math.max(0, lo - m), hi + m);
-  const t0 = +parseDate(D[0].d),
-    t1 = +parseDate(z.d),
-    X = (x) => pl + 12 + ((+parseDate(x.d) - t0) / (t1 - t0)) * (w - pl - 40),
-    Y = (x) => h - 24 - ((x.v - lo) / (hi - lo || 1)) * (h - 44),
-    pts = D.map((x) => `${X(x)},${Y(x)}`).join(' ');
-  c.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  c.style.height = h + 'px';
-  c.innerHTML =
-    chartAxis(w, h, pl, lo, hi, st) +
-    `<polygon points="${X(D[0])},${h - 24} ${pts} ${X(z)},${h - 24}" fill="var(--v)" opacity=".12"/><polyline points="${pts}" fill="none" stroke="var(--v)" stroke-width="3" stroke-linejoin="round"/>` +
-    (D.length <= 31 ? D : [z])
-      .map(
-        (x) =>
-          `<circle cx="${X(x)}" cy="${Y(x)}" r="${x === z ? 5 : 3.5}" fill="${x === z ? 'var(--v)' : 'var(--bg)'}" stroke="var(--v)" stroke-width="2" data-tip="${shortDate(x.d)} · ${money(x.v)}"/>`,
-      )
-      .join('') +
-    `<text x="${X(D[0])}" y="${h - 4}" class="ax">${shortDate(D[0].d)}</text><text x="${X(z)}" y="${h - 4}" text-anchor="end" class="ax">${shortDate(z.d)}</text>`;
+  const isPartial = first.d > addDays(from, 1) && chartRange.investments > 7;
+  const period = isPartial ? `since ${shortDate(first.d)}` : RANGE_NAMES[chartRange.investments];
+  $('#iv-g').innerHTML = `${changeHtml(last.g - first.g, 0)} ${period}`;
+
+  const values = days.map((s) => s.v);
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const margin = (high - low) * 0.15 || high * 0.05 || 1;
+  const dayNumber = (date: string) => Math.round(parseDate(date).getTime() / DAY_MS);
+  const start = dayNumber(first.d);
+  const span = dayNumber(last.d) - start;
+  const points = days.map((s) => ({
+    at: (dayNumber(s.d) - start) / span,
+    value: s.v,
+    label: s === first || s === last ? shortDate(s.d) : '',
+    anchor: s === first ? ('start' as const) : ('end' as const),
+    tip: `${shortDate(s.d)} · ${money(s.v)}`,
+    noDot: days.length > MAX_DOTS && s !== last,
+  }));
+  drawLineChart(CHART, points, {
+    height: 220,
+    left: 58,
+    scale: chartScale(Math.max(0, low - margin), high + margin),
+  });
 }
 
 export function initInvestments() {
-  document.querySelectorAll('#iv-rng button').forEach(
-    (b) =>
-      (b.onclick = () => {
-        chartRange.investments = +b.dataset.iv;
-        document.querySelectorAll('#iv-rng button').forEach((x) => x.setAttribute('aria-pressed', x === b));
-        drawInvestments();
-      }),
-  );
-  $('#iv-r').onclick = () => refreshPrices(true);
-  document.addEventListener('visibilitychange', () => refreshPrices());
+  const buttons = $$('#iv-rng button');
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      chartRange.investments = Number(button.dataset.iv);
+      pressOnly(buttons, button);
+      drawInvestments();
+    });
+  }
+  $('#iv-r').addEventListener('click', () => void refreshPrices({ force: true }));
+  document.addEventListener('visibilitychange', () => void refreshPrices());
+  onPriceStatus(drawInvestments);
 }

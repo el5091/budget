@@ -1,83 +1,126 @@
+/* Bills and paychecks that repeat. Entries are logged once their date comes, with an id made from the rule and
+   the date, so two devices logging the same one cannot count it twice. */
 import { sleep } from '../lib/async.ts';
-import { addDays } from '../lib/dates.ts';
+import { compactDate, dayOf } from '../lib/dates.ts';
 import { newId } from '../lib/numbers.ts';
-import { splitAmounts } from '../model/paychecks.ts';
+import { splitAmounts, withSplit } from '../model/paychecks.ts';
 import { nextDate, nextDateAfter, paydayFor } from '../model/schedule.ts';
+import type {
+  ExpenseTemplate,
+  Frequency,
+  IsoDate,
+  Paycheck,
+  PaycheckTemplate,
+  Repeating,
+  RepeatingPaycheck,
+} from '../model/types.ts';
 import { clock } from '../state/clock.ts';
-import { isLoaded } from '../state/loadRecords.ts';
-import { records, saveRecord } from '../state/records.ts';
+import { findRecord, isLoaded, records, saveRecord } from '../state/records.ts';
 import { session } from '../state/session.ts';
 
-export const repeating = { busy: false };
+const MAX_CATCH_UP = 400;
+const MAX_COUNTED = 60;
 
-/* paychecks that vary are never logged alone: Overview asks once the day comes, oldest first */
+export const entryIdFor = (rule: Pick<Repeating, 'id'>, scheduled: IsoDate) =>
+  `r${rule.id}_${compactDate(scheduled)}`;
+
+const isAskedFor = (rule: Repeating): rule is RepeatingPaycheck =>
+  rule.kind === 'pay' && rule.vary === true && rule.active;
+
+/** Dates that have come but are not handled yet, oldest first. */
+function* dueDates(rule: Repeating) {
+  let date = nextDate(rule);
+  while (date && paydayFor(rule, date) <= clock.today) {
+    yield date;
+    date = nextDateAfter(rule, date);
+  }
+}
+function countUpTo(dates: Iterable<IsoDate>, limit: number) {
+  let count = 0;
+  for (const _date of dates) {
+    if (++count >= limit) {
+      break;
+    }
+  }
+  return count;
+}
+
+/** Paychecks that vary are never logged alone: Overview asks once the day comes, oldest first. */
 export const duePaychecks = () =>
   records.rec
-    .filter((r) => r.kind === 'pay' && r.vary && r.active !== false && r.start)
-    .map((r) => ({ r, x: nextDate(r) }))
-    .filter((q) => q.x && paydayFor(q.r, q.x) <= clock.today)
-    .sort((a, b) => a.x.localeCompare(b.x));
+    .filter(isAskedFor)
+    .flatMap((rule) => {
+      const [scheduled] = dueDates(rule);
+      return scheduled ? [{ rule, scheduled }] : [];
+    })
+    .sort((a, b) => a.scheduled.localeCompare(b.scheduled));
+export const countDuePaychecks = () =>
+  records.rec.filter(isAskedFor).reduce((n, rule) => n + countUpTo(dueDates(rule), MAX_COUNTED), 0);
 
-export function countDuePaychecks() {
-  let n = 0;
-  for (const { r } of duePaychecks()) {
-    let d = r.last || addDays(r.start, -1);
-    for (let i = 0; i < 60; i++) {
-      d = nextDateAfter(r, d);
-      if (!d || paydayFor(r, d) > clock.today) break;
-      n++;
+const paycheckFrom = (template: PaycheckTemplate): PaycheckTemplate => ({
+  ...template,
+  ...withSplit(splitAmounts(template.split, template.net)),
+});
+
+async function logEntry(rule: Repeating, scheduled: IsoDate) {
+  const entry = { id: entryIdFor(rule, scheduled), date: paydayFor(rule, scheduled), rec: rule.id };
+  if (rule.kind === 'pay') {
+    if (!findRecord('pay', entry.id)) {
+      await saveRecord('pay', { ...paycheckFrom(rule.t), ...entry } as Paycheck);
     }
+  } else if (!findRecord('exp', entry.id)) {
+    await saveRecord('exp', { ...rule.t, ...entry });
   }
-  return n;
 }
 
+let running = false;
+/** Logs every repeating entry whose date has come. */
 export async function logRepeating() {
-  if (repeating.busy || !session.key || !isLoaded()) return;
-  repeating.busy = true;
+  if (running || !session.key || !isLoaded()) {
+    return;
+  }
+  running = true;
   try {
-    for (const r of [...records.rec]) {
-      if (r.active === false || !r.start || r.vary) continue;
-      let d = r.last || addDays(r.start, -1),
-        n = 0;
-      while (n < 400) {
-        const x = nextDateAfter(r, d),
-          when = paydayFor(r, x);
-        if (!x || when > clock.today) break;
-        const k = r.kind === 'pay' ? 'pay' : 'exp',
-          id = `r${r.id}_${x.replace(/-/g, '')}`;
-        if (!records[k].some((o) => o.id === id))
-          await saveRecord(k, {
-            ...r.t,
-            ...(r.t.split ? { split: splitAmounts(r.t.split, +r.t.net || 0) } : {}),
-            id,
-            date: when,
-            rec: r.id,
-          });
-        d = x;
-        n++;
+    for (const rule of [...records.rec]) {
+      if (!rule.active || isAskedFor(rule)) {
+        continue;
       }
-      if (n) await saveRecord('rec', { ...r, last: d });
+      let last: IsoDate | null = null;
+      let count = 0;
+      for (const scheduled of dueDates(rule)) {
+        await logEntry(rule, scheduled);
+        last = scheduled;
+        if (++count >= MAX_CATCH_UP) {
+          break;
+        }
+      }
+      if (last) {
+        await saveRecord('rec', { ...rule, last });
+      }
     }
   } finally {
-    repeating.busy = false;
+    running = false;
   }
 }
 
-export async function addRepeating(kind, freq, start, t, more) {
-  const r = { id: newId(), kind, freq, start, day: +start.slice(8), t, active: true, ...more };
-  if (more && start <= clock.today) {
-    await saveRecord('pay', {
-      ...t,
-      ...(t.split ? { split: splitAmounts(t.split, t.net) } : {}),
-      id: `r${r.id}_${start.replace(/-/g, '')}`,
-      date: start,
-      rec: r.id,
-    });
-    r.last = start;
-  } // the check just entered counts as typed; the rule covers the ones after it
-  await saveRecord('rec', r);
-  for (let i = 0; i < 50 && repeating.busy; i++) await sleep(100);
+type NewRule =
+  { kind: 'exp'; t: ExpenseTemplate } | { kind: 'pay'; t: PaycheckTemplate; vary?: boolean; adj?: boolean };
+
+/** Starts a repeating entry and returns when it comes next. */
+export async function addRepeating(freq: Frequency, start: IsoDate, details: NewRule) {
+  const rule: Repeating = { id: newId(), freq, start, day: dayOf(start), active: true, ...details };
+  if (rule.kind === 'pay' && start <= clock.today) {
+    // the check just entered counts as typed; the rule covers the ones after it
+    const paycheck = { ...paycheckFrom(rule.t), id: entryIdFor(rule, start), date: start, rec: rule.id };
+    await saveRecord('pay', paycheck);
+    rule.last = start;
+  }
+  await saveRecord('rec', rule);
+  for (let i = 0; i < 50 && running; i++) {
+    await sleep(100);
+  }
   await logRepeating();
-  const nx = paydayFor(r, nextDate(records.rec.find((x) => x.id === r.id) || r));
-  return nx;
+  const current = findRecord('rec', rule.id) ?? rule;
+  const next = nextDate(current);
+  return next && paydayFor(current, next);
 }

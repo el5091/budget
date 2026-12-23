@@ -1,350 +1,459 @@
-import { MONTHS, addDays, addMonths, longDate, monthEnd, toIsoDate } from '../lib/dates.ts';
-import { $, esc } from '../lib/dom.ts';
+/* Our own lists, calendar and suggestions. The real <select> or <input type=date> stays in charge of the value,
+   label and typing; this is drawn over it. On touch it slides up from the bottom, and those controls ignore
+   direct taps (see the CSS) so the phone never opens its own picker. */
+import { MONTHS, addDays, addMonths, dayOf, longDate, monthEnd, monthOf, toIsoDate } from '../lib/dates.ts';
+import { $, esc, showPopover } from '../lib/dom.ts';
+import { clamp } from '../lib/numbers.ts';
+import type { IsoDate, IsoMonth } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
+import { onLockScreen } from './lockScreen.ts';
+import { touchScreen } from './touchScreen.ts';
 
-/* our own lists, calendar and suggestions — the real <select> / <input type=date> stays in charge of the value, label and
-   typing; #dd is drawn over it. On touch it slides up from the bottom, and those controls ignore direct taps (see the CSS)
-   so the phone never opens its own picker. */
-export let pickerInput = null;
+const PICKABLE = 'select,input[type=date]';
+const EDGE = 8;
+const MAX_HEIGHT = 320;
+const MAX_SUGGESTIONS = 6;
+const TYPING_PAUSE_MS = 800;
 
-export let pickerKind = '';
+type Field = HTMLSelectElement | HTMLInputElement;
+type Open = { field: Field; top: number } & (
+  { kind: 'list' | 'suggestions'; index: number } | { kind: 'calendar'; date: IsoDate; month: IsoMonth }
+);
 
-export let pickerTop = 0;
+const popup = document.createElement('div');
+let open: Open | null = null;
+let typed = { text: '', at: 0 };
+/** True while we set a value ourselves, so it does not open the suggestions again. */
+let isChoosing = false;
+/** The tap that closed a sheet does nothing else. */
+let swallowTap = false;
 
-export let pickerItem = 0;
+const isSheet = () => popup.classList.contains('sheet');
+const isSelect = (field: Field) => field instanceof HTMLSelectElement;
+const items = () => [...popup.querySelectorAll<HTMLElement>('[data-i]')];
+const kindOf = (field: Field) => (isSelect(field) ? 'list' : 'calendar');
+const closestIn = (event: Event, selector: string) =>
+  event.target instanceof Element ? event.target.closest<HTMLElement>(selector) : null;
 
-export let pickerMonth = '';
-
-export let typedPrefix = '';
-
-export let typedAt = 0;
-
-export let ignoreInput = false;
-
-export let swallowTap = false;
-
-export const touchScreen = matchMedia('(pointer:coarse)');
-
-export const PICKER_FIELDS = 'select,input[type=date]';
-
-export const pickerEl = document.createElement('div');
-
-export const pickerLabel = (s) => {
-  const l = s.closest('label');
-  return (
-    s.getAttribute('aria-label') ||
-    (l ? (l.firstElementChild !== s ? l.firstElementChild : l.firstChild).textContent : '')
-  );
-};
-
-export function openPicker(s, k) {
-  if (s.disabled || s.readOnly || (k === 'sel' && !s.options.length)) return;
-  closePicker();
-  pickerInput = s;
-  pickerKind = k;
-  pickerTop = s.getBoundingClientRect().top;
-  (s.closest('dialog') || document.body).append(pickerEl); // inside an open window, or it could not be tapped
-  const sheet = touchScreen.matches && k !== 'sug';
-  pickerEl.className = k + (s.closest('#add') ? ' dk' : '') + (sheet ? ' sheet' : '');
-  pickerEl.setAttribute('role', k === 'cal' ? 'dialog' : 'listbox');
-  pickerEl.setAttribute('aria-label', pickerLabel(s));
-  if (k === 'cal') {
-    pickerItem = s.value || clock.today;
-    pickerMonth = pickerItem.slice(0, 7);
-  } else pickerItem = k === 'sel' ? Math.max(0, s.selectedIndex) : -1;
-  drawPicker();
-  if (pickerEl.showPopover) pickerEl.showPopover();
-  s.setAttribute('aria-expanded', 'true');
-  s.setAttribute('aria-controls', 'dd');
-  if (sheet && document.activeElement) document.activeElement.blur();
-  placePicker();
-  if (k !== 'cal') highlightItem(pickerItem);
+function labelOf(field: Field) {
+  const label = field.closest('label');
+  const first = label?.firstElementChild;
+  const source = first && first !== field ? first : label?.firstChild;
+  return field.getAttribute('aria-label') || (source?.textContent ?? '');
+}
+function suggestionsFor(field: Field) {
+  const typedText = field.value.trim().toLowerCase();
+  if (!typedText) {
+    return [];
+  }
+  const options = [...$<HTMLDataListElement>(`#${field.dataset.list}`).options].map((o) => o.value);
+  const matches = (o: string) => o.toLowerCase().includes(typedText) && o.toLowerCase() !== typedText;
+  return [...new Set(options)].filter(matches).slice(-MAX_SUGGESTIONS).reverse();
 }
 
-export function placePicker() {
-  pickerEl.removeAttribute('style');
-  if (pickerEl.classList.contains('sheet')) return;
-  const r = pickerInput.getBoundingClientRect(),
-    below = innerHeight - r.bottom - 14,
-    above = r.top - 14;
-  if (pickerKind !== 'cal') pickerEl.style.minWidth = r.width + 'px';
-  const h = pickerEl.scrollHeight + 2,
-    up = h > below && above > below;
-  pickerEl.style.maxHeight = pickerKind === 'cal' ? 'none' : Math.min(320, up ? above : below) + 'px';
-  pickerEl.style.left = Math.max(8, Math.min(r.left, innerWidth - pickerEl.offsetWidth - 8)) + 'px';
-  pickerEl.style.top =
-    Math.max(
-      8,
-      Math.min(
-        innerHeight - pickerEl.offsetHeight - 8,
-        up ? r.top - 6 - pickerEl.offsetHeight : r.bottom + 6,
-      ),
-    ) + 'px';
-}
-
-export const suggestions = () => {
-  const q = pickerInput.value.trim().toLowerCase();
-  return q
-    ? [...new Set([...$('#' + pickerInput.dataset.list).options].map((o) => o.value))]
-        .filter((v) => v.toLowerCase().includes(q) && v.toLowerCase() !== q)
-        .slice(-6)
-        .reverse()
-    : [];
-};
-
-export function drawPicker() {
-  const head =
-    pickerEl.classList.contains('sheet') && pickerKind === 'sel'
-      ? `<p class="ph">${esc(pickerLabel(pickerInput))}</p>`
-      : '';
-  if (pickerKind !== 'cal') {
-    pickerEl.innerHTML =
-      head +
-      (pickerKind === 'sel'
-        ? [...pickerInput.options].map((o) => [o.textContent, o.selected])
-        : suggestions().map((v) => [v, false])
-      )
-        .map(
-          ([t, on], i) =>
-            `<div role="option" id="dd-${i}" data-i="${i}" aria-selected="${on}">${esc(t)}</div>`,
-        )
-        .join('');
+function openPicker(field: Field, kind: Open['kind']) {
+  if (field.disabled || (!isSelect(field) && field.readOnly) || (isSelect(field) && !field.options.length)) {
     return;
   }
-  const [y, m] = pickerMonth.split('-').map(Number),
-    n = new Date(y, m, 0).getDate(),
-    lead = new Date(y, m - 1, 1).getDay(),
-    min = pickerInput.min || '',
-    off = (d) => min && d < min,
-    cells = [];
-  for (let i = 1 - lead; i <= n || (i - 1 + lead) % 7; i++) cells.push(toIsoDate(new Date(y, m - 1, i)));
-  pickerEl.innerHTML = `<div class="ch"><button type="button" data-cm="-1" tabindex="-1" aria-label="Previous month">‹</button><b aria-live="polite">${MONTHS[m - 1]} ${y}</b><button type="button" data-cm="1" tabindex="-1" aria-label="Next month">›</button></div><div class="cg">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => `<span aria-hidden="true">${d}</span>`).join('')}${cells.map((d) => `<button type="button" tabindex="-1" data-d="${d}" id="dd-${d}" class="${d.slice(0, 7) !== pickerMonth ? 'out ' : ''}${d === clock.today ? 'now ' : ''}${d === pickerItem ? 'at' : ''}" aria-label="${longDate(d)}" aria-pressed="${d === pickerInput.value}"${off(d) ? ' disabled' : ''}>${+d.slice(8)}</button>`).join('')}</div><div class="cf"><button type="button" tabindex="-1" data-d="${clock.today}"${off(clock.today) ? ' disabled' : ''}>Today</button></div>`;
-  pickerInput.setAttribute('aria-activedescendant', 'dd-' + pickerItem);
-}
-
-export function highlightItem(i) {
-  pickerItem = i;
-  const L = [...pickerEl.querySelectorAll('[data-i]')];
-  L.forEach((o, j) => o.classList.toggle('at', j === i));
-  if (L[i]) {
-    L[i].scrollIntoView({ block: 'nearest' });
-    pickerInput.setAttribute('aria-activedescendant', L[i].id);
+  closePicker();
+  const { top } = field.getBoundingClientRect();
+  if (kind === 'calendar') {
+    const date = field.value || clock.today;
+    open = { field, top, kind, date, month: monthOf(date) };
+  } else {
+    open = { field, top, kind, index: isSelect(field) ? Math.max(0, field.selectedIndex) : -1 };
   }
-}
-
-export function highlightDate(d) {
-  if (pickerInput.min && d < pickerInput.min) d = pickerInput.min;
-  pickerItem = d;
-  pickerMonth = d.slice(0, 7);
-  drawPicker();
+  // inside an open window, or it could not be tapped
+  (field.closest('dialog') ?? document.body).append(popup);
+  const asSheet = touchScreen.matches && kind !== 'suggestions';
+  const style = { list: 'sel', suggestions: 'sug', calendar: 'cal' }[kind];
+  popup.className = [style, field.closest('#add') ? 'dk' : '', asSheet ? 'sheet' : '']
+    .filter(Boolean)
+    .join(' ');
+  popup.setAttribute('role', kind === 'calendar' ? 'dialog' : 'listbox');
+  popup.setAttribute('aria-label', labelOf(field));
+  draw();
+  showPopover(popup);
+  field.setAttribute('aria-expanded', 'true');
+  field.setAttribute('aria-controls', 'dd');
+  if (asSheet && document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur();
+  }
+  place();
+  if (open.kind !== 'calendar') {
+    highlight(open.index);
+  }
 }
 
 export function closePicker() {
-  if (!pickerInput) return;
-  for (const a of ['aria-expanded', 'aria-controls', 'aria-activedescendant']) pickerInput.removeAttribute(a);
-  pickerInput = null;
-  try {
-    pickerEl.hidePopover();
-  } catch (e) {}
-  pickerEl.innerHTML = '';
-  pickerEl.remove();
+  if (!open) {
+    return;
+  }
+  for (const name of ['aria-expanded', 'aria-controls', 'aria-activedescendant']) {
+    open.field.removeAttribute(name);
+  }
+  open = null;
+  popup.innerHTML = '';
+  popup.remove();
 }
 
-export function choose(v) {
-  const s = pickerInput,
-    k = pickerKind;
-  if (k === 'sug') v = pickerEl.querySelector(`[data-i="${v}"]`).textContent;
+function place() {
+  popup.removeAttribute('style');
+  if (!open || isSheet()) {
+    return;
+  }
+  const isCalendar = open.kind === 'calendar';
+  const box = open.field.getBoundingClientRect();
+  const below = innerHeight - box.bottom - 14;
+  const above = box.top - 14;
+  if (!isCalendar) {
+    popup.style.minWidth = `${box.width}px`;
+  }
+  const height = popup.scrollHeight + 2;
+  const goesUp = height > below && above > below;
+  popup.style.maxHeight = isCalendar ? 'none' : `${Math.min(MAX_HEIGHT, goesUp ? above : below)}px`;
+  const left = Math.min(box.left, innerWidth - popup.offsetWidth - EDGE);
+  const top = goesUp ? box.top - 6 - popup.offsetHeight : box.bottom + 6;
+  popup.style.left = `${Math.max(EDGE, left)}px`;
+  popup.style.top = `${Math.max(EDGE, Math.min(innerHeight - popup.offsetHeight - EDGE, top))}px`;
+}
+
+function draw() {
+  if (!open) {
+    return;
+  }
+  if (open.kind === 'calendar') {
+    popup.innerHTML = calendarHtml(open.field as HTMLInputElement, open.date, open.month);
+    open.field.setAttribute('aria-activedescendant', `dd-${open.date}`);
+    return;
+  }
+  const { field } = open;
+  const options = isSelect(field)
+    ? [...field.options].map((o) => ({ text: o.textContent, selected: o.selected }))
+    : suggestionsFor(field).map((text) => ({ text, selected: false }));
+  const heading = isSheet() && isSelect(field) ? `<p class="ph">${esc(labelOf(field))}</p>` : '';
+  popup.innerHTML =
+    heading +
+    options
+      .map(
+        ({ text, selected }, i) =>
+          `<div role="option" id="dd-${i}" data-i="${i}" aria-selected="${selected}">${esc(text)}</div>`,
+      )
+      .join('');
+}
+
+function calendarHtml(field: HTMLInputElement, current: IsoDate, month: IsoMonth) {
+  const [year, number] = month.split('-').map(Number) as [number, number];
+  const daysInMonth = dayOf(monthEnd(month));
+  const leading = new Date(year, number - 1, 1).getDay();
+  const cells: IsoDate[] = [];
+  for (let day = 1 - leading; day <= daysInMonth || (day - 1 + leading) % 7; day++) {
+    cells.push(toIsoDate(new Date(year, number - 1, day)));
+  }
+  const disabled = (date: IsoDate) => (field.min && date < field.min ? ' disabled' : '');
+  const dayButton = (date: IsoDate) => {
+    const classes = [
+      monthOf(date) === month ? '' : 'out',
+      date === clock.today ? 'now' : '',
+      date === current ? 'at' : '',
+    ];
+    return `<button type="button" tabindex="-1" data-d="${date}" id="dd-${date}" class="${classes.filter(Boolean).join(' ')}" aria-label="${longDate(date)}" aria-pressed="${date === field.value}"${disabled(date)}>${dayOf(date)}</button>`;
+  };
+  const arrow = (step: number, label: string, sign: string) =>
+    `<button type="button" data-cm="${step}" tabindex="-1" aria-label="${label}">${sign}</button>`;
+  const weekdays = [...'SMTWTFS'].map((d) => `<span aria-hidden="true">${d}</span>`).join('');
+  return `<div class="ch">${arrow(-1, 'Previous month', '‹')}<b aria-live="polite">${MONTHS[number - 1]} ${year}</b>${arrow(1, 'Next month', '›')}</div>
+    <div class="cg">${weekdays}${cells.map(dayButton).join('')}</div>
+    <div class="cf"><button type="button" tabindex="-1" data-d="${clock.today}"${disabled(clock.today)}>Today</button></div>`;
+}
+
+function highlight(index: number) {
+  if (!open || open.kind === 'calendar') {
+    return;
+  }
+  open.index = index;
+  items().forEach((item, i) => {
+    item.classList.toggle('at', i === index);
+    if (i === index) {
+      item.scrollIntoView({ block: 'nearest' });
+      open!.field.setAttribute('aria-activedescendant', item.id);
+    }
+  });
+}
+function goToDate(date: IsoDate) {
+  if (open?.kind !== 'calendar') {
+    return;
+  }
+  const { min } = open.field as HTMLInputElement;
+  open.date = min && date < min ? min : date;
+  open.month = monthOf(open.date);
+  draw();
+}
+
+function choose(change: (field: Field) => void) {
+  const field = open?.field;
   closePicker();
-  if (!s || (k === 'sel' ? s.selectedIndex === v : s.value === v)) return;
-  if (k === 'sel') s.selectedIndex = v;
-  else s.value = v;
-  ignoreInput = true;
-  for (const t of ['input', 'change']) s.dispatchEvent(new Event(t, { bubbles: true }));
-  ignoreInput = false;
+  if (!field) {
+    return;
+  }
+  const before = isSelect(field) ? field.selectedIndex : field.value;
+  change(field);
+  if (before === (isSelect(field) ? field.selectedIndex : field.value)) {
+    return;
+  }
+  isChoosing = true;
+  for (const type of ['input', 'change']) {
+    field.dispatchEvent(new Event(type, { bubbles: true }));
+  }
+  isChoosing = false;
+}
+const chooseDate = (date: IsoDate) =>
+  choose((field) => {
+    field.value = date;
+  });
+function chooseItem(index: number) {
+  const text = items()[index]?.textContent ?? '';
+  choose((field) => {
+    if (isSelect(field)) {
+      field.selectedIndex = index;
+    } else {
+      field.value = text;
+    }
+  });
+}
+
+/* Keyboard: the same keys as the browser's own controls. */
+function onKey(event: KeyboardEvent) {
+  const { key, target } = event;
+  if (event.defaultPrevented || !(target instanceof Element)) {
+    return;
+  }
+  const take = () => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  if (!open) {
+    if (target.matches(PICKABLE)) {
+      const field = target as Field;
+      const opens =
+        key === ' ' ||
+        key === 'F4' ||
+        (isSelect(field) && key === 'Enter') ||
+        (event.altKey && (key === 'ArrowDown' || key === 'ArrowUp'));
+      if (opens) {
+        take();
+        openPicker(field, kindOf(field));
+      }
+    }
+    return;
+  }
+  if (key === 'Tab') {
+    return closePicker();
+  }
+  if (key === 'Escape') {
+    take();
+    return closePicker();
+  }
+  if (open.kind === 'calendar') {
+    onCalendarKey(open.date, key, take);
+  } else {
+    onListKey(open.kind, open.index, key, take);
+  }
+}
+const DAY_KEYS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+function onCalendarKey(date: IsoDate, key: string, take: () => void) {
+  if (DAY_KEYS[key]) {
+    take();
+    goToDate(addDays(date, DAY_KEYS[key]));
+  } else if (key === 'PageUp' || key === 'PageDown') {
+    take();
+    const month = addMonths(monthOf(date), key === 'PageUp' ? -1 : 1);
+    const sameDay = month + date.slice(7);
+    const lastDay = monthEnd(month);
+    goToDate(sameDay < lastDay ? sameDay : lastDay);
+  } else if (key === 'Enter' || key === ' ') {
+    take();
+    chooseDate(date);
+  }
+}
+function onListKey(kind: 'list' | 'suggestions', index: number, key: string, take: () => void) {
+  const last = items().length - 1;
+  if (key === 'ArrowDown' || key === 'ArrowUp') {
+    take();
+    highlight(clamp(index + (key === 'ArrowDown' ? 1 : -1), 0, last));
+  } else if (key === 'Enter') {
+    if (index < 0) {
+      return closePicker();
+    }
+    take();
+    chooseItem(index);
+  } else if (kind === 'list') {
+    take();
+    if (key === ' ') {
+      chooseItem(index);
+    } else if (key === 'Home') {
+      highlight(0);
+    } else if (key === 'End') {
+      highlight(last);
+    } else if (key.length === 1) {
+      findByTyping(key);
+    }
+  }
+}
+function findByTyping(key: string) {
+  const now = Date.now();
+  typed = { text: now - typed.at > TYPING_PAUSE_MS ? key : typed.text + key, at: now };
+  const index = items().findIndex((o) => o.textContent.toLowerCase().startsWith(typed.text.toLowerCase()));
+  if (index >= 0) {
+    highlight(index);
+  }
+}
+
+/** On touch the controls do not take taps themselves, so find the one under the finger. */
+function fieldUnderTap(event: MouseEvent): Field | null {
+  const target = event.target as Element;
+  const label = target.closest('label');
+  if (label) {
+    return label.control?.matches(PICKABLE) ? (label.control as Field) : null;
+  }
+  const isUnder = (field: Element) => {
+    const box = field.getBoundingClientRect();
+    return (
+      event.clientX >= box.left &&
+      event.clientX <= box.right &&
+      event.clientY >= box.top &&
+      event.clientY <= box.bottom
+    );
+  };
+  return [...target.querySelectorAll<Field>(PICKABLE)].find(isUnder) ?? null;
+}
+
+function onPointerDown(event: Event) {
+  swallowTap = false;
+  const target = event.target as Node;
+  if (open && !popup.contains(target) && target !== open.field) {
+    swallowTap = isSheet();
+    closePicker();
+  }
+}
+function onMouseDown(event: MouseEvent) {
+  if (touchScreen.matches || event.button) {
+    return;
+  }
+  const field = closestIn(event, PICKABLE) as Field | null;
+  if (!field) {
+    return;
+  }
+  const wasOpen = open?.field === field;
+  if (isSelect(field)) {
+    event.preventDefault();
+    field.focus();
+    if (wasOpen) {
+      closePicker();
+    } else {
+      openPicker(field, 'list');
+    }
+  } else if (!wasOpen) {
+    openPicker(field, 'calendar');
+  }
+}
+function onClick(event: MouseEvent) {
+  const target = event.target as Element;
+  if (swallowTap) {
+    swallowTap = false;
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  if (!touchScreen.matches) {
+    if (target.matches('input[type=date]')) {
+      event.preventDefault();
+    }
+    return;
+  }
+  const field = popup.contains(target) ? null : fieldUnderTap(event);
+  if (field) {
+    event.preventDefault();
+    event.stopPropagation();
+    openPicker(field, kindOf(field));
+  }
+}
+function onInput(event: Event) {
+  const field = event.target as HTMLInputElement;
+  if (isChoosing) {
+    return;
+  }
+  if (field.dataset?.list) {
+    closePicker();
+    if (suggestionsFor(field).length) {
+      openPicker(field, 'suggestions');
+    }
+  } else if (field === open?.field && open.kind === 'calendar' && field.value) {
+    goToDate(field.value);
+  }
+}
+function onPopupClick(event: Event) {
+  const month = closestIn(event, '[data-cm]');
+  const day = closestIn(event, '[data-d]');
+  const item = closestIn(event, '[data-i]');
+  if (month && open?.kind === 'calendar') {
+    open.month = addMonths(open.month, Number(month.dataset.cm));
+    draw();
+  } else if (day) {
+    chooseDate(day.dataset.d!);
+  } else if (item) {
+    chooseItem(Number(item.dataset.i));
+  }
 }
 
 export function initPicker() {
-  pickerEl.id = 'dd';
-  pickerEl.setAttribute('popover', 'manual');
-  document.addEventListener(
-    'pointerdown',
-    (e) => {
-      swallowTap = false;
-      if (pickerInput && !pickerEl.contains(e.target) && e.target !== pickerInput) {
-        swallowTap = pickerEl.classList.contains('sheet');
-        closePicker();
-      }
-    },
-    true,
-  );
-  // or the window behind would take it as a tap outside itself
+  popup.id = 'dd';
+  popup.setAttribute('popover', 'manual');
+  popup.addEventListener('mousedown', (e) => e.preventDefault());
+  popup.addEventListener('click', onPopupClick);
+  popup.addEventListener('mousemove', (event) => {
+    const item = closestIn(event, '[data-i]');
+    if (item && open && open.kind !== 'calendar' && Number(item.dataset.i) !== open.index) {
+      highlight(Number(item.dataset.i));
+    }
+  });
+
+  document.addEventListener('pointerdown', onPointerDown, true);
   document.addEventListener(
     'mousedown',
-    (e) => {
+    (event) => {
+      // or the window behind would take it as a tap outside itself
       if (swallowTap) {
-        e.preventDefault();
-        e.stopPropagation();
+        event.preventDefault();
+        event.stopPropagation();
       }
     },
     true,
   );
-  document.addEventListener('mousedown', (e) => {
-    if (touchScreen.matches || e.button) return;
-    const s = e.target.closest(PICKER_FIELDS);
-    if (!s) return;
-    if (s.tagName === 'SELECT') {
-      e.preventDefault();
-      s.focus();
-      if (pickerInput === s) closePicker();
-      else openPicker(s, 'sel');
-    } else if (pickerInput !== s) openPicker(s, 'cal');
-  });
-  document.addEventListener(
-    'click',
-    (e) => {
-      if (swallowTap) {
-        swallowTap = false;
-        e.preventDefault();
-        e.stopPropagation();
-        return;
-      } // the tap that closed a sheet does nothing else
-      if (!touchScreen.matches) {
-        if (e.target.matches('input[type=date]')) e.preventDefault();
-        return;
-      }
-      if (pickerEl.contains(e.target)) return;
-      const l = e.target.closest('label');
-      let c = l && l.control && l.control.matches(PICKER_FIELDS) ? l.control : null;
-      if (!c && !l)
-        c = [...e.target.querySelectorAll(PICKER_FIELDS)].find((x) => {
-          const r = x.getBoundingClientRect();
-          return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-        });
-      if (c) {
-        e.preventDefault();
-        e.stopPropagation();
-        openPicker(c, c.tagName === 'SELECT' ? 'sel' : 'cal');
-      }
-    },
-    true,
-  );
-  pickerEl.addEventListener('mousedown', (e) => e.preventDefault());
-  pickerEl.addEventListener('click', (e) => {
-    const m = e.target.closest('[data-cm]'),
-      d = e.target.closest('[data-d]'),
-      o = e.target.closest('[data-i]');
-    if (m) {
-      pickerMonth = addMonths(pickerMonth, +m.dataset.cm);
-      drawPicker();
-    } else if (d) choose(d.dataset.d);
-    else if (o) choose(+o.dataset.i);
-  });
-  pickerEl.addEventListener('mousemove', (e) => {
-    const o = e.target.closest('[data-i]');
-    if (o && +o.dataset.i !== pickerItem) highlightItem(+o.dataset.i);
-  });
-  document.addEventListener('input', (e) => {
-    const t = e.target;
-    if (ignoreInput) return;
-    if (t.dataset && t.dataset.list) {
+  document.addEventListener('mousedown', onMouseDown);
+  document.addEventListener('click', onClick, true);
+  document.addEventListener('input', onInput);
+  document.addEventListener('keydown', onKey, true);
+  document.addEventListener('focusout', (event) => {
+    if (event.target === open?.field && !isSheet()) {
       closePicker();
-      pickerInput = t;
-      const any = suggestions().length;
-      pickerInput = null;
-      if (any) openPicker(t, 'sug');
-    } else if (t === pickerInput && pickerKind === 'cal' && t.value) highlightDate(t.value);
-  });
-  document.addEventListener(
-    'keydown',
-    (e) => {
-      const t = e.target,
-        k = e.key;
-      if (e.defaultPrevented || !t.matches) return;
-      if (!pickerInput) {
-        if (!t.matches(PICKER_FIELDS)) return;
-        const sel = t.tagName === 'SELECT';
-        if (
-          k === ' ' ||
-          k === 'F4' ||
-          (sel && k === 'Enter') ||
-          (e.altKey && (k === 'ArrowDown' || k === 'ArrowUp'))
-        ) {
-          e.preventDefault();
-          e.stopPropagation();
-          openPicker(t, sel ? 'sel' : 'cal');
-        }
-        return;
-      }
-      const stop = () => {
-        e.preventDefault();
-        e.stopPropagation();
-      };
-      if (k === 'Tab') return closePicker();
-      if (k === 'Escape') {
-        stop();
-        return closePicker();
-      }
-      if (pickerKind === 'cal') {
-        const mv = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[k];
-        if (mv) {
-          stop();
-          highlightDate(addDays(pickerItem, mv));
-        } else if (k === 'PageUp' || k === 'PageDown') {
-          stop();
-          const mo = addMonths(pickerItem.slice(0, 7), k === 'PageUp' ? -1 : 1);
-          highlightDate([mo + pickerItem.slice(7), monthEnd(mo)].sort()[0]);
-        } else if (k === 'Enter' || k === ' ') {
-          stop();
-          choose(pickerItem);
-        }
-        return;
-      }
-      const n = pickerEl.querySelectorAll('[data-i]').length;
-      if (k === 'ArrowDown') {
-        stop();
-        highlightItem(Math.min(n - 1, pickerItem + 1));
-      } else if (k === 'ArrowUp') {
-        stop();
-        highlightItem(Math.max(0, pickerItem - 1));
-      } else if (k === 'Enter') {
-        if (pickerItem < 0) return closePicker();
-        stop();
-        choose(pickerItem);
-      } else if (pickerKind === 'sel') {
-        stop();
-        if (k === ' ') choose(pickerItem);
-        else if (k === 'Home') highlightItem(0);
-        else if (k === 'End') highlightItem(n - 1);
-        else if (k.length === 1) {
-          typedPrefix = Date.now() - typedAt > 800 ? k : typedPrefix + k;
-          typedAt = Date.now();
-          const i = [...pickerEl.querySelectorAll('[data-i]')].findIndex((o) =>
-            o.textContent.toLowerCase().startsWith(typedPrefix.toLowerCase()),
-          );
-          if (i >= 0) highlightItem(i);
-        }
-      }
-    },
-    true,
-  );
-  document.addEventListener('focusout', (e) => {
-    if (e.target === pickerInput && !pickerEl.classList.contains('sheet')) closePicker();
+    }
   });
   addEventListener('resize', () => {
-    if (pickerInput && pickerKind !== 'sug') closePicker();
+    if (open?.kind !== 'suggestions') {
+      closePicker();
+    }
   });
-  // only if the box itself moved, not the page behind a window
   document.addEventListener(
     'scroll',
-    (e) => {
-      if (
-        pickerInput &&
-        !pickerEl.contains(e.target) &&
-        !pickerEl.classList.contains('sheet') &&
-        Math.abs(pickerInput.getBoundingClientRect().top - pickerTop) > 1
-      )
+    (event) => {
+      // only if the box itself moved, not the page behind a window
+      const isOutside = open && !popup.contains(event.target as Node) && !isSheet();
+      if (isOutside && Math.abs(open!.field.getBoundingClientRect().top - open!.top) > 1) {
         closePicker();
+      }
     },
     true,
   );
+  onLockScreen(closePicker);
 }

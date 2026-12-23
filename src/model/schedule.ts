@@ -1,75 +1,89 @@
-import { addDays, parseDate, toIsoDate } from '../lib/dates.ts';
+import { DAY_MS, addDays, parseDate, toIsoDate } from '../lib/dates.ts';
+import { optionHtml } from '../lib/dom.ts';
+import type { Frequency, IsoDate, Repeating } from './types.ts';
 
-export const FREQUENCIES = {
-  weekly: 'Every week',
-  biweekly: 'Every 2 weeks',
-  semi: '1st & 15th',
-  monthly: 'Every month',
+export const FREQUENCIES: Record<Frequency, { name: string; perMonth: number }> = {
+  weekly: { name: 'Every week', perMonth: 52 / 12 },
+  biweekly: { name: 'Every 2 weeks', perMonth: 26 / 12 },
+  semi: { name: '1st & 15th', perMonth: 2 },
+  monthly: { name: 'Every month', perMonth: 1 },
 };
+export const FREQUENCY_KEYS = Object.keys(FREQUENCIES) as Frequency[];
 
-/* recurring */
-export function nextDateAfter(r, s) {
-  const d = parseDate(s);
-  if (r.freq === 'weekly' || r.freq === 'biweekly') {
-    const st = parseDate(r.start),
-      step = r.freq === 'weekly' ? 7 : 14;
-    if (st > d) return r.start;
-    const n = Math.floor(Math.round((d - st) / 864e5) / step) + 1;
-    const x = new Date(st);
-    x.setDate(x.getDate() + n * step);
-    return toIsoDate(x);
-  }
-  let y = d.getFullYear(),
-    m = d.getMonth();
-  for (let i = 0; i < 3; i++) {
-    const dim = new Date(y, m + 1, 0).getDate(),
-      ds = r.freq === 'semi' ? [1, 15] : [Math.min(+r.day || 1, dim)];
-    for (const dd of ds) {
-      const c = new Date(y, m, Math.min(dd, dim));
-      if (c > d) return toIsoDate(c);
+export const frequencyOptions = (selected?: string) =>
+  FREQUENCY_KEYS.map((f) => optionHtml(f, FREQUENCIES[f].name, f === selected)).join('');
+
+type Schedule = Pick<Repeating, 'freq' | 'start' | 'day' | 'last'>;
+
+/** The first scheduled date after `after`. */
+export function nextDateAfter(rule: Schedule, after: IsoDate): IsoDate | null {
+  const from = parseDate(after);
+  if (rule.freq === 'weekly' || rule.freq === 'biweekly') {
+    const start = parseDate(rule.start);
+    if (start > from) {
+      return rule.start;
     }
-    m++;
-    if (m > 11) {
-      m = 0;
-      y++;
+    const step = rule.freq === 'weekly' ? 7 : 14;
+    const daysSinceStart = Math.round((from.getTime() - start.getTime()) / DAY_MS);
+    return addDays(rule.start, (Math.floor(daysSinceStart / step) + 1) * step);
+  }
+  for (let ahead = 0; ahead < 3; ahead++) {
+    const year = from.getFullYear();
+    const month = from.getMonth() + ahead;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    for (const day of rule.freq === 'semi' ? [1, 15] : [Math.min(rule.day || 1, daysInMonth)]) {
+      const date = new Date(year, month, day);
+      if (date > from) {
+        return toIsoDate(date);
+      }
     }
   }
   return null;
 }
 
-export const nextDate = (r) => nextDateAfter(r, r.last || addDays(r.start, -1));
+/** The last date already dealt with, or the day before the start. */
+export const lastHandled = (rule: Schedule) => rule.last || addDays(rule.start, -1);
+export const nextDate = (rule: Schedule) => nextDateAfter(rule, lastHandled(rule));
 
-/* direct deposit skips weekends and bank holidays: the money comes on the business day before. (The Fed doesn't move a Saturday holiday; a Sunday one is observed on Monday.) */
-export function isBankClosed(s) {
-  const d = parseDate(s),
-    m = d.getMonth() + 1,
-    n = d.getDate(),
-    w = d.getDay(),
-    k = Math.ceil(n / 7),
-    md = m * 100 + n;
-  if (w === 0 || w === 6) return true;
-  const fixed = (x) => x === 101 || x === 619 || x === 704 || x === 1111 || x === 1225;
-  if (fixed(md)) return true;
-  if (w === 1) {
-    const y = parseDate(addDays(s, -1));
-    if (fixed((y.getMonth() + 1) * 100 + y.getDate())) return true;
+const FIXED_HOLIDAYS = ['01-01', '06-19', '07-04', '11-11', '12-25'];
+const [MONDAY, THURSDAY] = [1, 4];
+/** Month, weekday, and which one of the month; -1 is the last. */
+const FLOATING_HOLIDAYS: [month: number, weekday: number, nth: number][] = [
+  [1, MONDAY, 3], // Martin Luther King Jr. Day
+  [2, MONDAY, 3], // Presidents' Day
+  [5, MONDAY, -1], // Memorial Day
+  [9, MONDAY, 1], // Labor Day
+  [10, MONDAY, 2], // Columbus Day
+  [11, THURSDAY, 4], // Thanksgiving
+];
+
+export const isWeekend = (date: IsoDate) => [0, 6].includes(parseDate(date).getDay());
+
+/** US banks closed. A Saturday holiday is not moved; a Sunday one is observed on Monday. */
+export function isBankClosed(date: IsoDate): boolean {
+  const isFixed = (d: IsoDate) => FIXED_HOLIDAYS.includes(d.slice(5));
+  const d = parseDate(date);
+  if (isWeekend(date) || isFixed(date)) {
+    return true;
   }
-  return (
-    (w === 1 &&
-      ((m === 1 && k === 3) ||
-        (m === 2 && k === 3) ||
-        (m === 5 && n > 24) ||
-        (m === 9 && k === 1) ||
-        (m === 10 && k === 2))) ||
-    (w === 4 && m === 11 && k === 4)
+  if (d.getDay() === MONDAY && isFixed(addDays(date, -1))) {
+    return true;
+  }
+  const nth = Math.ceil(d.getDate() / 7);
+  const isLast = parseDate(addDays(date, 7)).getMonth() !== d.getMonth();
+  return FLOATING_HOLIDAYS.some(
+    ([month, weekday, which]) =>
+      month === d.getMonth() + 1 && weekday === d.getDay() && (which === -1 ? isLast : which === nth),
   );
 }
 
-export function businessDayOnOrBefore(s) {
-  while (isBankClosed(s)) s = addDays(s, -1);
-  return s;
+/** Direct deposit due on a closed day comes on the business day before. */
+export function businessDayOnOrBefore(date: IsoDate): IsoDate {
+  while (isBankClosed(date)) {
+    date = addDays(date, -1);
+  }
+  return date;
 }
-
-export const paydayFor = (r, x) => (x && r.adj ? businessDayOnOrBefore(x) : x);
-
-export const CHECKS_PER_MONTH = { weekly: 52 / 12, biweekly: 26 / 12, semi: 2, monthly: 1 };
+/** When the money really arrives for a scheduled date. */
+export const paydayFor = (rule: Repeating, scheduled: IsoDate) =>
+  rule.kind === 'pay' && rule.adj ? businessDayOnOrBefore(scheduled) : scheduled;

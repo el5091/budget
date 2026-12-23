@@ -1,79 +1,96 @@
-/* Supabase: sign-in, plus one table of sealed records that only their owner can read or write (see supabase-setup.sql) */
-export function createSupabaseRemote(cfg) {
-  const sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey || cfg.supabaseAnonKey, {
+/* Supabase: sign-in, plus one table of sealed rows that only their owner can read or write
+   (see supabase-setup.sql). */
+import { PAGE_SIZE } from './remote.ts';
+import type { PriceError, Remote, StoredRow, User } from './remote.ts';
+import type { AppConfig } from '../globals.ts';
+import type { Quotes } from '../model/types.ts';
+
+export function createSupabaseRemote({ supabaseUrl, supabaseKey }: AppConfig): Remote {
+  const client = supabase.createClient(supabaseUrl, supabaseKey, {
     auth: { persistSession: true, autoRefreshToken: true, storageKey: 'bt-auth' },
   });
-  let uid = null;
-  const fail = (e) => {
-    throw new Error(e.message || String(e));
+  let uid: string | null = null;
+
+  const check = (error: { message?: string } | null) => {
+    if (error) {
+      throw new Error(error.message || String(error));
+    }
   };
+  function signedIn(user: { id: string; email?: string }): User {
+    uid = user.id;
+    return { uid: user.id, email: user.email };
+  }
+
   return {
     async session() {
-      const { data, error } = await sb.auth.getSession();
-      if (error) fail(error);
-      const u = data.session && data.session.user;
-      uid = u ? u.id : null;
-      return u ? { uid: u.id, email: u.email } : null;
+      const { data, error } = await client.auth.getSession();
+      check(error);
+      return data.session ? signedIn(data.session.user) : null;
     },
     async signIn(email, password) {
-      const { data, error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) fail(error);
-      uid = data.user.id;
-      return { uid, email: data.user.email };
+      const { data, error } = await client.auth.signInWithPassword({ email, password });
+      check(error);
+      return signedIn(data.user!);
     },
     async signUp(email, password) {
-      const { data, error } = await sb.auth.signUp({ email, password });
-      if (error) fail(error);
-      if (!data.session) return { confirm: true };
-      uid = data.user.id;
-      return { uid, email: data.user.email };
+      const { data, error } = await client.auth.signUp({ email, password });
+      check(error);
+      return data.session ? signedIn(data.user!) : { confirm: true };
     },
     async signOut() {
       try {
-        await sb.auth.signOut({ scope: 'local' });
-      } catch (e) {}
+        await client.auth.signOut({ scope: 'local' });
+      } catch {
+        // offline: this device forgets the session anyway
+      }
     },
     async upsert(rows) {
-      const { error } = await sb.from('records').upsert(
-        rows.map((r) => ({ user_id: uid, coll: r.coll, id: r.id, data: r.data, deleted: r.deleted })),
-        { onConflict: 'user_id,coll,id' },
-      );
-      if (error) fail(error);
+      const owned = rows.map(({ coll, id, data, deleted }) => ({ user_id: uid, coll, id, data, deleted }));
+      const { error } = await client.from('records').upsert(owned, { onConflict: 'user_id,coll,id' });
+      check(error);
     },
     async pull(since) {
-      let q = sb
+      let query = client
         .from('records')
         .select('coll,id,data,deleted,updated_at')
         .order('updated_at', { ascending: true })
-        .limit(1000);
-      if (since) q = q.gte('updated_at', since);
-      const { data, error } = await q;
-      if (error) fail(error);
-      return data || [];
+        .limit(PAGE_SIZE);
+      if (since) {
+        query = query.gte('updated_at', since);
+      }
+      const { data, error } = await query;
+      check(error);
+      return (data ?? []) as StoredRow[];
     },
     async prices(symbols) {
-      const { data, error } = await sb.functions.invoke('prices', { body: { symbols } });
-      if (!error) return data;
-      const c = error.context,
-        st = c && c.status;
-      let m = '';
-      try {
-        m = (await c.json()).error;
-      } catch (e) {}
-      throw Object.assign(new Error('prices'), {
-        code: st === 404 ? 'setup' : ['key', 'busy'].includes(m) ? m : st ? 'down' : 'net',
-      });
+      const { data, error } = await client.functions.invoke('prices', { body: { symbols } });
+      if (!error) {
+        return data as { q: Quotes };
+      }
+      throw Object.assign(new Error('prices'), { code: await priceErrorCode(error.context) });
     },
-    subscribe(cb) {
-      const ch = sb
-        .channel('bt-records-' + uid)
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'records', filter: `user_id=eq.${uid}` },
-          () => cb(),
-        )
+    subscribe(onChange) {
+      const changes = { event: '*', schema: 'public', table: 'records', filter: `user_id=eq.${uid}` };
+      const channel = client
+        .channel(`bt-records-${uid}`)
+        .on('postgres_changes', changes, () => onChange())
         .subscribe();
-      return () => sb.removeChannel(ch);
+      return () => client.removeChannel(channel);
     },
   };
+}
+
+async function priceErrorCode(response: Response | undefined): Promise<PriceError> {
+  if (response?.status === 404) {
+    return 'setup';
+  }
+  try {
+    const { error } = (await response!.json()) as { error?: string };
+    if (error === 'key' || error === 'busy') {
+      return error;
+    }
+  } catch {
+    // no readable reply
+  }
+  return response?.status ? 'down' : 'net';
 }

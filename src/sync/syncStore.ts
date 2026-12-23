@@ -1,246 +1,261 @@
+/* An encrypted copy lives on this device (IndexedDB) with an outbox of unsent changes. The server only ever
+   receives sealed rows; it sorts them by its own clock, and the newest write wins. */
 import { withTimeout } from '../lib/async.ts';
-import { openSyncDatabase, requestResult } from '../lib/indexedDb.ts';
-import { showSyncStatus } from '../ui/syncStatus.ts';
+import { deleteDatabase, openDatabase, readAll, requestResult } from '../lib/indexedDb.ts';
+import { plural } from '../lib/format.ts';
+import { PAGE_SIZE } from './remote.ts';
+import type { Remote, SealedRow, StoredRow } from './remote.ts';
 
-export function createSyncStore(remote, uid) {
-  let L,
-    ever = false,
-    lastPull = '',
-    flushing = false,
-    again = false,
-    pulling = false,
-    pullAgain = false,
-    unsub = null,
-    timer = null,
-    pending = 0,
-    state = '';
-  const mem = new Map(),
-    out = new Map(),
-    subs = {},
-    dsubs = {},
-    K = (c, i) => c + '/' + i;
-  const st = (s) => L.transaction(s, 'readwrite').objectStore(s);
-  const parse = (p) => {
-    const a = p.split('/');
-    return a;
-  };
-  function status() {
-    const on = navigator.onLine;
-    pending = out.size;
-    const t =
-      on && !ever
-        ? 'Syncing…'
-        : !on
-          ? pending
-            ? `Offline · ${pending} change${pending > 1 ? 's' : ''} waiting`
-            : 'Offline · saved on this device'
-          : state === 'err'
-            ? 'Sync paused — retrying'
-            : pending
-              ? 'Syncing…'
-              : 'Encrypted · synced';
-    showSyncStatus(t, !on || state === 'err' ? 'err' : pending ? '' : 'on');
-  }
-  function emit(c) {
-    const docs = [];
-    for (const r of mem.values()) if (r.coll === c && !r.deleted) docs.push({ id: r.id, data: () => r.data });
-    for (const cb of subs[c] || []) cb({ docs });
-    for (const [key, cbs] of Object.entries(dsubs))
-      if (key.startsWith(c + '/')) {
-        const r = mem.get(key);
-        for (const cb of cbs)
-          cb({ exists: !!(r && !r.deleted), data: () => r && r.data, metadata: { fromCache: !ever } });
-      }
-  }
-  async function write(c, i, data, deleted) {
-    const k = K(c, i),
-      r = {
-        coll: c,
-        id: i,
-        data: deleted ? null : data,
-        deleted,
-        updated_at: (mem.get(k) || {}).updated_at || '',
-      };
-    mem.set(k, r);
-    out.set(k, { coll: c, id: i, data: r.data, deleted });
-    emit(c);
-    status();
+const STORES = { rows: 'rec', outbox: 'out', settings: 'kv' } as const;
+const LAST_PULL = 'lastPull';
+const REQUEST_TIMEOUT_MS = 20_000;
+const RETRY_MS = 15_000;
+const POLL_MS = 30_000;
+const BATCH_SIZE = 200;
+const MAX_PAGES = 50;
+
+export interface SyncStatus {
+  text: string;
+  tone: '' | 'on' | 'err';
+}
+type RowData = SealedRow['data'];
+type CollectionListener = (rows: { id: string; data: RowData }[]) => void;
+/** `settled` is false until the server or an earlier visit has said what exists. */
+type RowListener = (data: RowData, settled: boolean) => void;
+
+export type SyncStore = Awaited<ReturnType<typeof openSyncStore>>;
+
+export async function openSyncStore(remote: Remote, uid: string, showStatus: (status: SyncStatus) => void) {
+  const databaseName = `bt-sync-${uid}`;
+  const db = await openDatabase(databaseName, Object.values(STORES));
+  const rows = new Map(await readAll<StoredRow>(db, STORES.rows));
+  const outbox = new Map(await readAll<SealedRow>(db, STORES.outbox));
+  let lastPull =
+    (await requestResult<string | undefined>(
+      db.transaction(STORES.settings).objectStore(STORES.settings).get(LAST_PULL),
+    )) ?? '';
+  let settled = !!lastPull;
+
+  const collectionListeners = new Map<string, CollectionListener>();
+  const rowListeners = new Map<string, RowListener>();
+  let failed = false;
+  let flushing = false;
+  let flushAgain = false;
+  let pulling = false;
+  let pullAgain = false;
+  let unsubscribe = () => {};
+  let poll: ReturnType<typeof setInterval> | undefined;
+
+  const keyOf = (coll: string, id: string) => `${coll}/${id}`;
+  /** Memory is the truth while the app is open, so a failed device write only costs a re-download. */
+  function onDevice(store: string, change: (s: IDBObjectStore) => void) {
     try {
-      st('rec').put(r, k);
-      st('out').put(out.get(k), k);
-    } catch (e) {}
-    flush();
+      change(db.transaction(store, 'readwrite').objectStore(store));
+    } catch {
+      // storage full, or closing down
+    }
   }
+
+  function updateStatus() {
+    const waiting = outbox.size;
+    if (!navigator.onLine) {
+      const text = waiting
+        ? `Offline · ${waiting} ${plural(waiting, 'change')} waiting`
+        : 'Offline · saved on this device';
+      return showStatus({ text, tone: 'err' });
+    }
+    if (settled && failed) {
+      return showStatus({ text: 'Sync paused — retrying', tone: 'err' });
+    }
+    if (!settled || waiting) {
+      return showStatus({ text: 'Syncing…', tone: failed ? 'err' : waiting ? '' : 'on' });
+    }
+    showStatus({ text: 'Encrypted · synced', tone: 'on' });
+  }
+
+  function announce(coll: string) {
+    const listener = collectionListeners.get(coll);
+    if (listener) {
+      const list = [...rows.values()].filter((r) => r.coll === coll && !r.deleted);
+      listener(list.map(({ id, data }) => ({ id, data })));
+    }
+    for (const [key, onRow] of rowListeners) {
+      if (key.startsWith(`${coll}/`)) {
+        announceRow(key, onRow);
+      }
+    }
+  }
+  function announceRow(key: string, listener: RowListener) {
+    const row = rows.get(key);
+    listener(row && !row.deleted ? row.data : null, settled);
+  }
+  function announceAll() {
+    const names = [...collectionListeners.keys(), ...[...rowListeners.keys()].map((k) => k.split('/')[0]!)];
+    for (const coll of new Set(names)) {
+      announce(coll);
+    }
+  }
+
+  function write(coll: string, id: string, data: RowData, deleted: boolean) {
+    const key = keyOf(coll, id);
+    const change: SealedRow = { coll, id, data, deleted };
+    const row: StoredRow = { ...change, updated_at: rows.get(key)?.updated_at ?? '' };
+    rows.set(key, row);
+    outbox.set(key, change);
+    announce(coll);
+    updateStatus();
+    onDevice(STORES.rows, (s) => s.put(row, key));
+    onDevice(STORES.outbox, (s) => s.put(change, key));
+    void flush();
+  }
+
+  /** Sends the outbox. */
   async function flush() {
     if (flushing) {
-      again = true;
+      flushAgain = true;
       return;
     }
-    if (!out.size || !navigator.onLine) return status();
+    if (!outbox.size || !navigator.onLine) {
+      return updateStatus();
+    }
     flushing = true;
     try {
-      while (out.size && navigator.onLine) {
-        const items = [...out.entries()].slice(0, 200),
-          snap = items.map(([k, v]) => [k, JSON.stringify(v)]);
-        await withTimeout(remote.upsert(items.map(([, v]) => v)), 20000);
-        for (const [k, s] of snap)
-          if (out.has(k) && JSON.stringify(out.get(k)) === s) {
-            out.delete(k);
-            try {
-              st('out').delete(k);
-            } catch (e) {}
+      while (outbox.size && navigator.onLine) {
+        const batch = [...outbox].slice(0, BATCH_SIZE);
+        await withTimeout(remote.upsert(batch.map(([, change]) => change)), REQUEST_TIMEOUT_MS);
+        for (const [key, sent] of batch) {
+          // changed again while it was being sent: keep it for the next round
+          if (outbox.get(key) === sent) {
+            outbox.delete(key);
+            onDevice(STORES.outbox, (s) => s.delete(key));
           }
-        state = '';
+        }
+        failed = false;
       }
       await pull();
-    } catch (e) {
-      state = 'err';
-      setTimeout(flush, 15000);
+    } catch {
+      failed = true;
+      setTimeout(() => void flush(), RETRY_MS);
     } finally {
       flushing = false;
-      status();
-      if (again) {
-        again = false;
-        flush();
+      updateStatus();
+      if (flushAgain) {
+        flushAgain = false;
+        void flush();
       }
     }
   }
+
+  /** Takes in one page of server rows and returns the collections that changed. */
+  function receive(page: StoredRow[]) {
+    const changed = new Set<string>();
+    for (const row of page) {
+      const key = keyOf(row.coll, row.id);
+      if (row.updated_at > lastPull) {
+        lastPull = row.updated_at;
+      }
+      // an unsent change of ours is newer, and a row we already have is not news
+      if (outbox.has(key) || rows.get(key)?.updated_at === row.updated_at) {
+        continue;
+      }
+      const { coll, id, data, updated_at } = row;
+      const stored: StoredRow = { coll, id, data, deleted: !!row.deleted, updated_at };
+      rows.set(key, stored);
+      changed.add(coll);
+      onDevice(STORES.rows, (s) => s.put(stored, key));
+    }
+    onDevice(STORES.settings, (s) => s.put(lastPull, LAST_PULL));
+    return changed;
+  }
+
+  /** Fetches what changed on the server. */
   async function pull() {
     if (pulling) {
       pullAgain = true;
       return;
     }
     if (!navigator.onLine) {
-      emitAll();
-      return;
+      return announceAll();
     }
     pulling = true;
     try {
-      for (let page = 0; page < 50; page++) {
-        const rows = await withTimeout(remote.pull(lastPull), 20000),
-          ch = new Set();
-        for (const r of rows) {
-          const k = K(r.coll, r.id);
-          if (r.updated_at > lastPull) lastPull = r.updated_at;
-          if (out.has(k)) continue;
-          const cur = mem.get(k);
-          if (cur && cur.updated_at === r.updated_at) continue;
-          const v = { coll: r.coll, id: r.id, data: r.data, deleted: !!r.deleted, updated_at: r.updated_at };
-          mem.set(k, v);
-          ch.add(r.coll);
-          try {
-            st('rec').put(v, k);
-          } catch (e) {}
+      for (let page = 0; page < MAX_PAGES; page++) {
+        const received = await withTimeout(remote.pull(lastPull), REQUEST_TIMEOUT_MS);
+        const changed = receive(received);
+        const isLast = received.length < PAGE_SIZE || page === MAX_PAGES - 1;
+        failed = false;
+        if (settled) {
+          changed.forEach(announce);
+        } else if (isLast) {
+          settled = true; // judge what is there only once everything has arrived
+          announceAll();
         }
-        try {
-          st('kv').put(lastPull, 'lastPull');
-        } catch (e) {}
-        const done = rows.length < 1000 || page === 49;
-        state = '';
-        if (ever) for (const c of ch) emit(c);
-        else if (done) {
-          ever = true;
-          emitAll();
-        } // judge what is there only once everything has arrived
-        if (done) break;
+        if (isLast) {
+          break;
+        }
       }
-    } catch (e) {
-      state = 'err';
+    } catch {
+      failed = true;
     } finally {
       pulling = false;
-      status();
+      updateStatus();
       if (pullAgain) {
         pullAgain = false;
-        pull();
+        void pull();
       }
     }
   }
-  function emitAll() {
-    const cs = new Set([...Object.keys(subs), ...Object.keys(dsubs).map((k) => k.split('/')[0])]);
-    for (const c of cs) emit(c);
+
+  function syncNow() {
+    void flush();
+    void pull();
   }
+  function syncIfVisible() {
+    if (document.visibilityState === 'visible') {
+      syncNow();
+    }
+  }
+
   return {
-    async init() {
-      L = await openSyncDatabase('bt-sync-' + uid);
-      for (const [k, v] of await Promise.all([
-        requestResult(L.transaction('rec').objectStore('rec').getAllKeys()),
-        requestResult(L.transaction('rec').objectStore('rec').getAll()),
-      ]).then(([ks, vs]) => ks.map((k, i) => [k, vs[i]])))
-        mem.set(k, v);
-      for (const [k, v] of await Promise.all([
-        requestResult(L.transaction('out').objectStore('out').getAllKeys()),
-        requestResult(L.transaction('out').objectStore('out').getAll()),
-      ]).then(([ks, vs]) => ks.map((k, i) => [k, vs[i]])))
-        out.set(k, v);
-      lastPull = (await requestResult(L.transaction('kv').objectStore('kv').get('lastPull'))) || '';
-      ever = !!lastPull;
+    save: (coll: string, id: string, data: RowData) => write(coll, id, data, false),
+    remove: (coll: string, id: string) => write(coll, id, null, true),
+    onCollection(coll: string, listener: CollectionListener) {
+      collectionListeners.set(coll, listener);
+      announce(coll);
+    },
+    onRow(coll: string, id: string, listener: RowListener) {
+      rowListeners.set(keyOf(coll, id), listener);
+      announceRow(keyOf(coll, id), listener);
     },
     start() {
-      status();
-      flush();
-      pull();
+      updateStatus();
+      syncNow();
       try {
-        unsub = remote.subscribe(() => pull());
-      } catch (e) {}
-      timer = setInterval(() => {
-        if (document.visibilityState === 'visible') {
-          flush();
-          pull();
-        }
-      }, 30000);
+        unsubscribe = remote.subscribe(() => void pull());
+      } catch {
+        // no live updates: polling still catches everything
+      }
+      poll = setInterval(syncIfVisible, POLL_MS);
       addEventListener('online', () => {
-        status();
-        flush();
-        pull();
+        updateStatus();
+        syncNow();
       });
-      addEventListener('offline', status);
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
-          flush();
-          pull();
-        }
-      });
+      addEventListener('offline', updateStatus);
+      document.addEventListener('visibilitychange', syncIfVisible);
     },
+    /** Removes this account's copy from the device. */
     async wipe() {
-      clearInterval(timer);
-      if (unsub)
-        try {
-          unsub();
-        } catch (e) {}
+      clearInterval(poll);
       try {
-        L.close();
-      } catch (e) {}
-      await new Promise((r) => {
-        const q = indexedDB.deleteDatabase('bt-sync-' + uid);
-        q.onsuccess = q.onerror = q.onblocked = () => r();
-      });
-    },
-    doc(p) {
-      const a = parse(p),
-        c = a[a.length - 2],
-        i = a[a.length - 1];
-      return {
-        set: (d) => write(c, i, d, false),
-        delete: () => write(c, i, null, true),
-        onSnapshot(cb) {
-          (dsubs[K(c, i)] = dsubs[K(c, i)] || []).push(cb);
-          const r = mem.get(K(c, i));
-          cb({ exists: !!(r && !r.deleted), data: () => r && r.data, metadata: { fromCache: !ever } });
-        },
-      };
-    },
-    collection(p) {
-      const a = parse(p),
-        c = a[a.length - 1];
-      return {
-        onSnapshot(cb) {
-          (subs[c] = subs[c] || []).push(cb);
-          emit(c);
-        },
-      };
+        unsubscribe();
+      } catch {
+        // already disconnected
+      }
+      db.close();
+      await deleteDatabase(databaseName);
     },
     get pending() {
-      return out.size;
+      return outbox.size;
     },
   };
 }

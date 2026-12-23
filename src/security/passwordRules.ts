@@ -1,8 +1,37 @@
+/* How hard a password is to guess. Everything here runs on the device. */
 import { COMMON_PASSWORDS, WORDS, WORD_SET } from './wordList.ts';
 
-export const KEYBOARD_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', 'poiuytrewq', 'lkjhgfdsa', 'mnbvcxz'];
+export const MIN_LENGTH = 12;
+const SUGGESTED_WORDS = 6;
 
-export const LOOKALIKES = {
+const KEYBOARD_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', 'poiuytrewq', 'lkjhgfdsa', 'mnbvcxz'];
+const KEYBOARD_PATTERNS = [...KEYBOARD_ROWS, 'qazwsxedc', 'qwertzuiop', 'azertyuiop'];
+const KEYBOARD_RUNS = [
+  ...KEYBOARD_PATTERNS.flatMap((row) => [
+    row.slice(0, 4),
+    ...[...row].map((_, i) => row.slice(i, i + 5)).filter((run) => run.length === 5),
+  ]),
+  '1qaz',
+  '2wsx',
+  '3edc',
+  '1q2w',
+  'q1w2',
+];
+const BANNED_WORDS = [
+  'password',
+  'passphrase',
+  'passwort',
+  'passcode',
+  'letmein',
+  'iloveyou',
+  'trustno',
+  'changeme',
+  'welcome',
+  'qazwsx',
+  'correcthorsebattery',
+];
+
+const LOOKALIKES: Record<string, string> = {
   '@': 'a',
   '4': 'a',
   '8': 'b',
@@ -14,117 +43,148 @@ export const LOOKALIKES = {
   '5': 's',
   '7': 't',
 };
+const undoLookalikes = (text: string) => text.replace(/[@48310!$57]/g, (c) => LOOKALIKES[c]!);
 
-/* Rough guessing difficulty in bits, on the low side: known words, your email, runs, years and repeats count for little. */
-export function estimateBits(s, mine = []) {
-  const t = s.toLowerCase(),
-    n = t.replace(/[@48310!$57]/g, (c) => LOOKALIKES[c]),
-    known = [...COMMON_PASSWORDS, ...mine.filter((m) => m.length > 1).map((m) => m.toLowerCase())].sort(
-      (a, b) => b.length - a.length,
-    ),
-    seen = new Set();
-  let b = 0,
-    i = 0;
-  const run = (i) => {
-    let k = 1;
-    const d = t.charCodeAt(i + 1) - t.charCodeAt(i);
-    if (Math.abs(d) <= 1) while (i + k < t.length && t.charCodeAt(i + k) - t.charCodeAt(i + k - 1) === d) k++;
-    for (const r of KEYBOARD_ROWS) {
-      let j = 3;
-      while (i + j <= t.length && r.includes(t.slice(i, i + j))) j++;
-      k = Math.max(k, j - 1);
+/** Length of the run (abcd, 4321, aaaa, qwer) starting here, or 0. */
+function runLength(text: string, start: number) {
+  const step = text.charCodeAt(start + 1) - text.charCodeAt(start);
+  let length = 1;
+  if (Math.abs(step) <= 1) {
+    while (
+      start + length < text.length &&
+      text.charCodeAt(start + length) - text.charCodeAt(start + length - 1) === step
+    ) {
+      length++;
     }
-    return k > 2 ? k : 0;
-  };
-  while (i < t.length) {
-    let len = 1,
-      bits;
-    const c = t[i],
-      x = (t.slice(i).match(/^[a-z]+/) || [''])[0],
-      r = run(i),
-      w =
-        WORD_SET.has(x) && !COMMON_PASSWORDS.includes(x)
-          ? null
-          : known.find((w) => t.startsWith(w, i) || n.startsWith(w, i));
-    if (w) {
-      len = w.length;
-      bits = 5;
-    } else if (WORD_SET.has(x)) {
-      len = x.length;
-      bits = Math.log2(WORDS.length);
-    } else if (r) {
-      len = r;
-      bits = 4 + Math.log2(r);
-    } else if (/^(19|20)\d\d/.test(t.slice(i))) {
-      len = 4;
-      bits = 5;
-    } else if (x) {
-      len = x.length;
-      bits = /[^aeiouy]{5}/.test(x) ? len * 4 : Math.min(len * 4.7, 12 + len * 0.7);
-    } else bits = /\d/.test(c) ? 3.3 : /[\s.,_-]/.test(c) ? 2 : 5;
-    if (/[A-Z]/.test(s.slice(i, i + len))) bits += 1;
-    const k = t.slice(i, i + len);
-    b += seen.has(k) ? Math.min(bits, 0.5) : bits;
-    seen.add(k);
-    i += len;
   }
-  return b;
+  for (const row of KEYBOARD_ROWS) {
+    let end = 3;
+    while (start + end <= text.length && row.includes(text.slice(start, start + end))) {
+      end++;
+    }
+    length = Math.max(length, end - 1);
+  }
+  return length > 2 ? length : 0;
 }
 
-export const BANNED_WORDS =
-  'password passphrase passwort passcode letmein iloveyou trustno changeme welcome qazwsx correcthorsebattery'.split(
-    ' ',
-  );
+/** Rough guessing difficulty in bits, on the low side: known words, your email, runs, years and repeats count
+    for little. */
+export function estimateBits(password: string, personal: string[] = []) {
+  const text = password.toLowerCase();
+  const plain = undoLookalikes(text);
+  const known = [
+    ...COMMON_PASSWORDS,
+    ...personal.filter((p) => p.length > 1).map((p) => p.toLowerCase()),
+  ].sort((a, b) => b.length - a.length);
 
-export const KEY_PATTERNS = [...KEYBOARD_ROWS, 'qazwsxedc', 'qwertzuiop', 'azertyuiop'];
-
-export const KEYBOARD_RUNS = new Set(
-  KEY_PATTERNS.flatMap((r) => [
-    r.slice(0, 4),
-    ...[...r].map((_, i) => r.slice(i, i + 5)).filter((x) => x.length === 5),
-  ]).concat('1qaz', '2wsx', '3edc', '1q2w', 'q1w2'),
-);
-
-/* what is wrong with a new password or passphrase, or '' if it may be used. Length and guessability, not forced symbols: those only produce Password1! */
-export function passwordProblem(v, mine = []) {
-  const t = v.toLowerCase(),
-    flat = t.replace(/[^a-z0-9]/g, ''),
-    az = t.replace(/[^a-z]/g, ''),
-    un = t.replace(/[@48310!$57]/g, (c) => LOOKALIKES[c]).replace(/[^a-z]/g, '');
-  if (v.length < 12) return 'Use at least 12 characters.';
-  if (
-    BANNED_WORDS.some((w) => az.includes(w) || un.includes(w)) ||
-    COMMON_PASSWORDS.includes(az) ||
-    COMMON_PASSWORDS.includes(flat)
-  )
-    return 'That is based on a common password, which is guessed first.';
-  if (mine.some((m) => m.length > 3 && t.includes(m.toLowerCase())))
-    return 'Leave your email or name out of it.';
-  if ([...KEYBOARD_RUNS].some((r) => t.includes(r))) return 'Avoid keyboard runs like qwer or asdf.';
-  for (let i = 0, k = 1, d = 0; i < t.length - 1; i++) {
-    const s = t.charCodeAt(i + 1) - t.charCodeAt(i),
-      same = /[a-z]/.test(t[i]) ? /[a-z]/.test(t[i + 1]) : /\d/.test(t[i]) && /\d/.test(t[i + 1]);
-    k = Math.abs(s) === 1 && same ? (s === d ? k + 1 : 2) : 1;
-    d = s;
-    if (k >= (/\d/.test(t[i]) || t.slice(i - 2, i + 2) === 'abcd' ? 4 : 5))
-      return 'Avoid sequences like 1234 or abcd.';
+  /** The next recognisable piece: its length and what it is worth. */
+  function pieceAt(i: number): [length: number, bits: number] {
+    const letters = /^[a-z]+/.exec(text.slice(i))?.[0] ?? '';
+    const isWord = WORD_SET.has(letters);
+    const guess =
+      isWord && !COMMON_PASSWORDS.includes(letters)
+        ? undefined
+        : known.find((w) => text.startsWith(w, i) || plain.startsWith(w, i));
+    if (guess) {
+      return [guess.length, 5];
+    }
+    if (isWord) {
+      return [letters.length, Math.log2(WORDS.length)];
+    }
+    const run = runLength(text, i);
+    if (run) {
+      return [run, 4 + Math.log2(run)];
+    }
+    if (/^(19|20)\d\d/.test(text.slice(i))) {
+      return [4, 5];
+    }
+    if (letters) {
+      const { length } = letters;
+      const looksRandom = /[^aeiouy]{5}/.test(letters);
+      return [length, looksRandom ? length * 4 : Math.min(length * 4.7, 12 + length * 0.7)];
+    }
+    const character = text[i]!;
+    return [1, /\d/.test(character) ? 3.3 : /[\s.,_-]/.test(character) ? 2 : 5];
   }
-  if (/(.)\1{3}/.test(t)) return 'Avoid repeating the same character.';
-  return strengthLevel(estimateBits(v, mine)) < 3
+
+  const seen = new Set<string>();
+  let total = 0;
+  for (let i = 0; i < text.length;) {
+    const [length, worth] = pieceAt(i);
+    const bits = worth + (/[A-Z]/.test(password.slice(i, i + length)) ? 1 : 0);
+    const piece = text.slice(i, i + length);
+    total += seen.has(piece) ? Math.min(bits, 0.5) : bits;
+    seen.add(piece);
+    i += length;
+  }
+  return total;
+}
+
+/** 1 weak, 2 fair, 3 good, 4 strong. */
+export const strengthLevel = (bits: number) => (bits < 28 ? 1 : bits < 42 ? 2 : bits < 55 ? 3 : 4);
+const GOOD = 3;
+
+/** abcd, 1234, 4321: four digits, or five letters unless it is abcd itself. */
+function hasSequence(text: string) {
+  const sameKind = (a: string, b: string) => [/[a-z]/, /\d/].some((kind) => kind.test(a) && kind.test(b));
+  let length = 1;
+  let lastStep = 0;
+  for (let i = 0; i < text.length - 1; i++) {
+    const step = text.charCodeAt(i + 1) - text.charCodeAt(i);
+    const continues = Math.abs(step) === 1 && sameKind(text[i]!, text[i + 1]!);
+    length = continues ? (step === lastStep ? length + 1 : 2) : 1;
+    lastStep = step;
+    const limit = /\d/.test(text[i]!) || text.slice(i - 2, i + 2) === 'abcd' ? 4 : 5;
+    if (length >= limit) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** What is wrong with a new password or passphrase, or '' if it may be used. Judged by length and guessability,
+    not forced symbols: those only produce Password1! */
+export function passwordProblem(password: string, personal: string[] = []) {
+  const text = password.toLowerCase();
+  const lettersAndDigits = text.replace(/[^a-z0-9]/g, '');
+  const letters = text.replace(/[^a-z]/g, '');
+  const plainLetters = undoLookalikes(text).replace(/[^a-z]/g, '');
+  if (password.length < MIN_LENGTH) {
+    return `Use at least ${MIN_LENGTH} characters.`;
+  }
+  if (
+    BANNED_WORDS.some((w) => letters.includes(w) || plainLetters.includes(w)) ||
+    COMMON_PASSWORDS.includes(letters) ||
+    COMMON_PASSWORDS.includes(lettersAndDigits)
+  ) {
+    return 'That is based on a common password, which is guessed first.';
+  }
+  if (personal.some((p) => p.length > 3 && text.includes(p.toLowerCase()))) {
+    return 'Leave your email or name out of it.';
+  }
+  if (KEYBOARD_RUNS.some((run) => text.includes(run))) {
+    return 'Avoid keyboard runs like qwer or asdf.';
+  }
+  if (hasSequence(text)) {
+    return 'Avoid sequences like 1234 or abcd.';
+  }
+  if (/(.)\1{3}/.test(text)) {
+    return 'Avoid repeating the same character.';
+  }
+  return strengthLevel(estimateBits(password, personal)) < GOOD
     ? 'Still easy to guess. Add another random word or two.'
     : '';
 }
 
-export const strengthLevel = (b) => (b < 28 ? 1 : b < 42 ? 2 : b < 55 ? 3 : 4);
-
 export function suggestPassphrase() {
-  const lim = 65536 - (65536 % WORDS.length),
-    a = new Uint16Array(1),
-    o = [];
-  while (o.length < 6) {
-    crypto.getRandomValues(a);
-    const w = WORDS[a[0] % WORDS.length];
-    if (a[0] < lim && !o.includes(w)) o.push(w);
+  const picked = new Set<string>();
+  const random = new Uint16Array(1);
+  const fairLimit = 65536 - (65536 % WORDS.length); // above it, early words would come up more often
+  while (picked.size < SUGGESTED_WORDS) {
+    crypto.getRandomValues(random);
+    if (random[0]! < fairLimit) {
+      picked.add(WORDS[random[0]! % WORDS.length]!);
+    }
   }
-  return o.join('-');
+  return [...picked].join('-');
 }

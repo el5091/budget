@@ -1,0 +1,35 @@
+import { $, $input } from './dom.ts';
+import { toNumber } from './numbers.ts';
+
+export const textOf = (selector: string) => $input(selector).value.trim();
+export const numberOf = (selector: string) => toNumber($input(selector).value);
+export function clearInputs(...selectors: string[]) {
+  for (const selector of selectors) {
+    $input(selector).value = '';
+  }
+}
+
+/** Runs `action` instead of sending the form anywhere. Our own messages replace the browser's. */
+export function onSubmit(selector: string, action: () => unknown) {
+  const form = $<HTMLFormElement>(selector);
+  form.noValidate = true;
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    void action();
+  });
+}
+
+/** Disables a button and shows progress on it while something runs. */
+export async function whileBusy(button: HTMLButtonElement, progress: string, action: () => Promise<void>) {
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = progress;
+  try {
+    await action();
+  } finally {
+    button.disabled = false;
+    if (button.textContent === progress) {
+      button.textContent = label;
+    }
+  }
+}

@@ -1,28 +1,69 @@
-import { $ } from '../lib/dom.ts';
+/* The Add window and its tabs. */
+import { $, $$, $dialog, closest } from '../lib/dom.ts';
+import { onLockScreen } from './lockScreen.ts';
 
-export function openAddDialog(t) {
-  document.querySelector(`.tabs button[data-t="${t}"]`).click();
-  const d = $('#add');
-  if (!d.open) d.showModal();
-  if (matchMedia('(pointer:fine)').matches)
-    $({ exp: '#e-desc', pay: '#p-src', owed: '#o-who', acct: '#a-name', hold: '#h-sym' }[t]).focus();
-}
+/** The first box of each tab. */
+const FIRST_FIELD = {
+  exp: '#e-desc',
+  pay: '#p-src',
+  owed: '#o-who',
+  acct: '#a-name',
+  hold: '#h-sym',
+} as const;
+export type AddTab = keyof typeof FIRST_FIELD;
 
-export const showAddError = (m) => {
-  $('#add-e').textContent = m;
+export const isAddOpen = () => $dialog('#add').open;
+export const closeAddDialog = () => $dialog('#add').close();
+export const showAddError = (message: string) => {
+  $('#add-e').textContent = message;
 };
 
+function showTab(tab: string) {
+  for (const button of $$('.tabs button')) {
+    button.setAttribute('aria-selected', String(button.dataset.t === tab));
+  }
+  for (const form of $$('.frm')) {
+    form.classList.toggle('on', form.id === `f-${tab}`);
+  }
+  showAddError('');
+}
+export function openAddDialog(tab: AddTab) {
+  showTab(tab);
+  if (!isAddOpen()) {
+    $dialog('#add').showModal();
+  }
+  if (matchMedia('(pointer:fine)').matches) {
+    $(FIRST_FIELD[tab]).focus();
+  }
+}
+
 export function initAddDialog() {
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-add]');
-    if (b) openAddDialog(b.dataset.add);
-  });
-  $('#add-x').onclick = () => $('#add').close();
-  $('#add').addEventListener('mousedown', (e) => {
-    if (e.target === $('#add')) {
-      const r = $('#add').getBoundingClientRect();
-      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
-        $('#add').close();
+  const dialog = $dialog('#add');
+  for (const button of $$('.tabs button')) {
+    button.addEventListener('click', () => showTab(button.dataset.t!));
+  }
+  document.addEventListener('click', (event) => {
+    const button = closest(event, '[data-add]');
+    if (button) {
+      openAddDialog(button.dataset.add as AddTab);
     }
+  });
+  $('#add-x').addEventListener('click', closeAddDialog);
+  dialog.addEventListener('mousedown', (event) => {
+    const box = dialog.getBoundingClientRect();
+    const isInside =
+      event.clientX >= box.left &&
+      event.clientX <= box.right &&
+      event.clientY >= box.top &&
+      event.clientY <= box.bottom;
+    if (event.target === dialog && !isInside) {
+      closeAddDialog();
+    }
+  });
+  onLockScreen(() => {
+    for (const input of $$<HTMLInputElement>('#add input:not([type=date], [type=checkbox])')) {
+      input.value = '';
+    }
+    $('#e-hint').textContent = '';
   });
 }

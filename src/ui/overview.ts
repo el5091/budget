@@ -1,52 +1,57 @@
-import { shortDate } from '../lib/dates.ts';
-import { $, esc, setHtml } from '../lib/dom.ts';
-import { money, moneyWhole } from '../lib/format.ts';
-import { BUCKETS, CATEGORY_BY_KEY } from '../model/buckets.ts';
+/* Overview: the month in numbers, buckets at a glance, and the latest entries. */
+import { monthName, yearOf } from '../lib/dates.ts';
+import { $, setHtml } from '../lib/dom.ts';
+import { balanceWhole, money, moneyWhole } from '../lib/format.ts';
+import { viewedMonthExpenses } from '../model/balances.ts';
+import type { MonthStats } from '../model/balances.ts';
+import { BUCKETS, categoryInfo, chip } from '../model/buckets.ts';
 import { getTargets, targetAmount } from '../model/targets.ts';
-import { inViewedMonth } from '../state/clock.ts';
-import { records } from '../state/records.ts';
+import { clock } from '../state/clock.ts';
+import { recentRow } from './activity.ts';
+import type { RecentEntry } from './activity.ts';
+import { refTo } from './entryRow.ts';
+import { setAside } from './trends.ts';
 
-/* overview: buckets at a glance, latest entries */
-export function drawOverview(M) {
-  const T = getTargets();
-  setHtml(
-    $('#ov-b'),
-    BUCKETS.map((c) => {
-      const v = M.by[c.k],
-        t = targetAmount(T, c.k, M.n),
-        over = t > 0 && v > t && (c.k === 'needs' || c.k === 'wants');
-      return `<div class="ob"><div><span class="chip"><i style="background:${c.c}"></i>${c.n}</span><span><b class="num${over ? ' neg' : ''}">${moneyWhole(v)}</b>${t ? ` <span class="mute">of ${moneyWhole(t)}</span>` : ''}</span></div><div class="trk"><div class="f" style="background:${c.c};width:${t ? Math.min(100, (v / t) * 100) : v ? 100 : 0}%"></div></div></div>`;
-    }).join(''),
-  );
-  const R = [
-    ...M.P.map((p) => ({
-      k: 'pay',
-      id: p.id,
-      d: p.date,
-      n: p.src || 'Paycheck',
-      s: 'Paycheck',
-      a: '+' + money(p.net),
-    })),
-    ...records.exp
-      .filter((e) => inViewedMonth(e.date))
-      .map((e) => ({
-        k: 'exp',
-        id: e.id,
-        d: e.date,
-        n: e.desc,
-        s: (CATEGORY_BY_KEY[e.cat] || BUCKETS[0]).n,
-        a: money(e.amt),
-      })),
-  ]
-    .sort((x, y) => y.d.localeCompare(x.d))
-    .slice(0, 6);
-  setHtml(
-    $('#ov-r'),
-    R.length
-      ? R.map(
-          (r) =>
-            `<div class="rc" data-ed="${r.k}:${esc(r.id)}"><span><b>${esc(r.n)}</b><small>${shortDate(r.d)} · ${esc(r.s)}</small></span><span class="num">${r.a}</span></div>`,
-        ).join('')
-      : '<p class="mute">Nothing logged this month.</p>',
-  );
+const RECENT = 6;
+
+export function drawMonthSummary(stats: MonthStats) {
+  const year = yearOf(clock.month);
+  $('#mlabel').innerHTML =
+    `${monthName(clock.month)} <span class="yl">${year}</span><span class="ys">’${year.slice(2)}</span>`;
+  const left = stats.net - stats.spent;
+  $('#k-net').textContent = moneyWhole(stats.net);
+  $('#k-sp').textContent = moneyWhole(stats.spent);
+  $('#k-left').textContent = balanceWhole(left);
+  $('#k-left').className = `num${left < 0 ? ' neg' : ''}`;
+  $('#k-rate').textContent = stats.net ? `${Math.round((setAside(stats) / stats.net) * 100)}%` : '—';
+}
+
+export function drawOverview(stats: MonthStats) {
+  const targets = getTargets();
+  const bars = BUCKETS.map(({ key, name, color, accountType }) => {
+    const spent = stats.byBucket[key];
+    const target = targetAmount(targets, key, stats.net);
+    const isOver = target > 0 && spent > target && !accountType;
+    const width = target ? Math.min(100, (spent / target) * 100) : spent ? 100 : 0;
+    const of = target ? ` <span class="mute">of ${moneyWhole(target)}</span>` : '';
+    return `<div class="ob"><div>${chip(color, name)}<span><b class="num${isOver ? ' neg' : ''}">${moneyWhole(spent)}</b>${of}</span></div><div class="trk"><div class="f" style="background:${color};width:${width}%"></div></div></div>`;
+  });
+  setHtml($('#ov-b'), bars.join(''));
+
+  const paychecks = stats.paychecks.map((p): RecentEntry => ({
+    ref: refTo('pay', p),
+    date: p.date,
+    name: p.src || 'Paycheck',
+    kind: 'Paycheck',
+    amount: `+${money(p.net)}`,
+  }));
+  const expenses = viewedMonthExpenses().map((e): RecentEntry => ({
+    ref: refTo('exp', e),
+    date: e.date,
+    name: e.desc,
+    kind: categoryInfo(e.cat).name,
+    amount: money(e.amt),
+  }));
+  const recent = [...paychecks, ...expenses].sort((a, b) => b.date.localeCompare(a.date)).slice(0, RECENT);
+  setHtml($('#ov-r'), recent.map(recentRow).join('') || '<p class="mute">Nothing logged this month.</p>');
 }

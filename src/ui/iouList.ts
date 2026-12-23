@@ -1,40 +1,68 @@
+/* Owed to me. */
 import { shortDate } from '../lib/dates.ts';
-import { $, esc, setHtml } from '../lib/dom.ts';
-import { money } from '../lib/format.ts';
+import { $, $$, accountOptions, esc, find, setHtml } from '../lib/dom.ts';
+import { money, plural } from '../lib/format.ts';
 import { sumBy } from '../lib/numbers.ts';
-import { isLiability } from '../model/accountTypes.ts';
-import { accountName, defaultAccountId } from '../model/balances.ts';
-import { daysSince } from '../state/clock.ts';
-import { records } from '../state/records.ts';
+import { accountName, assetAccounts, defaultAccountId } from '../model/balances.ts';
+import type { Iou } from '../model/types.ts';
+import { clock, daysSince } from '../state/clock.ts';
+import { findRecord, records, saveRecord } from '../state/records.ts';
+import { deleteCell, emptyRow, refTo } from './entryRow.ts';
+import { toast } from './toast.ts';
+
+const OLD_AFTER_DAYS = 30;
+const depositSelectId = (iou: Iou) => `rto-${iou.id}`;
+
+function ageText(iou: Iou) {
+  const days = iou.date ? daysSince(iou.date) : 0;
+  return days <= 0 ? 'Today' : `${days} ${plural(days, 'day')}`;
+}
+function rowHtml(iou: Iou, accounts: string) {
+  const ref = refTo('owed', iou);
+  const deposit = accounts
+    ? `<select id="${esc(depositSelectId(iou))}" aria-label="Deposit into">${accounts}</select>`
+    : '';
+  const action = iou.paid
+    ? `Repaid ${shortDate(iou.paidDate)}${iou.to ? ` → ${esc(accountName(iou.to))}` : ''}`
+    : `<span style="display:inline-flex;gap:6px;flex-wrap:wrap">${deposit}<button data-rep="${esc(iou.id)}">Mark repaid</button></span>`;
+  return `<tr class="${iou.paid ? 'paid' : ''}" data-ed="${ref}"><td class="a"><b>${esc(iou.who)}</b></td><td class="m">${esc(iou.note)}</td><td class="r b"><b>${money(iou.amt)}</b></td><td class="m">${iou.paid ? '' : ageText(iou)}</td><td class="w">${action}</td>${deleteCell(ref)}</tr>`;
+}
 
 export function drawIous() {
-  const keep = {};
-  document.querySelectorAll('#ot select').forEach((x) => (keep[x.id] = x.value));
-  const R = [...records.owed].sort(
-    (a, b) => (a.paid ? 1 : 0) - (b.paid ? 1 : 0) || String(a.date).localeCompare(String(b.date)),
+  const sorted = [...records.owed].sort(
+    (a, b) => Number(a.paid) - Number(b.paid) || a.date.localeCompare(b.date),
   );
-  const op = R.filter((o) => !o.paid);
-  $('#o-tot').textContent = money(sumBy(op, 'amt'));
-  const old = op.filter((o) => o.date && daysSince(o.date) > 30);
-  $('#o-sub').textContent = op.length
-    ? `${op.length} open${old.length ? ` · ${old.length} older than 30 days` : ''} · tap one to edit`
+  const open = sorted.filter((o) => !o.paid);
+  const old = open.filter((o) => o.date && daysSince(o.date) > OLD_AFTER_DAYS);
+  $('#o-tot').textContent = money(sumBy(open, (o) => o.amt));
+  $('#o-sub').textContent = open.length
+    ? `${open.length} open${old.length ? ` · ${old.length} older than ${OLD_AFTER_DAYS} days` : ''} · tap one to edit`
     : 'Nobody owes you anything.';
-  const A = records.acct.filter((a) => !isLiability(a)),
-    dch = defaultAccountId(),
-    opts = A.map(
-      (a) => `<option value="${esc(a.id)}"${a.id === dch ? ' selected' : ''}>${esc(a.name)}</option>`,
-    ).join('');
+
+  // redrawing must not undo an account someone just picked
+  const picked = $$<HTMLSelectElement>('#ot select')
+    .filter((s) => !s.selectedOptions[0]?.defaultSelected)
+    .map((s) => [s.id, s.value] as const);
+  const accounts = accountOptions(assetAccounts(), defaultAccountId());
   setHtml(
     $('#ot'),
-    R.length
-      ? R.map((o) => {
-          const d = o.date ? daysSince(o.date) : 0;
-          return `<tr class="${o.paid ? 'paid' : ''}" data-ed="owed:${esc(o.id)}"><td class="a"><b>${esc(o.who)}</b></td><td class="m">${esc(o.note)}</td><td class="r b"><b>${money(o.amt)}</b></td><td class="m">${o.paid ? '' : d <= 0 ? 'Today' : d + ' days'}</td><td class="w">${o.paid ? `Repaid ${shortDate(o.paidDate)}${o.to ? ' → ' + esc(accountName(o.to)) : ''}` : `<span style="display:inline-flex;gap:6px;flex-wrap:wrap">${A.length ? `<select id="rto-${esc(o.id)}" aria-label="Deposit into">${opts}</select>` : ''}<button data-rep="${esc(o.id)}">Mark repaid</button></span>`}</td><td class="r z"><button class="x" data-del="owed:${esc(o.id)}" aria-label="Delete">×</button></td><td class="br"></td></tr>`;
-        }).join('')
-      : `<tr><td colspan="6" class="mute">Lent someone money? Tap Add IOU to track it.</td></tr>`,
+    sorted.map((o) => rowHtml(o, accounts)).join('') ||
+      emptyRow(6, 'Lent someone money? Tap Add IOU to track it.'),
   );
-  for (const [id, v] of Object.entries(keep)) {
-    const x = document.getElementById(id);
-    if (x && [...x.options].some((o) => o.value === v)) x.value = v;
+  for (const [id, value] of picked) {
+    const select = document.getElementById(id) as HTMLSelectElement | null;
+    if (select && [...select.options].some((o) => o.value === value)) {
+      select.value = value;
+    }
   }
+}
+
+export function markRepaid(id: string) {
+  const iou = findRecord('owed', id);
+  if (!iou) {
+    return;
+  }
+  const to = find<HTMLSelectElement>(`#${CSS.escape(depositSelectId(iou))}`)?.value ?? '';
+  void saveRecord('owed', { ...iou, paid: true, paidDate: clock.today, to });
+  toast(`${iou.who} paid you back ${money(iou.amt)}`, () => saveRecord('owed', iou));
 }

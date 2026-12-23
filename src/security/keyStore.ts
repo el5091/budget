@@ -1,66 +1,40 @@
-import { writeLocal } from '../lib/deviceStorage.ts';
-import { session } from '../state/session.ts';
+/* Keys kept on this device: a copy of the wrapped key, in case the server's goes missing, and, if the person
+   chose to stay unlocked, the data key in a form the browser will use but never reveal. */
+import { openDatabase, requestResult } from '../lib/indexedDb.ts';
+import { readLocalJson, removeLocal, writeLocal } from '../lib/deviceStorage.ts';
+import { session, userId } from '../state/session.ts';
+import { keyIdOf } from './crypto.ts';
+import type { KeyRecord } from './crypto.ts';
 
-// the wrapped key is also kept on this device, in case the server's copy goes missing
-export const keyIdOf = (m) => m && (m.kid || m.salt);
+const DATABASE = 'bt-keys';
+const STORE = 'k';
 
-export const keyRecordCopyName = () => 'bt-vault:' + session.userId;
+const copyName = () => `bt-vault:${userId()}`;
+export const keepKeyRecordCopy = (record: KeyRecord) => writeLocal(copyName(), JSON.stringify(record));
+export const readKeyRecordCopy = () => readLocalJson<KeyRecord>(copyName());
+export const removeKeyRecordCopy = () => removeLocal(copyName());
 
-export async function saveKeyRecord(m) {
-  session.keyRecord = m;
-  session.unlockedKeyId = keyIdOf(m);
-  writeLocal(keyRecordCopyName(), JSON.stringify(m));
-  await session.db.doc(`${session.base}/vault/meta`).set(m);
+export const KEY_RECORD = { collection: 'vault', id: 'meta' } as const;
+export function saveKeyRecord(record: KeyRecord) {
+  session.keyRecord = record;
+  keepKeyRecordCopy(record);
+  session.store?.save(KEY_RECORD.collection, KEY_RECORD.id, record);
 }
 
-export const openKeyDatabase = () =>
-  new Promise((res, rej) => {
-    const r = indexedDB.open('bt-keys', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('k');
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
-  });
+const devicePrefix = () => `bt:${userId()}:`;
+const rememberedName = () => devicePrefix() + keyIdOf(session.keyRecord);
 
-export async function readDeviceKey(n) {
+async function withKeys<T>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => IDBRequest<T>) {
   try {
-    const d = await openKeyDatabase();
-    return await new Promise((r) => {
-      const q = d.transaction('k').objectStore('k').get(n);
-      q.onsuccess = () => r(q.result || null);
-      q.onerror = () => r(null);
-    });
-  } catch (e) {
-    return null;
+    const db = await openDatabase(DATABASE, [STORE]);
+    return await requestResult(use(db.transaction(STORE, mode).objectStore(STORE)));
+  } catch {
+    return null; // storage refused: the app simply asks for the passphrase next time
   }
 }
-
-export async function saveDeviceKey(n, v) {
-  try {
-    const d = await openKeyDatabase();
-    d.transaction('k', 'readwrite').objectStore('k').put(v, n);
-  } catch (e) {}
-}
-
-export async function deleteDeviceKey(n) {
-  try {
-    const d = await openKeyDatabase();
-    d.transaction('k', 'readwrite').objectStore('k').delete(n);
-  } catch (e) {}
-}
-
-export async function wipeDeviceKeys() {
-  try {
-    const d = await openKeyDatabase();
-    await new Promise((r) => {
-      const t = d.transaction('k', 'readwrite'),
-        s = t.objectStore('k'),
-        q = s.getAllKeys();
-      q.onsuccess = () => {
-        for (const n of q.result) if (String(n).startsWith(`bt:${session.userId}:`)) s.delete(n);
-      };
-      t.oncomplete = t.onerror = t.onabort = () => r();
-    });
-  } catch (e) {}
-}
-
-export const rememberedKeyName = () => `bt:${session.userId}:${keyIdOf(session.keyRecord)}`;
+export const readDeviceKey = () =>
+  withKeys<CryptoKey | undefined>('readonly', (s) => s.get(rememberedName()));
+export const saveDeviceKey = (key: CryptoKey) => withKeys('readwrite', (s) => s.put(key, rememberedName()));
+/** Every key of this account, whichever passphrase it came from. */
+export const wipeDeviceKeys = () =>
+  withKeys('readwrite', (s) => s.delete(IDBKeyRange.bound(devicePrefix(), `${devicePrefix()}\uffff`)));

@@ -1,43 +1,48 @@
-import { $ } from '../lib/dom.ts';
-import { updateStrength } from './passwordStrength.ts';
+/* A show/hide eye on every password box. It hides again whenever the box goes away. */
+import { $, $$ } from '../lib/dom.ts';
 
-/* show/hide eye on every password box; hides again whenever the box goes away */
-export function setPasswordVisible(b, show) {
-  const i = b.previousElementSibling;
-  i.type = show ? 'text' : 'password';
-  b.setAttribute('aria-pressed', show);
-  b.setAttribute('aria-label', (show ? 'Hide ' : 'Show ') + b.dataset.n);
-  b.dataset.tip = b.getAttribute('aria-label');
+const EYE =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="sl" d="M4 4l16 16"/></svg>';
+
+const eyes = new Map<HTMLInputElement, { button: HTMLButtonElement; name: string }>();
+
+export function setPasswordVisible(input: HTMLInputElement, visible: boolean) {
+  const { button, name } = eyes.get(input)!;
+  const label = `${visible ? 'Hide' : 'Show'} ${name}`;
+  input.type = visible ? 'text' : 'password';
+  button.setAttribute('aria-pressed', String(visible));
+  button.setAttribute('aria-label', label);
+  button.dataset.tip = label;
+  input.dispatchEvent(new Event('visibility'));
+}
+export function hideAllPasswords() {
+  for (const input of eyes.keys()) {
+    setPasswordVisible(input, false);
+  }
 }
 
-export function hideAllPasswords() {
-  for (const b of document.querySelectorAll('.eye')) setPasswordVisible(b, false);
+function addEye(input: HTMLInputElement) {
+  input.setAttribute('aria-label', input.parentElement!.textContent.trim());
+  input.spellcheck = false;
+  input.setAttribute('autocapitalize', 'off');
+  input.setAttribute('autocorrect', 'off');
+  const box = document.createElement('span');
+  box.className = 'pw';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'eye';
+  button.innerHTML = EYE;
+  input.replaceWith(box);
+  box.append(input, button);
+  eyes.set(input, { button, name: input.id === 'au-p' ? 'password' : 'passphrase' });
+  setPasswordVisible(input, false);
+  button.addEventListener('mousedown', (e) => e.preventDefault()); // keep the cursor in the box
+  button.addEventListener('click', () => setPasswordVisible(input, input.type === 'password'));
 }
 
 export function initPasswordToggle() {
-  for (const i of document.querySelectorAll('input[type=password]')) {
-    const name = i.parentElement.textContent.trim(),
-      w = document.createElement('span'),
-      b = document.createElement('button');
-    i.setAttribute('aria-label', name);
-    i.spellcheck = false;
-    i.setAttribute('autocapitalize', 'off');
-    i.setAttribute('autocorrect', 'off');
-    w.className = 'pw';
-    i.replaceWith(w);
-    b.type = 'button';
-    b.className = 'eye';
-    b.dataset.n = i.id === 'au-p' ? 'password' : 'passphrase';
-    b.innerHTML =
-      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="sl" d="M4 4l16 16"/></svg>';
-    w.append(i, b);
-    setPasswordVisible(b, false);
-    b.onmousedown = (e) => e.preventDefault();
-    b.onclick = (e) => {
-      e.preventDefault();
-      setPasswordVisible(b, i.type === 'password');
-      updateStrength();
-    };
+  $$<HTMLInputElement>('input[type=password]').forEach(addEye);
+  for (const dialog of ['#cp', '#bk']) {
+    $(dialog).addEventListener('close', hideAllPasswords);
   }
-  for (const d of ['#cp', '#bk']) $(d).addEventListener('close', hideAllPasswords);
 }

@@ -1,9 +1,2 @@
-export const screen = {
-  lockMode: 'wait',
-  authMode: 'in',
-  setupOffered: false,
-  setup: null,
-  editing: null,
-  paydayKey: '',
-};
+/** What each chart shows: months for trends, days for investments. */
 export const chartRange = { trends: 6, investments: 7 };

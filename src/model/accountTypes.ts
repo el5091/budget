@@ -1,20 +1,35 @@
-export const ACCOUNT_TYPES = {
-  checking: ['Checking', 'var(--ink)'],
-  savings: ['Savings', 'var(--g)'],
-  invest: ['Investment', 'var(--v)'],
-  cash: ['Cash', 'var(--vt)'],
-  credit: ['Credit card', 'var(--v)'],
-  loan: ['Loan', 'var(--v)'],
-  other: ['Other', 'var(--mute)'],
-};
+import { optionHtml } from '../lib/dom.ts';
+import type { Account, AccountType } from './types.ts';
 
-export const LIABILITY_TYPES = new Set(['credit', 'loan']);
+interface AccountTypeInfo {
+  key: AccountType;
+  name: string;
+  color: string;
+  /** Money you owe, so it counts against net worth. */
+  owed?: boolean;
+}
 
-export const isLiability = (a) => !!a && LIABILITY_TYPES.has(a.type);
+/** Every kind of account, in the order the Accounts tab lists them. */
+export const ACCOUNT_TYPES: AccountTypeInfo[] = [
+  { key: 'checking', name: 'Checking', color: 'var(--ink)' },
+  { key: 'savings', name: 'Savings', color: 'var(--g)' },
+  { key: 'invest', name: 'Investment', color: 'var(--v)' },
+  { key: 'cash', name: 'Cash', color: 'var(--vt)' },
+  { key: 'other', name: 'Other', color: 'var(--mute)' },
+  { key: 'credit', name: 'Credit card', color: 'var(--v)', owed: true },
+  { key: 'loan', name: 'Loan', color: 'var(--v)', owed: true },
+];
+const OTHER = ACCOUNT_TYPES.find((t) => t.key === 'other')!;
 
-export const accountSwatch = (t) =>
-  LIABILITY_TYPES.has(t)
+export const accountType = (key: string) => ACCOUNT_TYPES.find((t) => t.key === key) ?? OTHER;
+export const accountRank = (key: string) => ACCOUNT_TYPES.indexOf(accountType(key));
+export const isOwedType = (key: string) => accountType(key).owed === true;
+export const isLiability = (account: Account | undefined) => !!account && isOwedType(account.type);
+
+export const accountTypeOptions = (selected?: string) =>
+  ACCOUNT_TYPES.map((t) => optionHtml(t.key, t.name, t.key === selected)).join('');
+
+export const accountSwatch = (key: string) =>
+  isOwedType(key)
     ? '<i style="background:none;box-shadow:inset 0 0 0 2px var(--v)"></i>'
-    : `<i style="background:${(ACCOUNT_TYPES[t] || ACCOUNT_TYPES.other)[1]}"></i>`;
-
-export const ACCOUNT_ORDER = { checking: 0, savings: 1, invest: 2, cash: 3, other: 4, credit: 5, loan: 6 };
+    : `<i style="background:${accountType(key).color}"></i>`;

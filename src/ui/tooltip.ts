@@ -1,36 +1,43 @@
-import { touchScreen } from './picker.ts';
+/* Tooltips: anything with data-tip. */
+import { hidePopover, showPopover } from '../lib/dom.ts';
+import { onLockScreen } from './lockScreen.ts';
+import { clamp } from '../lib/numbers.ts';
+import { touchScreen } from './touchScreen.ts';
 
-/* tooltips — anything with data-tip */
-export const tooltipEl = document.createElement('div');
+const GAP = 8;
+const tooltip = document.createElement('div');
 
-export function hideTooltip() {
-  tooltipEl.textContent = '';
-  try {
-    tooltipEl.hidePopover();
-  } catch (e) {}
+function hide() {
+  tooltip.textContent = '';
+  hidePopover(tooltip);
 }
-
-export function showTooltip(t) {
-  const o = t.closest && t.closest('[data-tip]');
-  if (!o || touchScreen.matches) return hideTooltip();
-  tooltipEl.textContent = o.dataset.tip;
-  if (!tooltipEl.showPopover) return;
-  tooltipEl.showPopover();
-  const r = o.getBoundingClientRect(),
-    w = tooltipEl.offsetWidth,
-    h = tooltipEl.offsetHeight;
-  tooltipEl.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
-  tooltipEl.style.top = (r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8) + 'px';
+function showFor(target: EventTarget | null) {
+  const owner = target instanceof Element ? target.closest<HTMLElement>('[data-tip]') : null;
+  if (!owner || touchScreen.matches) {
+    return hide();
+  }
+  tooltip.textContent = owner.dataset.tip!;
+  showPopover(tooltip);
+  const box = owner.getBoundingClientRect();
+  const { offsetWidth: width, offsetHeight: height } = tooltip;
+  const above = box.top - height - GAP;
+  tooltip.style.left = `${clamp(box.left + box.width / 2 - width / 2, GAP, Math.max(GAP, innerWidth - width - GAP))}px`;
+  tooltip.style.top = `${above < GAP ? box.bottom + GAP : above}px`;
 }
 
 export function initTooltip() {
-  tooltipEl.id = 'tip';
-  tooltipEl.setAttribute('popover', 'manual');
-  tooltipEl.setAttribute('aria-hidden', 'true');
-  document.body.append(tooltipEl);
-  document.addEventListener('mouseover', (e) => showTooltip(e.target));
+  tooltip.id = 'tip';
+  tooltip.setAttribute('popover', 'manual');
+  tooltip.setAttribute('aria-hidden', 'true');
+  document.body.append(tooltip);
+  document.addEventListener('mouseover', (e) => showFor(e.target));
   document.addEventListener('focusin', (e) => {
-    if (e.target.matches(':focus-visible')) showTooltip(e.target);
+    if (e.target instanceof Element && e.target.matches(':focus-visible')) {
+      showFor(e.target);
+    }
   });
-  for (const ev of ['pointerdown', 'focusout', 'scroll']) document.addEventListener(ev, hideTooltip, true);
+  for (const type of ['pointerdown', 'focusout', 'scroll']) {
+    document.addEventListener(type, hide, true);
+  }
+  onLockScreen(hide);
 }

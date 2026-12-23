@@ -1,0 +1,159 @@
+/* The shape of everything the app saves. Field names are short because they are stored in every saved
+   entry; changing one needs a migration in validate.ts. */
+
+export type IsoDate = string; // 2026-01-31
+export type IsoMonth = string; // 2026-01
+
+export type Bucket = 'needs' | 'wants' | 'savings' | 'invest';
+/** Where an expense goes: a bucket, or a transfer between accounts, which is not spending. */
+export type Category = Bucket | 'xfer';
+export type AccountType = 'checking' | 'savings' | 'invest' | 'cash' | 'credit' | 'loan' | 'other';
+export type Frequency = 'weekly' | 'biweekly' | 'semi' | 'monthly';
+export type TargetUnit = 'pct' | 'amt';
+
+export interface Saved {
+  id: string;
+}
+
+export interface Account extends Saved {
+  name: string;
+  type: AccountType;
+  /** Balance before any logged entry; for cards and loans, what was owed. */
+  open: number;
+}
+
+/** Part of a paycheck that goes to another account: an amount, or a share of the check. */
+export interface SplitPart {
+  to: string;
+  amt?: number;
+  pct?: number;
+}
+
+export interface Paycheck extends Saved {
+  date: IsoDate;
+  src: string;
+  gross: number;
+  tax: number;
+  net: number;
+  /** Gets whatever `split` leaves over. */
+  to: string;
+  split?: SplitPart[];
+  /** Id of the repeating entry that logged this one. */
+  rec?: string;
+}
+
+export interface Expense extends Saved {
+  date: IsoDate;
+  desc: string;
+  amt: number;
+  cat: Category;
+  from: string;
+  to: string;
+  rec?: string;
+}
+
+export interface Iou extends Saved {
+  who: string;
+  amt: number;
+  date: IsoDate;
+  note: string;
+  paid: boolean;
+  paidDate?: IsoDate;
+  to?: string;
+}
+
+export type PaycheckTemplate = Omit<Paycheck, 'id' | 'date' | 'rec'>;
+export type ExpenseTemplate = Omit<Expense, 'id' | 'date' | 'rec'>;
+
+interface RepeatingBase extends Saved {
+  freq: Frequency;
+  start: IsoDate;
+  /** Day of the month, kept so the 31st survives short months. */
+  day: number;
+  /** Last date already logged or skipped. */
+  last?: IsoDate;
+  active: boolean;
+}
+export interface RepeatingPaycheck extends RepeatingBase {
+  kind: 'pay';
+  t: PaycheckTemplate;
+  /** The amount differs each time, so Overview asks instead of logging it. */
+  vary?: boolean;
+  /** Paid on the business day before a weekend or bank holiday. */
+  adj?: boolean;
+}
+export interface RepeatingExpense extends RepeatingBase {
+  kind: 'exp';
+  t: ExpenseTemplate;
+}
+export type Repeating = RepeatingPaycheck | RepeatingExpense;
+
+/** Shares you own, or a stock you only watch. See holdings.ts for how the numbers fit together. */
+export interface Holding extends Saved {
+  sym: string;
+  acct?: string;
+  sh: number;
+  cost?: number;
+  base?: number;
+  off?: number;
+  rg?: number;
+  in?: boolean;
+  since?: IsoDate;
+  watch?: boolean;
+}
+
+/** Price now, previous close, and when it was quoted (seconds; 0 when typed in). */
+export interface Quote {
+  p: number;
+  pc: number;
+  t: number;
+}
+export type Quotes = Record<string, Quote>;
+
+/** The newest prices, saved under the id "last". */
+export interface LatestPrices extends Saved {
+  at: number;
+  q: Quotes;
+}
+/** One a day: total value, total gain, and how far the market moved each account. */
+export interface DailySnapshot extends Saved {
+  d: IsoDate;
+  v: number;
+  g: number;
+  a: Record<string, number>;
+}
+export type MarketRecord = LatestPrices | DailySnapshot;
+
+type TargetValues = Record<Bucket, number>;
+export type Targets = Saved &
+  TargetValues &
+  Partial<Record<`m_${Bucket}`, TargetUnit>> & {
+    /** Both sides of the last % / $ switch, so switching back changes nothing. */
+    was?: { pct: TargetValues; amt: TargetValues };
+  };
+
+export interface SetupProgress {
+  done?: IsoDate;
+  backup?: IsoDate;
+  tour?: IsoDate;
+  hide?: boolean;
+}
+
+/** Your own words for sorting expenses into buckets. */
+export interface SortWords extends Saved {
+  words: Partial<Record<Category, string[]>>;
+}
+
+export interface Records {
+  acct: Account[];
+  pay: Paycheck[];
+  exp: Expense[];
+  owed: Iou[];
+  /** Settings, told apart by id: targets, setup progress, sort words. */
+  cfg: (Saved | Targets | SortWords | (Saved & SetupProgress))[];
+  rec: Repeating[];
+  hold: Holding[];
+  mkt: MarketRecord[];
+}
+export type Collection = keyof Records;
+export type RecordOf<C extends Collection> = Records[C][number];

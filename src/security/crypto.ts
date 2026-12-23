@@ -1,83 +1,109 @@
-import { session } from '../state/session.ts';
+/* Entries are sealed with AES-GCM on this device. A random data key encrypts everything; the passphrase only
+   wraps that key, so changing it does not re-encrypt the entries. */
 
-export const textEncoder = new TextEncoder();
-
-export const textDecoder = new TextDecoder();
-
-export const toBase64 = (u) => {
-  u = new Uint8Array(u);
-  let s = '';
-  for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192));
-  return btoa(s);
-};
-
-export const fromBase64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-
-export async function importPassphrase(pass) {
-  return crypto.subtle.importKey('raw', textEncoder.encode(pass), 'PBKDF2', false, [
-    'deriveKey',
-    'deriveBits',
-  ]);
+export interface Sealed {
+  v: 1;
+  iv: string;
+  ct: string;
+}
+/** The data key, wrapped by the passphrase, and what is needed to unwrap it. */
+export interface KeyRecord {
+  v: number;
+  salt: string;
+  /** PBKDF2 iterations. */
+  it: number;
+  wk?: Sealed;
+  /** Opens only with the right key. */
+  check: Sealed;
+  kid?: string;
 }
 
-export async function deriveWrappingKey(pass, salt, it) {
-  return crypto.subtle.deriveKey(
-    { name: 'PBKDF2', salt: fromBase64(salt), iterations: it, hash: 'SHA-256' },
-    await importPassphrase(pass),
-    { name: 'AES-GCM', length: 256 },
+const PBKDF2_ITERATIONS = 600_000;
+const AES = 'AES-GCM';
+const CHECK_LABEL = 'check';
+const KEY_LABEL = 'dek';
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+type Bytes = Uint8Array<ArrayBuffer>;
+
+function toBase64(data: ArrayBuffer | Bytes) {
+  const bytes = new Uint8Array(data);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 8192) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  }
+  return btoa(binary);
+}
+const fromBase64 = (text: string): Bytes => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+const randomBytes = (length: number): Bytes => crypto.getRandomValues(new Uint8Array(length));
+
+const importPassphrase = (passphrase: string) =>
+  crypto.subtle.importKey('raw', encoder.encode(passphrase), 'PBKDF2', false, ['deriveKey', 'deriveBits']);
+const pbkdf2 = (salt: string, iterations: number): Pbkdf2Params => ({
+  name: 'PBKDF2',
+  salt: fromBase64(salt),
+  iterations,
+  hash: 'SHA-256',
+});
+const deriveWrappingKey = async (passphrase: string, salt: string, iterations: number) =>
+  crypto.subtle.deriveKey(
+    pbkdf2(salt, iterations),
+    await importPassphrase(passphrase),
+    { name: AES, length: 256 },
     false,
     ['encrypt', 'decrypt'],
   );
-}
 
-export async function deriveLegacyKeyBytes(pass, salt, it) {
-  return new Uint8Array(
-    await crypto.subtle.deriveBits(
-      { name: 'PBKDF2', salt: fromBase64(salt), iterations: it, hash: 'SHA-256' },
-      await importPassphrase(pass),
-      256,
-    ),
+export const newDataKey = () => randomBytes(32);
+export const importDataKey = (bytes: Bytes) =>
+  crypto.subtle.importKey('raw', bytes, { name: AES }, false, ['encrypt', 'decrypt']);
+
+/** `label` is bound to the sealed text, so one entry cannot be passed off as another. */
+export async function seal(value: unknown, label: string, key: CryptoKey): Promise<Sealed> {
+  const iv = randomBytes(12);
+  const sealed = await crypto.subtle.encrypt(
+    { name: AES, iv, additionalData: encoder.encode(label) },
+    key,
+    encoder.encode(JSON.stringify(value)),
   );
+  return { v: 1, iv: toBase64(iv), ct: toBase64(sealed) };
 }
-
-export const importDataKey = (r) =>
-  crypto.subtle.importKey('raw', r, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
-
-export async function seal(o, ad, k = session.key) {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv, additionalData: textEncoder.encode(ad) },
-    k,
-    textEncoder.encode(JSON.stringify(o)),
+export async function unseal(sealed: Sealed, label: string, key: CryptoKey): Promise<unknown> {
+  const plain = await crypto.subtle.decrypt(
+    { name: AES, iv: fromBase64(sealed.iv), additionalData: encoder.encode(label) },
+    key,
+    fromBase64(sealed.ct),
   );
-  return { v: 1, iv: toBase64(iv), ct: toBase64(ct) };
+  return JSON.parse(decoder.decode(plain));
 }
 
-export async function unseal(d, ad, k = session.key) {
-  const pt = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: fromBase64(d.iv), additionalData: textEncoder.encode(ad) },
-    k,
-    fromBase64(d.ct),
-  );
-  return JSON.parse(textDecoder.decode(pt));
-}
+export const sealCheck = (key: CryptoKey) => seal({ ok: 1 }, CHECK_LABEL, key);
+/** Throws if this is not the key the record belongs to. */
+export const verifyKey = (record: KeyRecord, key: CryptoKey) => unseal(record.check, CHECK_LABEL, key);
 
-export async function unwrapDataKey(pass, m) {
-  if (m.v === 2) {
-    const o = await unseal(m.wk, 'dek', await deriveWrappingKey(pass, m.salt, m.it));
-    return fromBase64(o.k);
+export async function unwrapDataKey(passphrase: string, record: KeyRecord): Promise<Bytes> {
+  if (record.v === 2 && record.wk) {
+    const wrappingKey = await deriveWrappingKey(passphrase, record.salt, record.it);
+    const { k } = (await unseal(record.wk, KEY_LABEL, wrappingKey)) as { k: string };
+    return fromBase64(k);
   }
-  return deriveLegacyKeyBytes(pass, m.salt, m.it);
+  // Version 1 used the passphrase itself as the key; unlocking upgrades it.
+  const bits = await crypto.subtle.deriveBits(
+    pbkdf2(record.salt, record.it),
+    await importPassphrase(passphrase),
+    256,
+  );
+  return new Uint8Array(bits);
 }
-
-export async function wrapDataKey(pass, r, extra) {
-  const salt = toBase64(crypto.getRandomValues(new Uint8Array(16))),
-    it = 600000;
-  return {
-    ...extra,
-    v: 2,
-    salt,
-    it,
-    wk: await seal({ k: toBase64(r) }, 'dek', await deriveWrappingKey(pass, salt, it)),
-  };
+export async function wrapDataKey(
+  passphrase: string,
+  dataKey: Bytes,
+  extra: Pick<KeyRecord, 'kid' | 'check'>,
+): Promise<KeyRecord> {
+  const salt = toBase64(randomBytes(16));
+  const wrappingKey = await deriveWrappingKey(passphrase, salt, PBKDF2_ITERATIONS);
+  const wk = await seal({ k: toBase64(dataKey) }, KEY_LABEL, wrappingKey);
+  return { ...extra, v: 2, salt, it: PBKDF2_ITERATIONS, wk };
 }
+export const keyIdOf = (record: KeyRecord | null | undefined) => record && (record.kid || record.salt);

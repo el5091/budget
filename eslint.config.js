@@ -9,6 +9,10 @@ export default tseslint.config(
   {
     files: ['src/**/*.ts'],
     rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true },
+      ],
       curly: 'error',
       eqeqeq: ['error', 'always', { null: 'ignore' }],
       'no-var': 'error',

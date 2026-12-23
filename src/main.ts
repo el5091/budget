@@ -1,13 +1,15 @@
+/* Starts the app: connects each part to the page, then signs in or asks to. */
 import { refreshPrices } from './app/prices.ts';
 import { startApp } from './app/start.ts';
+import { addMonths, toIsoDate } from './lib/dates.ts';
 import { $ } from './lib/dom.ts';
-import { initValidate } from './model/validate.ts';
-import { initAutoLock } from './security/autoLock.ts';
 import { clock } from './state/clock.ts';
+import { onRecordsChange } from './state/records.ts';
 import { initActivity } from './ui/activity.ts';
 import { initAddDialog } from './ui/addDialog.ts';
 import { initAddForms } from './ui/addForms.ts';
 import { initAddStock } from './ui/addStock.ts';
+import { initAutoLock } from './ui/autoLock.ts';
 import { initBackup } from './ui/backup.ts';
 import { initChangePassphrase } from './ui/changePassphrase.ts';
 import { initChecklist } from './ui/checklist.ts';
@@ -18,27 +20,26 @@ import { initLockScreen } from './ui/lockScreen.ts';
 import { drawMoneyFlow } from './ui/moneyFlow.ts';
 import { initPasswordStrength } from './ui/passwordStrength.ts';
 import { initPasswordToggle } from './ui/passwordToggle.ts';
+import { initPaydayCard } from './ui/paydayCard.ts';
 import { initPicker } from './ui/picker.ts';
 import { initPlan } from './ui/plan.ts';
-import { refreshClock, render } from './ui/render.ts';
-import { initRouter } from './ui/router.ts';
+import { render } from './ui/render.ts';
+import { initRouter, showCurrentView } from './ui/router.ts';
 import { initRowActions } from './ui/rowActions.ts';
 import { initSampleData } from './ui/sampleData.ts';
 import { initSetup } from './ui/setup.ts';
 import { initSignIn } from './ui/signIn.ts';
+import { initSortWords } from './ui/sortWordSettings.ts';
 import { initSplitEditor } from './ui/splitEditor.ts';
 import { initStepper } from './ui/stepper.ts';
+import { initToast } from './ui/toast.ts';
 import { initTooltip } from './ui/tooltip.ts';
 import { initTour } from './ui/tour.ts';
 import { drawTrends, initTrends } from './ui/trends.ts';
 
-export const resizeObserver = new ResizeObserver(() => {
-  drawMoneyFlow();
-  drawTrends();
-  drawInvestments();
-});
+const MINUTE_MS = 60_000;
 
-initValidate();
+// Order matters twice: auto-lock must see every tap first, and the picker must see it before the forms.
 initPasswordToggle();
 initPasswordStrength();
 initAutoLock();
@@ -48,49 +49,58 @@ initChangePassphrase();
 initBackup();
 initPicker();
 initTooltip();
+initToast();
 initStepper();
 initSplitEditor();
+initPaydayCard();
 initPlan();
 initTrends();
 initInvestments();
+initAddForms();
 initAddStock();
 initSetup();
 initChecklist();
 initTour();
 initRouter();
 initAddDialog();
-initAddForms();
 initEditDialog();
 initRowActions();
 initActivity();
+initSortWords();
 initClearData();
 initSampleData();
-for (const f of document.querySelectorAll('form.frm,#lk-f,#au-f')) {
-  const h = f.onsubmit;
-  if (!h) continue;
-  const run = () => h({ preventDefault() {} });
-  f.onsubmit = (e) => e.preventDefault();
-  const b = f.querySelector('button[type=submit],button:not([type])');
-  if (b) {
-    b.type = 'button';
-    b.addEventListener('click', run);
+
+function moveMonth(count: number) {
+  clock.month = addMonths(clock.month, count);
+  render();
+}
+$('#prev').addEventListener('click', () => moveMonth(-1));
+$('#next').addEventListener('click', () => moveMonth(1));
+
+const redrawCharts = new ResizeObserver(() => {
+  drawMoneyFlow();
+  drawTrends();
+  drawInvestments();
+});
+for (const chart of ['#sk', '#tr-nw', '#iv-cw']) {
+  redrawCharts.observe($(chart));
+}
+
+onRecordsChange(render);
+showCurrentView();
+render();
+void startApp();
+
+setInterval(() => {
+  if (toIsoDate(new Date()) === clock.today) {
+    void refreshPrices();
+  } else {
+    render();
   }
-  f.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') {
-      e.preventDefault();
-      run();
-    }
+}, MINUTE_MS);
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {
+    // works without it, just not offline
   });
 }
-resizeObserver.observe($('#sk'));
-resizeObserver.observe($('#tr-nw'));
-resizeObserver.observe($('#iv-cw'));
-if ('serviceWorker' in navigator && location.protocol !== 'file:')
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-startApp();
-setInterval(() => {
-  const t = clock.today;
-  refreshClock();
-  if (t !== clock.today) render();
-  else refreshPrices();
-}, 60000);

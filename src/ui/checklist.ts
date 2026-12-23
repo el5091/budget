@@ -1,59 +1,83 @@
-import { $, setHtml } from '../lib/dom.ts';
-import { isLoaded } from '../state/loadRecords.ts';
-import { records } from '../state/records.ts';
-import { screen } from '../state/screen.ts';
+/* The starter checklist on Overview. */
+import { $, $button, closest, setHtml } from '../lib/dom.ts';
+import { TARGETS_ID } from '../model/targets.ts';
+import { isLoaded, records } from '../state/records.ts';
 import { session } from '../state/session.ts';
 import { hasNoData, saveSetupProgress, setupProgress } from '../state/setupProgress.ts';
 import { openAddDialog } from './addDialog.ts';
-import { closeSetup, openSetup } from './setup.ts';
+import { openBackup } from './backup.ts';
+import { goTo } from './router.ts';
+import { closeSetupIfOpen, offerSetup, openSetup } from './setup.ts';
 import { toast } from './toast.ts';
 import { startTour } from './tour.ts';
 
-/* starter checklist */
+interface Item {
+  key: string;
+  text: string;
+  isDone: () => boolean;
+  open: () => void;
+}
+const ITEMS: Item[] = [
+  {
+    key: 'acct',
+    text: 'Add your accounts',
+    isDone: () => records.acct.length > 0,
+    open: () => (hasNoData() ? openSetup() : openAddDialog('acct')),
+  },
+  {
+    key: 'pay',
+    text: 'Set up your paycheck',
+    isDone: () => records.pay.length > 0 || records.rec.some((r) => r.kind === 'pay'),
+    open: () => openAddDialog('pay'),
+  },
+  {
+    key: 'plan',
+    text: 'Choose your targets',
+    isDone: () => records.cfg.some((c) => c.id === TARGETS_ID),
+    open: () => goTo('plan'),
+  },
+  {
+    key: 'exp',
+    text: 'Log your first expense',
+    isDone: () => records.exp.length > 0,
+    open: () => openAddDialog('exp'),
+  },
+  { key: 'bk', text: 'Save a backup', isDone: () => !!setupProgress().backup, open: openBackup },
+];
+
 export function drawChecklist() {
-  const st = setupProgress(),
-    on = session.key && isLoaded(),
-    empty = hasNoData();
-  const I = [
-      ['acct', 'Add your accounts', records.acct.length],
-      ['pay', 'Set up your paycheck', records.pay.length || records.rec.some((r) => r.kind === 'pay')],
-      ['plan', 'Choose your targets', records.cfg.some((x) => x.id === 'targets')],
-      ['exp', 'Log your first expense', records.exp.length],
-      ['bk', 'Save a backup', st.backup],
-    ],
-    n = I.filter((x) => x[2]).length;
-  $('#chk').hidden = !(on && (empty || (!st.hide && n < I.length)));
-  $('#chk-n').textContent = `${n} of ${I.length} done`;
-  $('#chk-hide').hidden = empty;
-  $('#empty').classList.toggle('show', !!on && empty);
+  const progress = setupProgress();
+  const isOpen = !!session.key && isLoaded();
+  const isEmpty = hasNoData();
+  const done = ITEMS.filter((item) => item.isDone()).length;
+  const isUseful = isEmpty || (!progress.hide && done < ITEMS.length);
+  $('#chk').hidden = !(isOpen && isUseful);
+  $('#chk-n').textContent = `${done} of ${ITEMS.length} done`;
+  $('#chk-hide').hidden = isEmpty;
+  $('#empty').classList.toggle('show', isOpen && isEmpty);
   setHtml(
     $('#chk-l'),
-    I.map(
-      ([k, t, d]) =>
-        `<button data-chk="${k}"${d ? ' disabled' : ''}><i aria-hidden="true">${d ? '✓' : ''}</i><span>${t}${d ? '<span class="vh"> — done</span>' : ''}</span></button>`,
-    ).join(''),
+    ITEMS.map(({ key, text, isDone }) => {
+      const [mark, note] = isDone() ? ['✓', '<span class="vh"> — done</span>'] : ['', ''];
+      return `<button data-chk="${key}"${mark ? ' disabled' : ''}><i aria-hidden="true">${mark}</i><span>${text}${note}</span></button>`;
+    }).join(''),
   );
-  if (on && empty && !st.done && !screen.setupOffered) {
-    screen.setupOffered = true;
-    setTimeout(() => {
-      if (session.key && hasNoData() && !setupProgress().done) openSetup();
-    }, 0);
-  } else if (screen.setup && (!empty || st.done)) closeSetup();
+  if (!isEmpty || progress.done) {
+    closeSetupIfOpen();
+  } else if (isOpen) {
+    offerSetup();
+  }
 }
 
 export function initChecklist() {
-  $('#chk-l').onclick = (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    const k = b.dataset.chk;
-    if (k === 'acct') hasNoData() ? openSetup() : openAddDialog('acct');
-    else if (k === 'plan') location.hash = '#/plan';
-    else if (k === 'bk') $('#bkb').click();
-    else openAddDialog(k);
-  };
-  $('#chk-hide').onclick = () => {
-    saveSetupProgress({ hide: true });
+  $('#chk-l').addEventListener('click', (event) => {
+    const button = closest<HTMLButtonElement>(event, 'button');
+    ITEMS.find((item) => item.key === button?.dataset.chk)?.open();
+  });
+  $button('#chk-hide').addEventListener('click', () => {
+    void saveSetupProgress({ hide: true });
     toast('Checklist hidden', () => saveSetupProgress({ hide: false }));
-  };
-  $('#chk-tour').onclick = $('#me-tour').onclick = () => startTour();
+  });
+  $('#chk-tour').addEventListener('click', startTour);
+  $('#me-tour').addEventListener('click', startTour);
 }

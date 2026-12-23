@@ -1,70 +1,114 @@
+import { addMonths, monthEnd, monthOf } from '../lib/dates.ts';
 import { sumBy } from '../lib/numbers.ts';
-import { isLiability } from './accountTypes.ts';
-import { BUCKETS, BUCKET_BY_KEY } from './buckets.ts';
-import { marketChange } from './holdings.ts';
-import { amountPaidTo } from './paychecks.ts';
 import { clock } from '../state/clock.ts';
 import { records } from '../state/records.ts';
+import { isLiability } from './accountTypes.ts';
+import { isBucket, perBucket } from './buckets.ts';
+import { marketChange } from './holdings.ts';
+import { amountPaidTo, paidAccountIds } from './paychecks.ts';
+import type { Account, Bucket, Expense, IsoDate, IsoMonth, Paycheck, PaycheckTemplate } from './types.ts';
 
-export function balanceOf(a, upto) {
-  const g = isLiability(a) ? -1 : 1,
-    ok = (d) => !upto || (d && d <= upto);
-  let b = +a.open || 0;
-  for (const p of records.pay) if (ok(p.date)) b += g * amountPaidTo(p, a.id);
-  for (const e of records.exp)
-    if (ok(e.date)) {
-      if (e.from === a.id) b -= g * (+e.amt || 0);
-      if (e.to === a.id) b += g * (+e.amt || 0);
-    }
-  for (const o of records.owed) if (o.paid && o.to === a.id && ok(o.paidDate)) b += g * (+o.amt || 0);
-  return isLiability(a) ? b : b + marketChange(a.id, upto);
+export const findAccount = (id: string | undefined) => records.acct.find((a) => a.id === id);
+export const accountName = (id: string | undefined) => findAccount(id)?.name ?? '';
+export const assetAccounts = () => records.acct.filter((a) => !isLiability(a));
+export const liabilityAccounts = () => records.acct.filter(isLiability);
+export const paycheckAccountNames = (paycheck: PaycheckTemplate) =>
+  paidAccountIds(paycheck).map(accountName).filter(Boolean).join(' + ');
+
+/** Money that went in and out of an account on the days `counts` picks. */
+export function accountFlow(accountId: string, counts: (date: IsoDate | undefined) => boolean) {
+  const paid = sumBy(records.pay, (p) => (counts(p.date) ? amountPaidTo(p, accountId) : 0));
+  const movedIn = sumBy(records.exp, (e) => (e.to === accountId && counts(e.date) ? e.amt : 0));
+  const repaid = sumBy(records.owed, (o) => (o.paid && o.to === accountId && counts(o.paidDate) ? o.amt : 0));
+  const out = sumBy(records.exp, (e) => (e.from === accountId && counts(e.date) ? e.amt : 0));
+  return { in: paid + movedIn + repaid, out };
 }
 
-export const netWorth = (upto) =>
-  records.acct.reduce((s, a) => s + (isLiability(a) ? -1 : 1) * balanceOf(a, upto), 0);
+/** What is in an account, or for cards and loans what is owed, now or at the end of an earlier day. */
+export function balanceOf(account: Account, upTo?: IsoDate) {
+  const flow = accountFlow(account.id, (date) => !upTo || (!!date && date <= upTo));
+  const net = flow.in - flow.out;
+  return isLiability(account) ? account.open - net : account.open + net + marketChange(account.id, upTo);
+}
 
-export function monthStats(mo) {
-  const P = records.pay.filter((p) => p.date && p.date.slice(0, 7) === mo),
-    E = records.exp.filter((e) => e.date && e.date.slice(0, 7) === mo && BUCKET_BY_KEY[e.cat]);
-  const by = {};
-  for (const c of BUCKETS)
-    by[c.k] = sumBy(
-      E.filter((e) => e.cat === c.k),
-      'amt',
-    );
+export const netWorth = (upTo?: IsoDate) =>
+  sumBy(records.acct, (a) => (isLiability(a) ? -1 : 1) * balanceOf(a, upTo));
+
+export interface MonthStats {
+  paychecks: Paycheck[];
+  gross: number;
+  tax: number;
+  net: number;
+  byBucket: Record<Bucket, number>;
+  spent: number;
+}
+export function monthStats(month: IsoMonth): MonthStats {
+  const paychecks = records.pay.filter((p) => monthOf(p.date) === month);
+  const byBucket = perBucket(() => 0);
+  let spent = 0;
+  for (const expense of records.exp) {
+    if (monthOf(expense.date) === month && isBucket(expense.cat)) {
+      byBucket[expense.cat] += expense.amt;
+      spent += expense.amt;
+    }
+  }
   return {
-    P,
-    E,
-    g: sumBy(P, 'gross'),
-    t: sumBy(P, 'tax'),
-    n: sumBy(P, 'net'),
-    by,
-    sp: BUCKETS.reduce((s, c) => s + by[c.k], 0),
+    paychecks,
+    gross: sumBy(paychecks, (p) => p.gross),
+    tax: sumBy(paychecks, (p) => p.tax),
+    net: sumBy(paychecks, (p) => p.net),
+    byBucket,
+    spent,
   };
 }
-
 export const viewedMonthStats = () => monthStats(clock.month);
+export const viewedMonthExpenses = (): Expense[] =>
+  records.exp.filter((e) => monthOf(e.date) === clock.month).sort((a, b) => b.date.localeCompare(a.date));
 
-export const accountName = (id) => records.acct.find((a) => a.id === id)?.name || '';
+/** Take-home to plan with: this month's, or the last month that had a paycheck. */
+export function planningIncome() {
+  const thisMonth = viewedMonthStats().net;
+  const latest = records.pay.reduce((last, p) => (p.date > last ? p.date : last), '');
+  return thisMonth || (latest ? monthStats(monthOf(latest)).net : 0);
+}
 
-export const defaultAccountId = () => {
-  const c = {};
-  for (const e of records.exp)
-    if (e.from && !isLiability(records.acct.find((a) => a.id === e.from))) c[e.from] = (c[e.from] || 0) + 1;
-  const top = Object.keys(c)
-    .filter((id) => records.acct.some((a) => a.id === id))
-    .sort((x, y) => c[y] - c[x])[0];
-  return (
-    top ||
-    (
-      [...records.acct]
-        .filter((a) => a.type === 'checking')
-        .sort((x, y) => String(x.name).localeCompare(String(y.name)))[0] ||
-      records.acct.find((a) => !isLiability(a)) ||
-      {}
-    ).id ||
-    ''
-  );
-};
+export interface TrendPoint extends MonthStats {
+  month: IsoMonth;
+  netWorth: number;
+}
+/** Month by month up to the viewed one, starting no earlier than the first entry. */
+export function trend(months: number): TrendPoint[] {
+  const dates = [...records.pay, ...records.exp].map((r) => r.date).sort();
+  if (!dates.length && !records.acct.length) {
+    return [];
+  }
+  const firstEntry = dates[0] ? monthOf(dates[0]) : clock.month;
+  let month = addMonths(clock.month, 1 - months);
+  month = firstEntry > month ? firstEntry : month;
+  month = month > clock.month ? clock.month : month;
+  const points: TrendPoint[] = [];
+  for (; month <= clock.month; month = addMonths(month, 1)) {
+    const end = monthEnd(month);
+    points.push({ month, netWorth: netWorth(end > clock.today ? clock.today : end), ...monthStats(month) });
+  }
+  return points;
+}
 
-export const assetAccounts = () => records.acct.filter((a) => !isLiability(a));
+/** The account to offer first: the one most expenses came from, else a checking account. */
+export function defaultAccountId() {
+  const uses = new Map<string, number>();
+  for (const { from } of records.exp) {
+    const account = findAccount(from);
+    if (account && !isLiability(account)) {
+      uses.set(from, (uses.get(from) ?? 0) + 1);
+    }
+  }
+  const [mostUsed] = [...uses].sort((a, b) => b[1] - a[1]);
+  if (mostUsed) {
+    return mostUsed[0];
+  }
+  const checking = records.acct
+    .filter((a) => a.type === 'checking')
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return (checking[0] ?? assetAccounts()[0])?.id ?? '';
+}

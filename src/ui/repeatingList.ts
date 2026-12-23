@@ -1,27 +1,81 @@
 import { shortDate } from '../lib/dates.ts';
 import { $, esc, setHtml } from '../lib/dom.ts';
 import { money } from '../lib/format.ts';
-import { accountName } from '../model/balances.ts';
-import { BUCKETS, CATEGORY_BY_KEY } from '../model/buckets.ts';
-import { paycheckAccountNames } from '../model/paychecks.ts';
-import { FREQUENCIES, nextDate, paydayFor } from '../model/schedule.ts';
+import { accountName, paycheckAccountNames } from '../model/balances.ts';
+import { categoryInfo } from '../model/buckets.ts';
+import { FREQUENCIES, lastHandled, nextDate, paydayFor } from '../model/schedule.ts';
+import type { Repeating } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
-import { records } from '../state/records.ts';
+import { findRecord, records, saveRecord } from '../state/records.ts';
+import { refTo } from './entryRow.ts';
+import { toast } from './toast.ts';
+
+function describe(rule: Repeating) {
+  if (rule.kind === 'pay') {
+    return {
+      name: rule.t.src || 'Paycheck',
+      amount: rule.vary ? 'Varies' : `+${money(rule.t.net)}`,
+      kind: 'paycheck',
+      from: '',
+      to: paycheckAccountNames(rule.t),
+    };
+  }
+  const { desc, amt, cat, from, to } = rule.t;
+  return {
+    name: desc,
+    amount: money(amt),
+    kind: categoryInfo(cat).name,
+    from: accountName(from),
+    to: accountName(to),
+  };
+}
+function whenText(rule: Repeating) {
+  const scheduled = nextDate(rule);
+  if (!rule.active) {
+    return 'paused';
+  }
+  if (!scheduled) {
+    return '';
+  }
+  const arrives = paydayFor(rule, scheduled);
+  const isWaiting = rule.kind === 'pay' && rule.vary && arrives <= clock.today;
+  return isWaiting ? 'waiting on Overview' : `next ${shortDate(arrives)}`;
+}
+function rowHtml(rule: Repeating) {
+  const { name, amount, kind, from, to } = describe(rule);
+  const details = [FREQUENCIES[rule.freq].name, whenText(rule), kind];
+  if (from) {
+    details.push(`from ${from}`);
+  }
+  if (to) {
+    details.push(`to ${to}`);
+  }
+  return `<div class="rrow${rule.active ? '' : ' off'}" data-ed="${refTo('rec', rule)}"><b>${esc(name)}</b><span class="num" style="font-size:22px">${amount}</span><button data-tog="${esc(rule.id)}">${rule.active ? 'Pause' : 'Resume'}</button><span class="m mute">${esc(details.join(' · '))}</span></div>`;
+}
 
 export function drawRepeating() {
+  const sorted = [...records.rec].sort((a, b) => (nextDate(a) ?? '').localeCompare(nextDate(b) ?? ''));
   setHtml(
     $('#recl'),
-    !records.rec.length
-      ? '<p class="mute">Nothing repeats yet. When you add an expense or paycheck, choose how often under Repeats.</p>'
-      : [...records.rec]
-          .sort((a, b) => String(nextDate(a)).localeCompare(String(nextDate(b))))
-          .map((r) => {
-            const t = r.t || {},
-              nx = paydayFor(r, nextDate(r)),
-              amt = r.kind === 'pay' ? t.net : t.amt;
-            return `<div class="rrow${r.active === false ? ' off' : ''}" data-ed="rec:${esc(r.id)}"><b>${esc(r.kind === 'pay' ? t.src || 'Paycheck' : t.desc)}</b><span class="num" style="font-size:22px">${r.vary ? 'Varies' : (r.kind === 'pay' ? '+' : '') + money(amt)}</span><button data-tog="${esc(r.id)}">${r.active === false ? 'Resume' : 'Pause'}</button>
-  <span class="m mute">${esc(FREQUENCIES[r.freq] || '')} · ${r.active === false ? 'paused' : nx ? (r.vary && nx <= clock.today ? 'waiting on Overview' : 'next ' + shortDate(nx)) : ''} · ${r.kind === 'pay' ? 'paycheck' : esc((CATEGORY_BY_KEY[t.cat] || BUCKETS[0]).n)}${t.from ? ' · from ' + esc(accountName(t.from)) : ''}${paycheckAccountNames(t) ? ' · to ' + esc(paycheckAccountNames(t)) : ''}</span></div>`;
-          })
-          .join(''),
+    sorted.map(rowHtml).join('') ||
+      '<p class="mute">Nothing repeats yet. When you add an expense or paycheck, choose how often under Repeats.</p>',
+  );
+}
+
+export function togglePaused(id: string) {
+  const rule = findRecord('rec', id);
+  if (!rule) {
+    return;
+  }
+  const active = !rule.active;
+  const changed: Repeating = { ...rule, active };
+  if (active && lastHandled(rule) < clock.today) {
+    changed.last = clock.today; // what was missed while paused stays unlogged
+  }
+  void saveRecord('rec', changed);
+  toast(
+    active
+      ? `Resumed — next ${shortDate(nextDate(changed)) || 'soon'}`
+      : 'Paused — nothing will be logged until you resume',
   );
 }

@@ -56,3 +56,9 @@
     width: 100%;
   }
 }
+.set.sw {
+  flex-wrap: wrap;
+}
+.set.sw .edf {
+  flex: 1 1 100%;
+}

@@ -1,22 +1,28 @@
-import { $, esc } from '../lib/dom.ts';
+import { $, esc, find, hidePopover, showPopover } from '../lib/dom.ts';
+import { onLockScreen } from './lockScreen.ts';
 
-export let toastTimer;
+const SHOWN_MS = 5000;
+let timer: ReturnType<typeof setTimeout> | undefined;
 
-export function toast(msg, undo) {
-  const t = $('#toast');
-  t.innerHTML = `<span>${esc(msg)}</span>` + (undo ? '<button id="undo">Undo</button>' : '');
-  if (t.showPopover) {
-    try {
-      t.hidePopover();
-    } catch (e) {}
-    t.showPopover();
-  }
-  t.classList.add('show');
-  if (undo)
-    $('#undo').onclick = () => {
-      undo();
-      t.classList.remove('show');
-    };
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 5000);
+/** A short message at the bottom, with Undo when there is something to undo. */
+export function toast(message: string, undo?: () => unknown) {
+  const box = $('#toast');
+  box.innerHTML = `<span>${esc(message)}</span>${undo ? '<button id="undo">Undo</button>' : ''}`;
+  hidePopover(box);
+  showPopover(box); // again, so it sits above a window opened since
+  box.classList.add('show');
+  find('#undo')?.addEventListener('click', () => {
+    void undo!();
+    box.classList.remove('show');
+  });
+  clearTimeout(timer);
+  timer = setTimeout(() => box.classList.remove('show'), SHOWN_MS);
+}
+
+export function initToast() {
+  onLockScreen(() => {
+    const box = $('#toast');
+    box.classList.remove('show');
+    box.textContent = '';
+  });
 }

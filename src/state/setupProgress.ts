@@ -1,10 +1,11 @@
+import type { SetupProgress } from '../model/types.ts';
 import { records, saveRecord } from './records.ts';
 
-export const saveSetupProgress = (p) =>
-  saveRecord('cfg', { ...(records.cfg.find((x) => x.id === 'setup') || {}), ...p, id: 'setup' });
+export const SETUP_ID = 'setup';
 
-/* first-time setup — balances, paycheck, targets. Nothing is saved until the end; locking discards the draft. */
-export const setupProgress = () => records.cfg.find((x) => x.id === 'setup') || {};
+export const setupProgress = () => (records.cfg.find((c) => c.id === SETUP_ID) ?? {}) as SetupProgress;
+export const saveSetupProgress = (progress: SetupProgress) =>
+  saveRecord('cfg', { ...setupProgress(), ...progress, id: SETUP_ID });
 
 export const hasNoData = () =>
   !records.acct.length &&

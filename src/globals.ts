@@ -1,0 +1,56 @@
+/* What the page provides before the app starts: config.js, and the vendored Supabase library. */
+import type { Remote } from './sync/remote.ts';
+
+export interface AppConfig {
+  supabaseUrl: string;
+  supabaseKey: string;
+}
+
+interface Reply<T> {
+  data: T;
+  error: { message?: string } | null;
+}
+interface AuthUser {
+  id: string;
+  email?: string;
+}
+type AuthReply = Promise<Reply<{ user: AuthUser | null; session: { user: AuthUser } | null }>>;
+interface Query extends PromiseLike<Reply<unknown[] | null>> {
+  order(column: string, options: { ascending: boolean }): Query;
+  limit(count: number): Query;
+  gte(column: string, value: string): Query;
+}
+interface Channel {
+  on(event: string, filter: object, listener: () => void): Channel;
+  subscribe(): Channel;
+}
+/** Only the parts of supabase-js the app uses. */
+interface SupabaseClient {
+  auth: {
+    getSession(): AuthReply;
+    signInWithPassword(credentials: { email: string; password: string }): AuthReply;
+    signUp(credentials: { email: string; password: string }): AuthReply;
+    signOut(options: { scope: 'local' }): Promise<unknown>;
+  };
+  from(table: string): {
+    upsert(rows: object[], options: { onConflict: string }): PromiseLike<Reply<unknown>>;
+    select(columns: string): Query;
+  };
+  functions: {
+    invoke(
+      name: string,
+      options: { body: object },
+    ): Promise<{ data: unknown; error: { context?: Response } | null }>;
+  };
+  channel(name: string): Channel;
+  removeChannel(channel: Channel): void;
+}
+
+declare global {
+  const supabase: { createClient(url: string, key: string, options: object): SupabaseClient };
+  interface Window {
+    BT_CONFIG?: Partial<AppConfig>;
+    /** Another server to use instead of Supabase. */
+    BT_REMOTE?: Remote;
+  }
+}
