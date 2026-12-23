@@ -1,5 +1,5 @@
 import os,sys,json,subprocess,shutil,time,re,datetime
-HERE=os.path.dirname(os.path.abspath(__file__));APP=os.path.dirname(HERE);SITE=os.path.join(HERE,'.site')
+HERE=os.path.dirname(os.path.abspath(__file__));APP=os.path.join(os.path.dirname(HERE),'dist');SITE=os.path.join(HERE,'.site')
 def stage(site=SITE,test_config=True):
     shutil.rmtree(site,ignore_errors=True);shutil.copytree(APP,site,ignore=shutil.ignore_patterns('tests','.git','*.zip'))
     if test_config: shutil.copy(os.path.join(HERE,'config.test.js'),os.path.join(site,'config.js'))

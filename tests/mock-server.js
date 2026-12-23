@@ -1,5 +1,5 @@
 // Stand-in for Supabase: accounts + one records table, server clock decides order.
-const http=require('http');let quotes={};const asked=[],users={},rows=new Map();let seq=0;
+import http from 'node:http';let quotes={};const asked=[],users={},rows=new Map();let seq=0;
 const stamp=()=>{const d=new Date();seq=(seq+1)%1000;return d.toISOString().replace('Z','').slice(0,23)+String(seq).padStart(3,'0')+'+00:00'};
 // Postgres jsonb hands keys back shortest first, not in the order they were sent
 const jsonb=v=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort((a,b)=>a.length-b.length||(a<b?-1:1)).map(k=>[k,jsonb(v[k])])):v;

@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- What this page may load or contact: its own files, and your Supabase project (same address as in config.js). Everything else is blocked. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' %SUPABASE_URL% wss://%SUPABASE_HOST%; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0d0d0d">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Budget">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>Budget tracker</title>
+<link rel="stylesheet" href="app.css">
+</head><body>
+
+<header class="band" style="padding-block:0"><div class="wrap">
+ <div class="top">
+  <div class="brand"><h1>Budget tracker</h1><span id="sync"><i></i><span>Connecting…</span></span><button id="lockb" class="lkb">Lock</button></div>
+  <div class="rt"><div class="mon" id="mon"><button id="prev" aria-label="Previous month">‹</button><b id="mlabel">—</b><button id="next" aria-label="Next month">›</button></div>
+  <a id="meb" href="#/me" data-go="me" aria-label="My account" data-tip="My account"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6.5 8-6.5s7 2 8 6.5"/></svg></a></div>
+ </div>
+</div></header>
+<nav id="nv" aria-label="Main"><div>
+ <a href="#/overview" data-go="overview"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Overview</span></a>
+ <a href="#/activity" data-go="activity"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Activity</span></a>
+ <a href="#/plan" data-go="plan"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 12V3.5M12 12l6 6"/></svg><span>Plan</span></a>
+ <a href="#/accounts" data-go="accounts"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v12H3zM3 7l3-3h12l3 3M16 13h.01"/></svg><span>Accounts</span></a>
+ <a href="#/invest" data-go="invest"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9M15 6h6v6"/></svg><span>Invest</span></a>
+ <button id="nv-add" data-add="exp"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add</span></button>
+</div></nav>
+
+<main>
+ <div style="padding-inline:max(5vw,16px)"><p id="bad" class="wrap" role="status" hidden></p></div>
+<div data-v="overview">
+<section class="band" id="flow"><div class="wrap">
+ <div id="pdc" hidden></div>
+ <div id="chk" hidden><div class="hd"><div><h2>Get started</h2><p class="mute" id="chk-n"></p></div><div class="row" style="display:flex;gap:16px"><button class="sg" id="chk-tour">Show me around</button><button class="sg" id="chk-hide">Hide</button></div></div>
+  <div id="chk-l"></div><div id="empty"><span class="mute">Just looking?</span><button class="sg" id="sample">Load sample data</button></div></div>
+ <div class="hero">
+  <div>
+   <p class="mute">Net worth across accounts</p>
+   <p class="num nw" id="k-nw">$0</p>
+   <div class="kg">
+    <div><p>Take-home this month</p><p class="num" id="k-net">$0</p></div>
+    <div><p>Spent and allocated</p><p class="num" id="k-sp">$0</p></div>
+    <div><p>Left to assign</p><p class="num" id="k-left">$0</p></div>
+    <div><p>Saved + invested</p><p class="num" id="k-rate">0%</p></div>
+   </div>
+  </div>
+  <figure style="margin:0;position:relative"><p id="ske" hidden></p><svg id="sk" role="img" aria-label="Money flow this month from gross pay through taxes into spending buckets"></svg></figure>
+ </div>
+</div></section>
+<section class="band" id="ov" style="padding-top:0"><div class="wrap ov">
+ <div><div class="hd"><h2>Buckets</h2><a class="more" href="#/plan">See plan</a></div><div id="ov-b"></div></div>
+ <div><div class="hd"><h2>Latest</h2><a class="more" href="#/activity">See all</a></div><div id="ov-r"></div></div>
+</div></section>
+
+</div>
+
+<div data-v="activity" hidden>
+<div class="band" style="padding-bottom:0"><div class="wrap flt" id="av" role="group" aria-label="Show" style="margin-bottom:0"><button aria-pressed="true" data-s="expenses">Expenses</button><button aria-pressed="false" data-s="paychecks">Paychecks</button><button aria-pressed="false" data-s="repeats">Repeating</button></div></div>
+<section class="band" id="expenses"><div class="wrap">
+ <div class="hd"><h2>Expenses</h2><p class="mute"><span id="x-tot"></span> Tap a row to edit.</p></div>
+ <div class="flt" id="xf"><button aria-pressed="true" data-f="all">All</button><button aria-pressed="false" data-f="needs">Needs</button><button aria-pressed="false" data-f="wants">Wants</button><button aria-pressed="false" data-f="savings">Savings</button><button aria-pressed="false" data-f="invest">Investments</button><button aria-pressed="false" data-f="xfer">Transfers</button><input id="xq" type="search" placeholder="Search this month"></div>
+ <table class="lst"><thead><tr><th>Date</th><th>Description</th><th>Bucket</th><th>Account</th><th class="r">Amount</th><th></th></tr></thead><tbody id="xt"></tbody></table>
+</div></section>
+
+<section class="band" id="paychecks" hidden><div class="wrap">
+ <div class="hd"><h2>Paychecks</h2><p class="mute"><span id="p-ytd"></span> Tap a row to edit.</p></div>
+ <table class="lst"><thead><tr><th>Date</th><th>Source</th><th class="r">Gross</th><th class="r">Taxes</th><th class="r">Take-home</th><th class="r">Tax rate</th><th>Deposited to</th><th></th></tr></thead><tbody id="pt"></tbody></table>
+</div></section>
+
+<section class="band" id="repeats" hidden><div class="wrap">
+ <div class="hd"><h2>Repeats automatically</h2><p class="mute">Logged on schedule, every time you open the tracker. Tap one to edit.</p></div><div id="recl"></div>
+</div></section>
+
+</div>
+
+<div data-v="plan" hidden>
+<section class="band" id="buckets"><div class="wrap">
+ <div class="hd"><div class="hsw"><h2>Buckets vs. targets</h2><div class="seg" role="group" aria-label="Set every target in"><button type="button" data-m="pct" aria-label="Percent of take-home">%</button><button type="button" data-m="amt" aria-label="Dollars a month">$</button></div></div><p class="mute" id="b-sum">Set each target as a share of take-home or a flat monthly amount.</p></div>
+ <div class="bk"><svg id="donut" viewBox="0 0 200 200" role="img" aria-label="Spending by bucket"></svg><div id="bars"></div></div>
+</div></section>
+
+<section class="band" id="trends" style="border-top:1px solid var(--line)"><div class="wrap">
+ <div class="hd"><h2 id="tr-h">Trends</h2><div class="rng" role="group" aria-label="Range"><button data-r="6" aria-pressed="true">6 months</button><button data-r="12" aria-pressed="false">12 months</button></div></div>
+ <p class="mute" id="tr-sub"></p>
+ <div class="tg"><figure><figcaption>Net worth <span>· end of each month, after debts</span></figcaption><svg id="tr-nw" role="img" aria-label="Net worth by month"></svg></figure>
+ <figure><figcaption>Spending by bucket <span>· dot = take-home</span></figcaption><svg id="tr-sp" role="img" aria-label="Spending by bucket by month"></svg></figure></div>
+</div></section>
+
+</div>
+
+<div data-v="invest" hidden>
+<section class="band" id="invest"><div class="wrap">
+ <div class="hd"><h2>Investments</h2><button class="pri" data-add="hold">Add stock</button></div>
+ <div id="iv-e"><p class="mute">Add the shares you own and the account they sit in. The account's balance then follows the market. You can also follow stocks you don't own.</p></div>
+ <div id="iv-b" hidden>
+  <p class="mute">Your shares are worth</p><p class="num" id="iv-v"></p><p id="iv-d"></p><p id="iv-m" role="status"></p>
+  <div id="iv-cw" hidden><div class="hd"><p id="iv-g"></p><div class="rng" id="iv-rng" role="group" aria-label="Range"><button data-iv="7" aria-pressed="true">Week</button><button data-iv="30" aria-pressed="false">Month</button><button data-iv="365" aria-pressed="false">Year</button></div></div><svg id="iv-c" role="img" aria-label="Value of your shares over time"></svg></div>
+  <div id="iv-l"></div>
+  <div class="ivf"><button type="button" id="iv-r">Refresh prices</button><p class="mute" id="iv-t"></p></div>
+ </div>
+</div></section>
+</div>
+
+<div data-v="accounts" hidden>
+<section class="band" id="accounts"><div class="wrap">
+ <div class="hd"><div><h2>Where the money sits</h2><p class="mute">Balances move automatically with every entry. Credit cards and loans count against net worth.</p></div><button class="pri" data-add="acct">Add account</button></div>
+ <p class="bcap" id="have"></p><div class="alloc" id="alloc"></div><div class="alab" id="alab"></div>
+ <p class="bcap" id="owe" hidden></p><div class="alloc debt" id="debt" hidden></div>
+ <div class="cards" id="cards"></div>
+</div></section>
+
+<section class="band" id="owed"><div class="wrap">
+ <div class="hd"><h2>Owed to me</h2><button data-add="owed">Add IOU</button></div>
+ <div class="ow">
+  <div><p class="mute">Outstanding</p><p class="num" id="o-tot">$0</p><p class="mute" id="o-sub"></p></div>
+  <table class="lst"><thead><tr><th>Who</th><th>For</th><th class="r">Amount</th><th>Age</th><th>Status</th><th></th></tr></thead><tbody id="ot"></tbody></table>
+ </div>
+</div></section>
+
+</div>
+
+<div data-v="me" hidden>
+<section class="band" id="me"><div class="wrap me">
+ <div><h2>My account</h2><p id="me-em" style="font-weight:600;overflow-wrap:anywhere"></p><p class="mute" id="me-sy"></p></div>
+ <div><h3>Security</h3>
+  <div class="set"><div><b>Lock automatically</b><p class="mute">Asks for your passphrase after this long without use. Applies to this device.</p></div><select id="al" aria-label="Lock automatically after"><option value="5">After 5 minutes</option><option value="15">After 15 minutes</option><option value="60">After 1 hour</option><option value="1440">After 1 day</option><option value="0">Never</option></select></div>
+  <div class="set"><div><b>Lock now</b><p class="mute">This device will ask for your passphrase next time.</p></div><button id="lockf">Lock this device</button></div>
+  <div class="set"><div><b>Passphrase</b><p class="mute">Encrypts your budget. Nobody can recover it for you.</p></div><button id="cpb">Change passphrase</button></div>
+ </div>
+ <div><h3>Your data</h3>
+  <div class="set"><div><b>Backup &amp; restore</b><p class="mute" id="me-bk"></p></div><button id="bkb">Backup &amp; restore</button></div>
+  <p class="mute" id="store">Encrypted on your device before it syncs.</p>
+ </div>
+ <div><h3>Help</h3>
+  <div class="set"><div><b>Quick tour</b><p class="mute">Five short pointers to what is where.</p></div><button id="me-tour">Show me around</button></div>
+ </div>
+ <div><h3>This device</h3>
+  <div class="set"><div><b>Sign out</b><p class="mute">Removes the budget from this device. It stays on your sync server and your other devices.</p></div><button id="sob">Sign out</button></div>
+ </div>
+ <div><h3 class="neg">Danger zone</h3><div class="dz"><div class="set"><div><b>Clear all data</b><p class="mute">Erases every account and entry on all your devices. Make a backup first.</p></div><button id="clear">Clear all data</button></div></div></div>
+</div></section>
+</div>
+
+</main>
+<dialog id="add" aria-labelledby="add-h">
+ <div class="hd"><h2 id="add-h">Log it</h2><button class="x" id="add-x" aria-label="Close">×</button></div>
+ <div class="tabs" role="tablist">
+  <button role="tab" data-t="exp" aria-selected="true">Expense</button><button role="tab" data-t="pay" aria-selected="false">Paycheck</button><button role="tab" data-t="owed" aria-selected="false">IOU</button><button role="tab" data-t="acct" aria-selected="false">Account</button><button role="tab" data-t="hold" aria-selected="false">Stock</button>
+ </div>
+ <form class="frm on" id="f-exp" autocomplete="off">
+  <label>Date<input type="date" id="e-date"></label>
+  <label class="wide">Description<input id="e-desc" data-list="e-hist" role="combobox" aria-autocomplete="list" placeholder="Rent, groceries, Roth IRA…"></label>
+  <label>Amount<input id="e-amt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label>
+  <label>Bucket<select id="e-cat"><option value="needs">Needs</option><option value="wants">Wants</option><option value="savings">Savings</option><option value="invest">Investments</option><option value="xfer">Transfer / card payment</option></select></label>
+  <label>Paid from<select id="e-from"></select></label>
+  <label id="e-tow" hidden><span id="e-tol">Moves into</span><select id="e-to"></select></label>
+  <label>Repeats<select id="e-rep"><option value="">Just once</option><option value="weekly">Every week</option><option value="biweekly">Every 2 weeks</option><option value="semi">1st &amp; 15th</option><option value="monthly">Every month</option></select></label>
+  <p class="hint" id="e-hint"></p>
+  <div class="acts"><button class="pri" type="submit">Add expense</button></div>
+  <datalist id="e-hist"></datalist>
+ </form>
+ <form class="frm" id="f-pay" autocomplete="off">
+  <label>Pay date<input type="date" id="p-date"></label>
+  <label class="wide">Source<input id="p-src" placeholder="Employer payroll"></label>
+  <label>Gross<input id="p-gross" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label>
+  <label>Taxes + deductions<input id="p-tax" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label>
+  <label>Take-home<input id="p-net" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label>
+  <label>Deposit to<select id="p-to"></select></label>
+  <div class="spl full" id="p-spl"></div>
+  <label>Repeats<select id="p-rep"><option value="">Just once</option><option value="weekly">Every week</option><option value="biweekly">Every 2 weeks</option><option value="semi">1st &amp; 15th</option><option value="monthly">Every month</option></select></label>
+  <div class="full" id="p-rx" hidden><label class="ck"><input type="checkbox" id="p-vary">The amount varies — ask me each payday</label><label class="ck"><input type="checkbox" id="p-adj" checked>Paid a day early before weekends and bank holidays</label></div>
+  <p class="hint" id="p-hint">Enter gross plus either taxes or take-home — the other fills itself.</p>
+  <div class="acts"><button class="pri" type="submit">Add paycheck</button><button type="button" id="p-last">Same as last</button></div>
+ </form>
+ <form class="frm" id="f-owed" autocomplete="off">
+  <label>Who owes you<input id="o-who" placeholder="Name"></label>
+  <label>Amount<input id="o-amt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label>
+  <label>Since<input type="date" id="o-date"></label>
+  <label class="wide">For<input id="o-note" placeholder="Concert tickets, dinner split…"></label>
+  <div class="acts"><button class="pri" type="submit">Add IOU</button></div>
+ </form>
+ <form class="frm" id="f-hold" autocomplete="off">
+  <label>Ticker symbol<input id="h-sym" placeholder="AAPL" maxlength="12" autocapitalize="characters" autocorrect="off" spellcheck="false"></label>
+  <label>Yours?<select id="h-kind"><option value="own">I own it</option><option value="watch">Just watching</option></select></label>
+  <label class="hown">Shares<input id="h-sh" type="number" step="any" min="0" inputmode="decimal" placeholder="0"></label>
+  <label class="hown">Paid per share (optional)<input id="h-cost" type="number" step="any" min="0" inputmode="decimal" placeholder="0.00"></label>
+  <label class="hown">Held in<select id="h-acct"></select></label>
+  <label id="h-pxw" hidden>Price now<input id="h-px" type="number" step="any" min="0" inputmode="decimal" placeholder="0.00"></label>
+  <label class="ck full" id="h-inw"><input type="checkbox" id="h-in" checked>Already part of that account's balance, or bought with its cash</label>
+  <div class="acts"><button class="pri" type="submit">Add stock</button></div>
+ </form>
+ <form class="frm" id="f-acct" autocomplete="off">
+  <label class="wide">Account name<input id="a-name" placeholder="High-yield savings"></label>
+  <label>Type<select id="a-type"><option value="checking">Checking</option><option value="savings">Savings</option><option value="invest">Investment</option><option value="cash">Cash</option><option value="credit">Credit card</option><option value="loan">Loan / debt</option><option value="other">Other</option></select></label>
+  <label><span id="a-bl">Current balance</span><input id="a-bal" type="number" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+  <div class="acts"><button class="pri" type="submit">Add account</button></div>
+ </form>
+<p class="err" id="add-e" role="alert"></p>
+</dialog>
+
+<div id="lock" hidden><div class="in">
+ <div class="rule"></div><h1>Budget tracker</h1>
+ <p id="lk-msg">Connecting…</p>
+ <p id="lk-cfg" hidden>Open <b>config.js</b>, paste your Supabase project URL and publishable key (README, step 3), then reload this page.</p>
+ <form id="au-f" hidden autocomplete="on">
+  <label>Email<input id="au-e" type="email" autocomplete="username" inputmode="email" autocapitalize="off"></label>
+  <label>Account password<input id="au-p" type="password" autocomplete="current-password"></label>
+  <p id="au-err" class="lkerr"></p>
+  <button class="pri" id="au-go">Sign in</button>
+  <button type="button" id="au-sw" class="lnk">New here? Create your account</button>
+ </form>
+ <form id="lk-f" hidden autocomplete="on">
+  <input type="text" autocomplete="username" value="Budget tracker" hidden aria-hidden="true">
+  <label>Passphrase<input id="lk-p1" type="password" autocomplete="current-password"></label>
+  <label id="lk-l2" hidden>Type it again<input id="lk-p2" type="password" autocomplete="new-password"></label>
+  <label class="ck"><input type="checkbox" id="lk-rem" checked><span id="lk-rl">Stay unlocked on this device</span></label>
+  <p id="lk-err"></p>
+  <button class="pri" id="lk-go">Unlock</button>
+ </form>
+ <button id="lk-reset" hidden>Forgot it? Erase everything and start over</button>
+ <p id="lk-acct" hidden class="lka">Signed in as <span id="who"></span> · <button type="button" id="lk-so" class="lnk">Sign out</button></p>
+</div></div>
+<dialog id="ed"><div class="dg"><h2 id="ed-t">Edit</h2><div class="edf" id="ed-f"></div><p class="mute" id="ed-n" style="font-size:14px"></p><p class="err" id="ed-e"></p>
+ <div class="row"><button class="pri" id="ed-s">Save</button><button id="ed-c">Cancel</button><button id="ed-d" class="dang">Delete</button></div></div></dialog>
+<dialog id="su" aria-labelledby="su-h"><div class="dg">
+ <div class="top2"><p class="mute" id="su-n"></p><button class="sg" id="su-x">Skip setup</button></div><div class="st" id="su-st" aria-hidden="true"><i></i><i></i><i></i></div>
+ <h2 id="su-h"></h2><p class="mute" id="su-p"></p><div id="su-b"></div><p class="err" id="su-e" role="alert"></p>
+ <div class="row"><button class="pri" id="su-go">Continue</button><button id="su-bk">Back</button><button class="sg" id="su-sk">Skip this step</button></div></div></dialog>
+<dialog id="tour" aria-labelledby="tour-h" aria-describedby="tour-t"><div id="tour-s"></div><div id="tour-c"><p class="mute" id="tour-n" style="font-size:13px"></p><h2 id="tour-h"></h2><p id="tour-t"></p><div class="row"><button class="pri" id="tour-go">Next</button><button id="tour-bk">Back</button><button class="sg" id="tour-x">Skip</button></div></div></dialog>
+<dialog id="cp"><div class="dg"><h2>Change passphrase</h2>
+ <input type="text" autocomplete="username" value="Budget tracker" hidden aria-hidden="true">
+ <label>Current passphrase<input id="cp-o" type="password" autocomplete="current-password"></label>
+ <label>New passphrase<input id="cp-n" type="password" autocomplete="new-password"></label>
+ <label>New passphrase again<input id="cp-n2" type="password" autocomplete="new-password"></label>
+ <p class="mute" style="font-size:14px">Takes effect everywhere at once. Devices you left unlocked stay unlocked — use Lock this device on any you want to secure.</p><p class="err" id="cp-e"></p>
+ <div class="row"><button class="pri" id="cp-s">Change passphrase</button><button id="cp-c">Cancel</button></div></div></dialog>
+<dialog id="bk"><div class="dg"><h2>Backup &amp; restore</h2>
+ <p class="mute" style="font-size:14px">A backup is one encrypted file holding everything. It opens only with the passphrase you have when you make it.</p>
+ <div class="row"><button class="pri" id="bk-dl">Download backup</button><button id="bk-cp">Copy backup text</button></div>
+ <textarea id="bk-x" readonly hidden aria-label="Backup text" spellcheck="false"></textarea>
+ <hr><b>Restore</b>
+ <label class="fil"><span>Backup file</span><input class="vh" id="bk-f" type="file" accept=".json,application/json,text/plain"><span class="fb">Choose file</span><span class="fn" id="bk-fn">No file chosen</span></label>
+ <label>…or paste backup text<textarea id="bk-t" spellcheck="false"></textarea></label>
+ <label>Passphrase used for that backup<input id="bk-p" type="password" autocomplete="current-password"></label>
+ <p class="mute" style="font-size:14px">Restoring adds back anything missing and overwrites entries that exist in both. Nothing else is removed.</p><p class="err" id="bk-e"></p>
+ <div class="row"><button class="pri" id="bk-r">Restore</button><button id="bk-c">Close</button></div></div></dialog>
+<div id="toast" role="status" popover="manual"></div>
+
+<script src="config.js"></script>
+<script src="supabase.js"></script>
+<script src="app.js"></script>
+</body></html>

@@ -1,0 +1,153 @@
+#accounts {
+  background: var(--soft);
+}
+.alloc {
+  display: flex;
+  height: 34px;
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 10px;
+  background: var(--line);
+}
+.alloc div {
+  height: 100%;
+}
+.alloc div {
+  box-shadow: inset -2px 0 var(--soft);
+}
+.alloc.debt {
+  height: 14px;
+  border-radius: 5px;
+  margin-bottom: 24px;
+  background: none;
+}
+.alloc.debt[hidden] {
+  display: none;
+}
+.alloc.debt div {
+  background: repeating-linear-gradient(135deg, var(--v) 0 5px, transparent 5px 9px);
+  border: 1.5px solid var(--v);
+  box-shadow: none;
+}
+.bcap {
+  margin-bottom: 8px;
+  color: var(--mute);
+}
+.bcap b {
+  color: var(--ink);
+}
+.bcap:empty,
+.bcap[hidden] {
+  display: none;
+}
+.alab {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-bottom: 24px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+.card {
+  background: var(--bg);
+  border-radius: 14px;
+  padding: 18px;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.card .num {
+  font-size: 34px;
+}
+.card .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.card button {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+dialog {
+  border: 0;
+  border-radius: 16px;
+  padding: 24px;
+  background: var(--bg);
+  color: var(--ink);
+  width: min(420px, 92vw);
+}
+dialog::backdrop {
+  background: #0008;
+}
+dialog .dg {
+  display: grid;
+  gap: 14px;
+}
+dialog h2 {
+  font-size: 30px;
+}
+dialog .row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dang {
+  margin-left: auto;
+  color: var(--v);
+}
+.edf {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.edf .ck {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  color: var(--ink);
+  grid-column: 1/-1;
+}
+.edf .ck input {
+  width: 22px;
+  min-height: 22px;
+  accent-color: var(--v);
+}
+.edf .full {
+  grid-column: 1/-1;
+}
+dialog textarea {
+  width: 100%;
+  min-height: 90px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  font:
+    13px/1.4 ui-monospace,
+    monospace;
+  background: var(--soft);
+  color: var(--ink);
+}
+dialog .err {
+  color: var(--v);
+  font-size: 14px;
+}
+dialog .err:empty {
+  display: none;
+}
+dialog hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px 0;
+}
+tr[data-ed] {
+  cursor: pointer;
+}
+tr[data-ed]:hover td {
+  background: color-mix(in srgb, var(--soft) 60%, transparent);
+}

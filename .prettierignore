@@ -1,0 +1,4 @@
+dist/
+public/supabase.js
+tests/
+*.md

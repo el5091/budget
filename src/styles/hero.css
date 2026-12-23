@@ -1,0 +1,132 @@
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+}
+@media (min-width: 900px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr);
+    align-items: center;
+  }
+}
+.nw {
+  font-size: clamp(56px, 8vw, 96px);
+  letter-spacing: -0.01em;
+}
+.kg {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 20px;
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 3px solid var(--ink);
+}
+.kg .num {
+  font-size: clamp(28px, 3.4vw, 38px);
+}
+.kg p:first-child {
+  font-size: 13px;
+  color: var(--mute);
+}
+#sk {
+  width: 100%;
+  display: block;
+  overflow: visible;
+}
+.sk-n {
+  font:
+    600 13px 'Instrument Sans',
+    sans-serif;
+  fill: var(--ink);
+}
+.sk-v {
+  font:
+    800 15px 'Sofia Sans Condensed',
+    sans-serif;
+  fill: var(--ink);
+}
+.sk-n,
+.sk-v {
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+#ske {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  width: min(300px, 86%);
+  text-align: center;
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 14px 18px;
+  font-weight: 600;
+  box-shadow: 0 2px 14px #0002;
+  z-index: 1;
+}
+#chk {
+  background: var(--soft);
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 36px;
+}
+#chk .hd {
+  margin-bottom: 12px;
+  align-items: center;
+}
+#chk h2 {
+  font-size: 28px;
+}
+#chk-l {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+}
+#chk-l button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  background: var(--bg);
+  padding: 0 14px;
+  min-height: 48px;
+}
+#chk-l i {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--g);
+  display: grid;
+  place-items: center;
+  font: 700 13px/1 sans-serif;
+}
+#chk-l button:disabled {
+  color: var(--mute);
+  cursor: default;
+}
+#chk-l button:disabled i {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+#empty {
+  display: none;
+  margin-top: 12px;
+  gap: 4px 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+#empty.show {
+  display: flex;
+}
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

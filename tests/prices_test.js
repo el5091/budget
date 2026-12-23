@@ -1,6 +1,7 @@
 // The Supabase price fetcher (supabase/functions/prices), run here with a stand-in for Deno and for the network.
-const fs=require('fs'),path=require('path');
-const src=fs.readFileSync(path.join(__dirname,'..','supabase','functions','prices','index.ts'),'utf8');
+import fs from 'node:fs';
+import path from 'node:path';
+const src=fs.readFileSync(path.join(import.meta.dirname,'..','supabase','functions','prices','index.ts'),'utf8');
 let handler,env={SUPABASE_URL:'https://proj.supabase.co',FINNHUB_KEY:'secret-key'},calls=[],up={},n=0,bad=0;
 const ok=(m,got,want)=>{n++;if(JSON.stringify(got)!==JSON.stringify(want)){bad++;console.log('FAIL',m,'got',JSON.stringify(got),'want',JSON.stringify(want))}};
 const res=(o,s=200)=>new Response(typeof o==='string'?o:JSON.stringify(o),{status:s});

@@ -1,11 +1,8 @@
-// Unit tests for the repeating-entry schedule math, pulled straight out of app.js.
+// Unit tests for the repeating-entry schedule math.
 process.env.TZ='America/New_York';
-const fs=require('fs'),path=require('path');
-const js=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
-const grabFn=name=>{const i=js.indexOf('function '+name);let d=0,j=js.indexOf('{',i);for(;j<js.length;j++){if(js[j]==='{')d++;else if(js[j]==='}'&&--d===0)break}return js.slice(i,j+1)};
-const line=re=>js.match(re)[0];
-const T=(()=>{return eval(["const pad=n=>String(n).padStart(2,'0');",line(/const ymd=.*?;\n/),line(/const pd=.*?;\n/),line(/const addD=.*?;\n/),grabFn('nextAfter'),line(/const recNext=.*?;\n/),grabFn('bankOff'),grabFn('early'),'({nextAfter,recNext,addD,early})'].join('\n'))})();
-const {nextAfter,recNext,addD,early}=T;let fail=0,n=0;const eq=(a,b,m)=>{n++;if(a!==b){fail++;console.log('FAIL',m,'got',a,'want',b)}};
+const { nextDateAfter: nextAfter, nextDate: recNext, businessDayOnOrBefore: early } = await import('../src/model/schedule.ts');
+const { addDays: addD } = await import('../src/lib/dates.ts');
+let fail=0,n=0;const eq=(a,b,m)=>{n++;if(a!==b){fail++;console.log('FAIL',m,'got',a,'want',b)}};
 const gen=(r,to)=>{const out=[];let d=r.last||addD(r.start,-1);for(let i=0;i<500;i++){const x=nextAfter(r,d);if(!x||x>to)break;out.push(x);d=x}return out};
 eq(gen({freq:'monthly',start:'2026-01-31',day:31},'2026-05-31').join(),'2026-01-31,2026-02-28,2026-03-31,2026-04-30,2026-05-31','monthly 31st');
 eq(gen({freq:'monthly',start:'2028-01-30',day:30},'2028-03-30').join(),'2028-01-30,2028-02-29,2028-03-30','leap Feb');

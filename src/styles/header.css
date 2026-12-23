@@ -1,0 +1,278 @@
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+}
+.brand h1 {
+  font-size: clamp(26px, 4vw, 30px);
+}
+.top {
+  flex-wrap: nowrap !important;
+}
+@media (max-width: 420px) {
+  .brand h1 {
+    font-size: 22px !important;
+  }
+  .mon {
+    gap: 2px;
+  }
+  .mon button {
+    padding: 0;
+    width: 34px;
+  }
+  .mon b {
+    min-width: 0 !important;
+    font-size: 19px !important;
+    padding-inline: 4px;
+  }
+}
+.ys {
+  display: none;
+}
+@media (max-width: 360px) {
+  .brand h1 {
+    font-size: 21px !important;
+  }
+  .yl {
+    display: none;
+  }
+  .ys {
+    display: inline;
+  }
+}
+@media (max-width: 340px) {
+  .brand h1 {
+    font-size: 18px !important;
+  }
+  .mon button {
+    width: 30px;
+  }
+  .mon b {
+    font-size: 16px !important;
+  }
+}
+@media (max-width: 520px) {
+  .brand {
+    display: grid;
+  }
+  .brand h1 {
+    font-size: 25px;
+    white-space: nowrap;
+  }
+  .mon b {
+    min-width: 7ch;
+    font-size: 21px;
+  }
+  .mon button {
+    padding: 0 12px;
+  }
+}
+.mon {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mon b {
+  white-space: nowrap;
+  min-width: 8.5ch;
+  text-align: center;
+  font:
+    800 24px 'Sofia Sans Condensed',
+    sans-serif;
+}
+.lkb {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+@media (max-width: 520px) {
+  .lkb {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+#sync {
+  font-size: 13px;
+  color: var(--mute);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+#sync i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--g);
+}
+#sync.on i {
+  background: var(--ok);
+}
+#sync.err i {
+  background: var(--v);
+}
+#meb {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--soft);
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+}
+#meb[aria-current] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.rt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+@media (max-width: 420px) {
+  .rt {
+    gap: 6px;
+  }
+  #meb {
+    width: 40px;
+    height: 40px;
+  }
+}
+#sync > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 360px) {
+  #sync {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .rt {
+    gap: 4px;
+  }
+  .mon {
+    gap: 0 !important;
+  }
+  .mon button {
+    width: 28px !important;
+  }
+  .mon b {
+    font-size: 17px !important;
+    padding-inline: 3px !important;
+  }
+}
+.ic {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  display: block;
+}
+#nv {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  padding: 10px max(5vw, 16px);
+}
+#nv > div {
+  max-width: 1240px;
+  margin: 0 auto;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+#nv a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  color: var(--mute);
+  text-decoration: none;
+  font-weight: 600;
+}
+#nv a:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+#nv a[aria-current] {
+  background: var(--ink);
+  color: var(--bg);
+}
+#nv-add {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--v);
+  color: #fff;
+}
+@media (max-width: 760px) {
+  #nv {
+    position: fixed;
+    inset: auto 0 0 0;
+    top: auto;
+    border: 0;
+    border-top: 1px solid var(--line);
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  }
+  #nv > div {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 2px;
+  }
+  #nv a,
+  #nv-add {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 52px;
+    padding: 0;
+    font-size: 12px;
+  }
+  #nv a[aria-current] {
+    background: none;
+    color: var(--ink);
+  }
+  #nv a[aria-current] .ic {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  #nv a .ic {
+    box-sizing: content-box;
+    width: 20px;
+    height: 20px;
+    padding: 3px 12px;
+    border-radius: 14px;
+  }
+  @media (max-width: 380px) {
+    #nv a,
+    #nv-add {
+      font-size: 11px;
+    }
+  }
+  #nv-add {
+    margin: 0;
+  }
+  body {
+    padding-bottom: calc(66px + env(safe-area-inset-bottom));
+  }
+}

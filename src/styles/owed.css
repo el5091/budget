@@ -1,0 +1,55 @@
+#owed {
+  background: var(--v);
+  color: #fff;
+}
+#owed .mute {
+  color: #ffe1d8;
+}
+#owed td {
+  border-color: #ffffff40;
+}
+#owed th {
+  color: #ffe1d8;
+}
+#owed button {
+  background: #fff;
+  color: #0d0d0d;
+  min-height: 36px;
+  font-size: 14px;
+}
+#owed button.x {
+  background: none;
+  color: #fff;
+}
+.ow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+#owed tr[data-ed]:hover {
+  background: #ffffff1f;
+}
+#owed tr[data-ed]:hover td {
+  background: none;
+}
+.ow .num {
+  font-size: clamp(44px, 7vw, 76px);
+  overflow-wrap: anywhere;
+}
+tr.paid td {
+  opacity: 0.6;
+}
+#owed .lst .m {
+  color: #ffe1d8;
+}
+#owed .lst tr {
+  border-color: #ffffff40;
+}
+#owed select {
+  min-height: 36px;
+  width: auto;
+  font-size: 14px;
+  background: #fff;
+  color: #0d0d0d;
+  border: 0;
+}

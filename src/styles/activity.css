@@ -1,0 +1,36 @@
+.flt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.flt button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.flt input {
+  max-width: 260px;
+}
+@media (max-width: 600px) {
+  .flt {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+  .flt::-webkit-scrollbar {
+    display: none;
+  }
+  .flt button {
+    flex: none;
+  }
+  .flt input {
+    flex: none;
+    width: 180px;
+  }
+}
+.tot {
+  font-size: 14px;
+  margin-top: 10px;
+}

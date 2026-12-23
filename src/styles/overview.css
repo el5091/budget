@@ -1,0 +1,65 @@
+.ov {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+}
+@media (min-width: 900px) {
+  .ov {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 56px;
+  }
+}
+.ov h2 {
+  font-size: 28px;
+}
+.ov .hd {
+  margin-bottom: 10px;
+}
+.more {
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  text-underline-offset: 3px;
+}
+.ob {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.ob div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ob .num {
+  font-size: 20px;
+}
+.ob .trk {
+  height: 8px;
+}
+.rc {
+  display: flex;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+.rc > span:first-child {
+  flex: 1 1 0;
+}
+.rc b {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.rc small {
+  font-size: 13px;
+  color: var(--mute);
+}
+.rc .num {
+  font-size: 20px;
+}

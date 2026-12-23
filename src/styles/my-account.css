@@ -1,0 +1,58 @@
+.me {
+  max-width: 760px;
+  display: grid;
+  gap: 36px;
+}
+.me h2 {
+  margin-bottom: 4px;
+}
+.me h3 {
+  font-size: 16px;
+  margin: 0 0 4px;
+}
+.me .mute {
+  font-size: 14px;
+  max-width: 60ch;
+}
+.set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.set > div {
+  flex: 1 1 260px;
+}
+.set b {
+  display: block;
+}
+.set select {
+  width: auto;
+  min-width: 150px;
+}
+.set button {
+  min-width: 150px;
+}
+.dz {
+  border: 2px solid var(--v);
+  border-radius: 14px;
+  padding: 4px 18px;
+}
+.dz .set {
+  border: 0;
+}
+.dz button {
+  color: var(--v);
+}
+@media (max-width: 600px) {
+  .set > div {
+    flex-basis: 100%;
+  }
+  .set button,
+  .set select {
+    width: 100%;
+  }
+}

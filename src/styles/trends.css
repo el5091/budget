@@ -1,0 +1,60 @@
+.tg {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+}
+@media (min-width: 900px) {
+  .tg {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.tg figure {
+  margin: 0;
+}
+.tg figcaption {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.tg svg {
+  width: 100%;
+  display: block;
+}
+.tg figcaption span {
+  font-weight: 400;
+  color: var(--mute);
+  font-size: 14px;
+}
+.ax {
+  font:
+    500 12px 'Instrument Sans',
+    sans-serif;
+  fill: var(--mute);
+}
+.axv {
+  font:
+    800 15px 'Sofia Sans Condensed',
+    sans-serif;
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 4px;
+}
+.rng {
+  display: flex;
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 3px;
+}
+.rng button {
+  min-height: 38px;
+  background: none;
+  font-size: 14px;
+  color: var(--mute);
+}
+.rng button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+}
+#tr-sub {
+  margin: -10px 0 22px;
+}
