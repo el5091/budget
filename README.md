@@ -15,12 +15,12 @@ Your iPhone ─┐                                  ┌─ Your PC
 
 | File | What it is |
 |---|---|
-| `index.html`, `app.js` | The app |
-| `fonts/` | The app's two fonts, bundled so nothing is requested from Google |
-| `config.js` | Where your Supabase details go (step 3) |
-| `supabase.js` | Supabase's sign-in and sync library, bundled so the app works offline |
-| `sw.js` | Lets the app open with no connection |
-| `manifest.webmanifest`, `icons/` | App name and icons for your home screen and desktop |
+| `src/`, `public/index.html` | The app, in TypeScript. `npm run build` turns it into the site in `dist/` |
+| `public/fonts/` | The app's two fonts, bundled so nothing is requested from Google |
+| `public/config.js` | Where your Supabase details go (step 3) |
+| `public/supabase.js` | Supabase's sign-in and sync library, bundled so the app works offline |
+| `public/sw.js` | Lets the app open with no connection |
+| `public/manifest.webmanifest`, `public/icons/` | App name and icons for your home screen and desktop |
 | `supabase-setup.sql` | Creates the sync table and its privacy rules (step 2) |
 
 ---
@@ -43,16 +43,14 @@ This creates one table and a rule that each signed-in account can only see and c
 
 1. In Supabase, open **Project Settings → API Keys** (or the **Connect** button at the top of the project).
 2. Copy your **Project URL** (looks like `https://abcd1234.supabase.co`) and your **Publishable key** (starts with `sb_publishable_`). If you only see a "Create new API keys" button, click it first.
-3. Open `config.js` in any text editor and replace the two placeholders:
+3. Open `public/config.js` in any text editor and replace the two placeholders:
 
 ```js
 window.BT_CONFIG = {
-  supabaseUrl: "https://abcd1234.supabase.co",
-  supabaseKey: "sb_publishable_..."
+  supabaseUrl: 'https://abcd1234.supabase.co',
+  supabaseKey: 'sb_publishable_...',
 };
 ```
-
-If you use a different Supabase project from the one already in this folder, also open `index.html`, find `connect-src` near the top, and replace the two project addresses there (`https://…` and `wss://…`). The app is only allowed to contact the project named there.
 
 Both values are meant to be public. They only work together with the privacy rule from step 2, and your data is encrypted anyway. **Never** paste the *secret* key (`sb_secret_...`) anywhere in this app.
 
@@ -66,11 +64,11 @@ In Supabase, open **Authentication → Sign In / Providers**:
 ## Step 5 — Put the app online with GitHub Pages (10 min)
 
 1. Sign in at **github.com** → **New repository**. Name it `budget`, set it to **Public** (free GitHub Pages needs public; there's nothing private in these files), and create it.
-2. On the new repository's page, choose **uploading an existing file**, drag in **everything in this folder** including the `icons` folder, and click **Commit changes**.
-3. Go to **Settings → Pages**. Under **Build and deployment**, set **Source: Deploy from a branch**, **Branch: main**, folder **/ (root)**, and **Save**.
-4. After a minute, the page shows your address: `https://YOUR-USERNAME.github.io/budget/`. Open it to check. You should see the sign-in screen.
+2. Push this folder to it with Git or GitHub Desktop. (Leave out `node_modules` and `dist`; Git skips them by itself.)
+3. Go to **Settings → Pages**. Under **Build and deployment**, set **Source: GitHub Actions**. Then open **Actions**, choose **Check and publish**, and press **Run workflow**. It tests the app and puts it online, which takes a few minutes.
+4. When it finishes, **Settings → Pages** shows your address: `https://YOUR-USERNAME.github.io/budget/`. Open it to check. You should see the sign-in screen.
 
-> Prefer something else? Netlify or Vercel work too: drag this folder onto their "deploy" page. Any static host with HTTPS works.
+> Prefer something else? Run `npm ci` and `npm run build`, then drag the `dist` folder onto the "deploy" page of Netlify or Vercel. Any static host with HTTPS works.
 
 ## Step 6 — First run (5 min)
 
@@ -128,13 +126,13 @@ Finnhub sees which ticker symbols were looked up, coming from Supabase. It never
 
 ## Updating the app later
 
-Upload the changed files to the same GitHub repository (Add file → Upload files → Commit). Each device picks up the new version the next time it opens the app online. If an update changes `supabase.js` or the icons, also change `VERSION` in `sw.js` (for example `bt-v2`) so devices refresh their offline copy.
+Push changes to `main`. GitHub checks them, and the app updates only if every check passes. Each device picks up the new version the next time it opens the app online. If an update changes `supabase.js`, the fonts or the icons, also change `VERSION` in `public/sw.js` (for example `bt-v4`) so devices refresh their offline copy.
 
 ## Troubleshooting
 
 | You see | Do this |
 |---|---|
-| "This copy is not connected to a sync server yet" | `config.js` still has placeholders, or it wasn't uploaded. Redo step 3 and upload it again. |
+| "This copy is not connected to a sync server yet" | `public/config.js` still has placeholders. Redo step 3 and push it. |
 | "Sync paused — retrying" | Check you're online. If it stays, your Supabase project may be paused. Resume it in the dashboard. |
 | Sign-in says "Email not confirmed" | Turn off **Confirm email** (step 4), or click the link in the confirmation email. |
 | "That email or password is not right" | That's the account password, not your passphrase. |
