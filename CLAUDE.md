@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (523 checks, see Testing)
+- [x] App complete and tested (529 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -150,7 +150,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 `npm test` runs `tests/run_all.py`, which runs the suites side by side, each with its own ports. It needs Python with `playwright` and Chromium. `tests/harness.py` serves a copy of `dist/` next to `mock-server.js`. To run one suite: `npm run build && python tests/sync_test.py`.
 
 - `model_test.js` (13): entry versions, and what is refused or tidied on load.
-- `settings_test.py` (20): private sorting words, clearing data, the tour, and that one save does not reopen every entry.
+- `settings_test.py` (23): private sorting words, clearing data, the tour, and that one save does not reopen every entry.
 - `schedule_test.js` (29): bank-holiday paydays and repeat-date math across month ends, leap years, DST and year wraps.
 - `sync_test.py` (41): two devices plus a third account against `mock-server.js`:
   - live sync, offline queue, reopening offline from the service-worker cache
@@ -163,7 +163,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `paycheck_test.py` (40): splits, varying amounts, the payday card and early paydays, on a pretend clock.
 - `invest_test.py` (55): holdings, balances, buying, selling, price failures, past months, privacy and sizes.
 - `prices_test.js` (23): the Supabase price function, run in Node with stand-ins.
-- `layout_test.py` (22): Owed to me, account bars and small-phone forms do not overlap or get crushed.
+- `layout_test.py` (25): Owed to me, account bars and small-phone forms do not overlap or get crushed.
 
 The mock server stands in for Supabase. The real Supabase calls were checked separately by recording supabase-js requests: `POST /rest/v1/records?on_conflict=user_id,coll,id` with `Prefer: resolution=merge-duplicates`, and `GET ...&order=updated_at.asc&limit=1000&updated_at=gte.…`, both sending the user's JWT. **The first real run against Edwin's Supabase project is the one untested piece.**
 

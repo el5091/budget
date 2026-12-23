@@ -85,7 +85,10 @@ const chosenByHand = new WeakSet<HTMLSelectElement>();
 /** From now on this select keeps what the person picked. */
 export const keepChoice = (select: HTMLSelectElement) => chosenByHand.add(select);
 
-/** Lists accounts in a select, keeping the current choice if it is still there. */
+/** What each select was last set to by us, to tell a suggestion from a choice. */
+const lastSuggested = new WeakMap<HTMLSelectElement, string>();
+
+/** Lists accounts in a select. A choice stays if it is still there; a suggestion follows the newest one. */
 export function fillAccountSelect(
   select: HTMLSelectElement,
   accounts: Account[],
@@ -93,8 +96,11 @@ export function fillAccountSelect(
 ) {
   const before = select.value;
   setHtml(select, `<option value="">${empty}</option>${accountOptions(accounts)}`);
-  const isStillThere = before && accounts.some((a) => a.id === before);
-  const wanted = isStillThere ? before : chosenByHand.has(select) ? '' : suggested;
+  const isByHand = chosenByHand.has(select);
+  const isSuggestion = !isByHand && before === lastSuggested.get(select);
+  const isKept = before && !isSuggestion && accounts.some((a) => a.id === before);
+  const wanted = isKept ? before : isByHand ? '' : suggested;
+  lastSuggested.set(select, suggested);
   if (select.value !== wanted) {
     select.value = wanted;
   }

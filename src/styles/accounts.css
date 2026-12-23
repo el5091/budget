@@ -121,6 +121,11 @@ dialog .row {
 .edf .full {
   grid-column: 1/-1;
 }
+@media (max-width: 400px) {
+  .edf label:has(input[type='date']) {
+    grid-column: 1/-1;
+  }
+}
 dialog textarea {
   width: 100%;
   min-height: 90px;

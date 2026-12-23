@@ -35,8 +35,15 @@ try:
     stored=json.loads(urllib.request.urlopen(API+'/dump').read())
     ck('words were saved',[r['id'] for r in stored if r['id']=='words'],['words']);ck('but the server cannot read them','wegmans' in json.dumps(stored).lower(),False)
     p.reload();p.wait_for_selector('#lock',state='hidden');W(800);ck('words survive a reload',p.input_value('#sw-needs'),'wegmans, tops')
+    ck('after reopening, Add still suggests the most used account',J("['#e-from','#p-to'].map(i=>document.querySelector(i).selectedOptions[0].textContent)"),['Everyday checking']*2)
     T('#lockb');W(300);ck('locking empties them',p.input_value('#sw-needs'),'');p.fill('#lk-p1',PHRASE);p.press('#lk-p1','Enter');p.wait_for_selector('#lock',state='hidden');W(800)
     p.fill('#sw-needs','');p.press('#sw-needs','Tab');W(500);T('#toast button');W(500);ck('Undo brings them back',p.input_value('#sw-needs'),'wegmans, tops')
+
+    T('#nv-add');T('.tabs [data-t=exp]');p.select_option('#e-from',label='Bills checking');p.click('#add-x')
+    for i in range(8): add(f'Bill {i}','7')
+    ck('your own pick stays',J("document.querySelector('#e-from').selectedOptions[0].textContent"),'Bills checking')
+
+    ck('a suggestion follows the account used most',J("document.querySelector('#p-to').selectedOptions[0].textContent"),'Bills checking')
 
     T('#me-tour');ck('tour opens',p.is_visible('#tour-c'),True)
     for _ in range(5): p.click('#tour-go')
