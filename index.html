@@ -39,6 +39,11 @@ input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;display:g
 input:-webkit-autofill,input:-webkit-autofill:focus{-webkit-text-fill-color:var(--ink);caret-color:var(--v);box-shadow:inset 0 0 0 60px var(--bg)}#lock input:-webkit-autofill,#lock input:-webkit-autofill:focus{-webkit-text-fill-color:var(--dkt);box-shadow:inset 0 0 0 60px var(--dk)}
 input,textarea{caret-color:var(--v)}textarea{resize:none}::selection{background:var(--v);color:#fff}*{scrollbar-width:thin;scrollbar-color:var(--g) transparent}
 .fil{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 12px}.fil>span:first-child{grid-column:1/-1}.fil .fb{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--soft);color:var(--ink);font-weight:600;font-size:16px;cursor:pointer}.fil .fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.fil input:focus-visible~.fb{outline:3px solid var(--v);outline-offset:2px}
+#pdc{border:2px solid var(--v);border-radius:16px;padding:20px;margin-bottom:28px}#pdc h2{font-size:28px;margin-bottom:4px}#pdc .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}#pd-e:empty{display:none}#pd-e{margin-top:12px}.pdf{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:16px;align-items:end}
+.full{grid-column:1/-1}.spl{display:grid;gap:10px;justify-items:start}.spl[hidden]{display:none}.spl p{font-size:14px}.spl p:empty{display:none}.spr{display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,110px) auto 36px;gap:8px;align-items:center;width:100%;max-width:560px}.spr select,.spr input{width:100%;min-width:0}.spr .x{min-height:44px}
+.sgu{display:flex;background:var(--soft);border-radius:10px;padding:3px}.sgu button{min-height:38px;width:34px;padding:0;background:none;border-radius:8px;color:var(--mute)}.sgu button[aria-pressed=true]{background:var(--ink);color:var(--bg)}#add .sgu{background:var(--dkf)}#add .sgu button{color:var(--dkm)}#add .sgu button[aria-pressed=true]{background:var(--dkt);color:#0d0d0d}#add .spl .sg{color:var(--dkt)}#add .spl p{color:var(--dkm)}
+.hsw{display:flex;align-items:center;gap:16px}@media(max-width:480px){.spr{grid-template-columns:minmax(0,1fr) auto 36px}.spr select{grid-column:1/-1}.spr+.spr{padding-top:10px;border-top:1px solid var(--line)}}@media(max-width:360px){.frm label:has(input[type=date]){grid-column:1/-1}}
+#p-rx .ck{display:flex;align-items:center;gap:10px;font-size:15px;padding:6px 0}
 #bad{margin-top:20px!important;padding:14px 16px;border:2px solid var(--v);border-radius:12px;font-size:15px}
 #dd{position:fixed;inset:auto;margin:0;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);box-shadow:0 10px 32px #0005;overflow:auto;max-width:calc(100vw - 16px);z-index:30}
 #dd [data-i]{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:40px;padding:0 12px;border-radius:8px;font-size:16px;font-weight:500;cursor:pointer}#dd.sel:not(.sheet) [data-i]{white-space:nowrap}#dd [data-i].at{background:var(--soft)}#dd [aria-selected=true]{font-weight:600}#dd [aria-selected=true]::after{content:"✓"}
@@ -111,6 +116,7 @@ label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:500}
 #empty{display:none;margin-top:12px;gap:4px 14px;align-items:center;flex-wrap:wrap;font-size:14px}#empty.show{display:flex}.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style>
 <section class="band" id="flow"><div class="wrap">
+ <div id="pdc" hidden></div>
  <div id="chk" hidden><div class="hd"><div><h2>Get started</h2><p class="mute" id="chk-n"></p></div><div class="row" style="display:flex;gap:16px"><button class="sg" id="chk-tour">Show me around</button><button class="sg" id="chk-hide">Hide</button></div></div>
   <div id="chk-l"></div><div id="empty"><span class="mute">Just looking?</span><button class="sg" id="sample">Load sample data</button></div></div>
  <div class="hero">
@@ -187,7 +193,7 @@ label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:500}
 @media(max-width:420px){.brow{grid-template-columns:minmax(0,1fr)}.brow .pct{order:3;grid-column:1/-1}.brow .trk{order:2}.brow p{order:4}}
 </style>
 <section class="band" id="buckets"><div class="wrap">
- <div class="hd"><h2>Buckets vs. targets</h2><p class="mute" id="b-sum">Set each target as a share of take-home or a flat monthly amount.</p></div>
+ <div class="hd"><div class="hsw"><h2>Buckets vs. targets</h2><div class="seg" role="group" aria-label="Set every target in"><button type="button" data-m="pct" aria-label="Percent of take-home">%</button><button type="button" data-m="amt" aria-label="Dollars a month">$</button></div></div><p class="mute" id="b-sum">Set each target as a share of take-home or a flat monthly amount.</p></div>
  <div class="bk"><svg id="donut" viewBox="0 0 200 200" role="img" aria-label="Spending by bucket"></svg><div id="bars"></div></div>
 </div></section>
 
@@ -211,9 +217,10 @@ label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:500}
 <style>
 #accounts{background:var(--soft)}
 .alloc{display:flex;height:34px;border-radius:8px;overflow:hidden;margin-bottom:10px;background:var(--line)}.alloc div{height:100%}
+.alloc div{box-shadow:inset -2px 0 var(--soft)}.alloc.debt{height:14px;border-radius:5px;margin-bottom:24px;background:none}.alloc.debt[hidden]{display:none}.alloc.debt div{background:repeating-linear-gradient(135deg,var(--v) 0 5px,transparent 5px 9px);border:1.5px solid var(--v);box-shadow:none}.bcap{margin-bottom:8px;color:var(--mute)}.bcap b{color:var(--ink)}.bcap:empty,.bcap[hidden]{display:none}
 .alab{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:24px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
-.card{background:var(--bg);border-radius:14px;padding:18px;display:grid;gap:6px}.card .num{font-size:34px}.card .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card{background:var(--bg);border-radius:14px;padding:18px;display:grid;gap:6px;align-content:start}.card .num{font-size:34px}.card .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .card button{min-height:36px;padding:0 12px;font-size:14px}
 dialog{border:0;border-radius:16px;padding:24px;background:var(--bg);color:var(--ink);width:min(420px,92vw)}dialog::backdrop{background:#0008}
 dialog .dg{display:grid;gap:14px}dialog h2{font-size:30px}dialog .row{display:flex;gap:8px;flex-wrap:wrap}.dang{margin-left:auto;color:var(--v)}
@@ -224,15 +231,16 @@ tr[data-ed]{cursor:pointer}tr[data-ed]:hover td{background:color-mix(in srgb,var
 </style>
 <section class="band" id="accounts"><div class="wrap">
  <div class="hd"><div><h2>Where the money sits</h2><p class="mute">Balances move automatically with every entry. Credit cards and loans count against net worth.</p></div><button class="pri" data-add="acct">Add account</button></div>
- <div class="alloc" id="alloc"></div><div class="alab" id="alab"></div>
+ <p class="bcap" id="have"></p><div class="alloc" id="alloc"></div><div class="alab" id="alab"></div>
+ <p class="bcap" id="owe" hidden></p><div class="alloc debt" id="debt" hidden></div>
  <div class="cards" id="cards"></div>
 </div></section>
 
 <style>
 #owed{background:var(--v);color:#fff}#owed .mute{color:#ffe1d8}#owed td{border-color:#ffffff40}#owed th{color:#ffe1d8}
 #owed button{background:#fff;color:#0d0d0d;min-height:36px;font-size:14px}#owed button.x{background:none;color:#fff}
-.ow{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}@media(min-width:820px){.ow{grid-template-columns:280px minmax(0,1fr)}}
-.ow .num{font-size:clamp(56px,7vw,84px)}tr.paid td{opacity:.6}
+.ow{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}#owed tr[data-ed]:hover{background:#ffffff1f}#owed tr[data-ed]:hover td{background:none}
+.ow .num{font-size:clamp(44px,7vw,76px);overflow-wrap:anywhere}tr.paid td{opacity:.6}
 #owed .lst .m{color:#ffe1d8}#owed .lst tr{border-color:#ffffff40}
 #owed select{min-height:36px;width:auto;font-size:14px;background:#fff;color:#0d0d0d;border:0}
 </style>
@@ -298,7 +306,9 @@ tr[data-ed]{cursor:pointer}tr[data-ed]:hover td{background:color-mix(in srgb,var
   <label>Taxes + deductions<input id="p-tax" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label>
   <label>Take-home<input id="p-net" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label>
   <label>Deposit to<select id="p-to"></select></label>
+  <div class="spl full" id="p-spl"></div>
   <label>Repeats<select id="p-rep"><option value="">Just once</option><option value="weekly">Every week</option><option value="biweekly">Every 2 weeks</option><option value="semi">1st &amp; 15th</option><option value="monthly">Every month</option></select></label>
+  <div class="full" id="p-rx" hidden><label class="ck"><input type="checkbox" id="p-vary">The amount varies — ask me each payday</label><label class="ck"><input type="checkbox" id="p-adj" checked>Paid a day early before weekends and bank holidays</label></div>
   <p class="hint" id="p-hint">Enter gross plus either taxes or take-home — the other fills itself.</p>
   <div class="acts"><button class="pri" type="submit">Add paycheck</button><button type="button" id="p-last">Same as last</button></div>
  </form>

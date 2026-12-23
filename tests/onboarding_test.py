@@ -50,7 +50,7 @@ try:
     page.click('#su-go');ck('step 2',V('#su-n'),'Step 2 of 3');ck('nothing saved yet',J("document.querySelectorAll('.card').length"),0)
     ck('only real accounts offered for deposit',J("[...document.querySelectorAll('#su-to option')].map(o=>o.textContent)"),['Not tracked','Checking'])
     page.click('#su-bk');ck('Back keeps balances',amt.nth(0).input_value(),'1500.50');page.click('#su-go')
-    page.click('#su-go');ck('pay needs an amount',V('#su-e').startswith('Enter your take-home'),True)
+    fr.select_option('#su-vary','');page.click('#su-go');ck('pay needs an amount',V('#su-e').startswith('Enter your take-home'),True)
     fr.fill('#su-net','2000');fr.fill('#su-gross','1500');page.click('#su-go');ck('gross below net refused',V('#su-e').startswith('Before taxes'),True)
     fr.fill('#su-gross','2600');fr.fill('#su-next',today);page.click('#su-go');ck('payday must be later than today',V('#su-e').startswith('Pick a date after today'),True)
     nx=(td+datetime.timedelta(days=5)).isoformat();fr.fill('#su-next',nx);page.click('#su-go');ck('step 3',V('#su-n'),'Step 3 of 3')

@@ -4,10 +4,11 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (332 checks, see Testing)
+- [x] App complete and tested (408 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; GitHub Pages serves `main` root at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
-- [ ] Turn off **Confirm email** (was still on when checked via `/auth/v1/settings`: `mailer_autoconfirm: false`)
+- [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
+- Never turn on GitHub Pages for another project under `el5091`: every page on `el5091.github.io` shares browser storage with this app. New projects go on Cloudflare.
 - [ ] First run, install on iPhone and PC, then move data from the old Claude artifact version via Backup & restore (README step 8)
 - [ ] After that, all development happens here
 
@@ -45,7 +46,11 @@ Five views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#
   - Paycheck: gross, tax and net auto-fill each other; "Same as last" button.
   - IOU, and Account.
   - Expenses and paychecks can repeat: weekly, biweekly, 1st & 15th, monthly.
-- **Buckets vs targets:** donut chart plus bars. Each target is % of take-home or a flat $/month, with a toggle that converts between them.
+- **Paychecks that vary or split:**
+  - `pay.split = [{to, amt}]` lists what goes elsewhere; `pay.to` gets the rest (`payTo`). A repeating rule's `t.split` may use `pct` instead of `amt`, turned into dollars by `splitOf` when logged.
+  - A rule with `vary` is never logged by itself. The payday card (`#pdc`) on Overview asks for the amount, oldest first. Its record id is the usual `r{ruleId}_{yyyymmdd}`, so two devices can't both add it.
+  - `adj` on a rule: paid the business day before a weekend or US bank holiday (`early`, `bankOff`). Ids and `last` keep the nominal date; the record's `date` is the real one.
+- **Buckets vs targets:** donut chart plus bars. Each target is % of take-home or a flat $/month, with one % / $ switch for all four (`setUnits`). `targets.was` remembers both sides, so switching there and back changes nothing.
 - **Trends:** net worth line and stacked spending bars with take-home dots, over 6 or 12 months.
 - **Accounts:** checking, savings, invest, cash, other, plus **credit and loan** (liabilities: balance = amount owed; spending from them raises it, transfers into them lower it). Balance = `open` + all flows, and Edit "balance right now" back-solves `open`.
 - **Transfers:** bucket `xfer` moves money between accounts without counting as spending (card payments).
@@ -55,7 +60,7 @@ Five views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#
   - Logged when the app opens, with deterministic IDs `r{ruleId}_{yyyymmdd}`, so two devices never create duplicates.
   - Pause/resume: resume skips missed dates and does not backfill.
   - Editable next date; a past next date logs the missed ones.
-- **Security:** passphrase lock screen; show/hide eye on every password box (hides again on lock, unlock or dialog close); strength bar and "Suggest a strong one" (six random words from the 1,063-word `WORDS` list, about 60 bits, `crypto.getRandomValues`) wherever a password or passphrase is created — advice only, the hard minimum stays 8 characters; "Stay unlocked on this device"; Lock; Change passphrase; Backup & restore (encrypted JSON file, or copy text); Erase everything from the lock screen; Sign out (wipes this device's copy).
+- **Security:** passphrase lock screen; show/hide eye on every password box (hides again on lock, unlock or dialog close); strength bar and "Suggest a strong one" (six random words from the 1,063-word `WORDS` list, about 60 bits, `crypto.getRandomValues`) wherever a password or passphrase is created; `pwIssue` refuses anything under 12 characters, common, sequential, repeated or rated below Good; "Stay unlocked on this device"; Lock; Change passphrase; Backup & restore (encrypted JSON file, or copy text); Erase everything from the lock screen; Sign out (wipes this device's copy).
 - **Month navigation;** midnight rollover while open; light and dark themes.
 
 ## App security (do not weaken)
@@ -113,15 +118,17 @@ Five views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#
 cd tests && ./run_all.sh     # needs node, python3, playwright + chromium
 ```
 
-- `schedule_test.js` (15): repeat-date math across month ends, leap years, DST and year wraps. Pulls the functions straight out of `app.js`.
+- `schedule_test.js` (29): bank-holiday paydays and repeat-date math across month ends, leap years, DST and year wraps. Pulls the functions straight out of `app.js`.
 - `sync_test.py` (41): two devices plus a third account against `mock-server.js`:
   - live sync, offline queue, reopening offline from the service-worker cache
   - conflicts converging, no duplicate repeats
   - backup download, passphrase change, sign-out wipe, account isolation
   - erase then restore
-- `features_test.py` (177): a scripted month where every balance, KPI, bucket, target and recurring result is checked against hand-computed numbers.
+- `features_test.py` (179): a scripted month where every balance, KPI, bucket, target and recurring result is checked against hand-computed numbers.
 - `onboarding_test.py` (45): setup, tour and checklist at phone size, including locking halfway through.
 - `security_test.py` (54): forged, swapped and malformed records, missing key record, passphrase change across devices, password rules.
+- `paycheck_test.py` (40): splits, varying amounts, the payday card and early paydays, on a pretend clock.
+- `layout_test.py` (20): Owed to me, account bars and small-phone forms do not overlap or get crushed.
 
 The mock server stands in for Supabase. The real Supabase calls were checked separately by recording supabase-js requests: `POST /rest/v1/records?on_conflict=user_id,coll,id` with `Prefer: resolution=merge-duplicates`, and `GET ...&order=updated_at.asc&limit=1000&updated_at=gte.…`, both sending the user's JWT. **The first real run against Edwin's Supabase project is the one untested piece.**
 

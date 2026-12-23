@@ -57,8 +57,9 @@ async function del(k,id,undo=true){const o=S[k].find(x=>x.id===id);S[k]=S[k].fil
  if(undo&&o)toast('Deleted',()=>put(k,o))}
 /* a record counts only if it opens with our key and has the right shape; anything else is hidden, counted and reported, never trusted */
 const isD=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&ymd(pd(s))===s,optD=(...v)=>v.every(s=>!s||isD(s)),nums=(...v)=>v.every(x=>x==null||(typeof x!=='object'&&isFinite(x))),strs=(...v)=>v.every(x=>x==null||typeof x==='string');
-const SHAPE={exp:o=>isD(o.date)&&nums(o.amt)&&strs(o.desc,o.cat,o.from,o.to),pay:o=>isD(o.date)&&nums(o.gross,o.tax,o.net)&&strs(o.src,o.to),owed:o=>optD(o.date,o.paidDate)&&nums(o.amt)&&strs(o.who,o.note,o.to),acct:o=>nums(o.open)&&strs(o.name,o.type),
- rec:o=>isD(o.start)&&optD(o.last)&&Object.hasOwn(FREQ,o.freq)&&!!o.t&&typeof o.t==='object'&&nums(o.day,o.t.amt,o.t.gross,o.t.tax,o.t.net)&&strs(o.t.desc,o.t.src,o.t.cat,o.t.from,o.t.to),cfg:o=>nums(o.needs,o.wants,o.savings,o.invest)&&strs(o.backup)};
+const splits=v=>v==null||(Array.isArray(v)&&v.every(x=>!!x&&typeof x==='object'&&typeof x.to==='string'&&nums(x.amt,x.pct)));
+const SHAPE={exp:o=>isD(o.date)&&nums(o.amt)&&strs(o.desc,o.cat,o.from,o.to),pay:o=>isD(o.date)&&nums(o.gross,o.tax,o.net)&&strs(o.src,o.to)&&splits(o.split),owed:o=>optD(o.date,o.paidDate)&&nums(o.amt)&&strs(o.who,o.note,o.to),acct:o=>nums(o.open)&&strs(o.name,o.type),
+ rec:o=>isD(o.start)&&optD(o.last)&&Object.hasOwn(FREQ,o.freq)&&!!o.t&&typeof o.t==='object'&&nums(o.day,o.t.amt,o.t.gross,o.t.tax,o.t.net)&&strs(o.t.desc,o.t.src,o.t.cat,o.t.from,o.t.to)&&splits(o.t.split),cfg:o=>nums(o.needs,o.wants,o.savings,o.invest)&&strs(o.backup)};
 const okRec=(k,o)=>!!o&&typeof o==='object'&&SHAPE[k](o),badN={};
 function drawBad(){const n=key?Object.values(badN).reduce((a,b)=>a+b,0):0,e=$('#bad');e.hidden=!n;e.textContent=n?`${n} ${n>1?'entries':'entry'} could not be read, so ${n>1?'they are':'it is'} not counted. ${n>1?'They':'It'} may be damaged, or not saved by this app. Nothing was deleted. If something of yours is missing, restore a backup from My account.`:''}
 async function applyRaw(k){if(!key||!raw[k])return;const n=(seq[k]=(seq[k]||0)+1),out=[];let bad=0;
@@ -225,7 +226,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function alUI(){const m=alMin();$('#al').value=m;$('#lk-rl').textContent='Stay unlocked on this device'+(m?` until it sits unused for ${{5:'5 minutes',15:'15 minutes',60:'1 hour',1440:'a day'}[m]||m+' minutes'}`:'')}
 $('#al').onchange=()=>{lsS('bt-lock:'+uidk,$('#al').value);alUI();toast('Auto-lock updated for this device')};
 /* the lock screen must be the only thing visible: close every window and empty what was typed or shown in it */
-function hideAll(){popHide();tipHide();for(const d of document.querySelectorAll('dialog[open]'))d.close();$('#ed-f').innerHTML='';ed=null;closeSu();suSeen=false;$('#bk-x').value='';$('#toast').classList.remove('show');$('#toast').textContent='';
+function hideAll(){popHide();tipHide();$('#pdc').innerHTML='';pdK='';for(const k in SP)SP[k].rows=[];spDraw('p');for(const d of document.querySelectorAll('dialog[open]'))d.close();$('#ed-f').innerHTML='';ed=null;closeSu();suSeen=false;$('#bk-x').value='';$('#toast').classList.remove('show');$('#toast').textContent='';
  for(const i of document.querySelectorAll('#add input:not([type=date])'))i.value='';$('#e-hint').textContent=''}
 function lockUI(m,msg){if(m!==null){hideAll();alUI()}hidePw();lkMode=m;stUpd();const on=m!==null;$('#lock').hidden=!on;document.body.classList.toggle('locked',on);if(!on)return;
  $('#au-f').hidden=m!=='auth';$('#lk-cfg').hidden=m!=='config';$('#lk-acct').hidden=!(acct&&m!=='auth'&&m!=='config');
@@ -315,8 +316,12 @@ $('#bk-r').onclick=async()=>{const e=$('#bk-e'),b=$('#bk-r');e.textContent='';le
 
 /* derived */
 const inM=d=>d&&d.slice(0,7)===cur;
+/* a paycheck may be split: `split` lists what goes elsewhere, and `to` gets the rest */
+const payTo=(p,id)=>(p.split||[]).reduce((s,x)=>s+(x.to===id?+x.amt||0:0),p.to===id?(+p.net||0)-sum(p.split||[],'amt'):0);
+const payNames=p=>[p.to,...(p.split||[]).map(x=>x.to)].map(aname).filter(Boolean).join(' + ');
+const splitOf=(split,net)=>(split||[]).map(x=>({to:x.to,amt:x.pct!=null?r2(net*x.pct/100):+x.amt||0}));
 function bal(a,upto){const g=isL(a)?-1:1,ok=d=>!upto||(d&&d<=upto);let b=+a.open||0;
- for(const p of S.pay)if(p.to===a.id&&ok(p.date))b+=g*(+p.net||0);
+ for(const p of S.pay)if(ok(p.date))b+=g*payTo(p,a.id);
  for(const e of S.exp)if(ok(e.date)){if(e.from===a.id)b-=g*(+e.amt||0);if(e.to===a.id)b+=g*(+e.amt||0)}
  for(const o of S.owed)if(o.paid&&o.to===a.id&&ok(o.paidDate))b+=g*(+o.amt||0);return b}
 const worth=upto=>S.acct.reduce((s,a)=>s+(isL(a)?-1:1)*bal(a,upto),0);
@@ -335,16 +340,25 @@ function nextAfter(r,s){const d=pd(s);
  for(let i=0;i<3;i++){const dim=new Date(y,m+1,0).getDate(),ds=r.freq==='semi'?[1,15]:[Math.min(+r.day||1,dim)];for(const dd of ds){const c=new Date(y,m,Math.min(dd,dim));if(c>d)return ymd(c)}m++;if(m>11){m=0;y++}}
  return null}
 const recNext=r=>nextAfter(r,r.last||addD(r.start,-1));
+/* direct deposit skips weekends and bank holidays: the money comes on the business day before. (The Fed doesn't move a Saturday holiday; a Sunday one is observed on Monday.) */
+function bankOff(s){const d=pd(s),m=d.getMonth()+1,n=d.getDate(),w=d.getDay(),k=Math.ceil(n/7),md=m*100+n;if(w===0||w===6)return true;
+ const fixed=x=>x===101||x===619||x===704||x===1111||x===1225;if(fixed(md))return true;if(w===1){const y=pd(addD(s,-1));if(fixed((y.getMonth()+1)*100+y.getDate()))return true}
+ return(w===1&&((m===1&&k===3)||(m===2&&k===3)||(m===5&&n>24)||(m===9&&k===1)||(m===10&&k===2)))||(w===4&&m===11&&k===4)}
+function early(s){while(bankOff(s))s=addD(s,-1);return s}
+const payday=(r,x)=>x&&r.adj?early(x):x;
+/* paychecks that vary are never logged alone: Overview asks once the day comes, oldest first */
+const due=()=>S.rec.filter(r=>r.kind==='pay'&&r.vary&&r.active!==false&&r.start).map(r=>({r,x:recNext(r)})).filter(q=>q.x&&payday(q.r,q.x)<=today).sort((a,b)=>a.x.localeCompare(b.x));
+function dueCount(){let n=0;for(const {r} of due()){let d=r.last||addD(r.start,-1);for(let i=0;i<60;i++){d=nextAfter(r,d);if(!d||payday(r,d)>today)break;n++}}return n}
 let recBusy=false;
 async function runRec(){if(recBusy||!key||!ready())return;recBusy=true;
- try{for(const r of [...S.rec]){if(r.active===false||!r.start)continue;let d=r.last||addD(r.start,-1),n=0;
-  while(n<400){const x=nextAfter(r,d);if(!x||x>today)break;const k=r.kind==='pay'?'pay':'exp',id=`r${r.id}_${x.replace(/-/g,'')}`;
-   if(!S[k].some(o=>o.id===id))await put(k,{...r.t,id,date:x,rec:r.id});d=x;n++}
+ try{for(const r of [...S.rec]){if(r.active===false||!r.start||r.vary)continue;let d=r.last||addD(r.start,-1),n=0;
+  while(n<400){const x=nextAfter(r,d),when=payday(r,x);if(!x||when>today)break;const k=r.kind==='pay'?'pay':'exp',id=`r${r.id}_${x.replace(/-/g,'')}`;
+   if(!S[k].some(o=>o.id===id))await put(k,{...r.t,...(r.t.split?{split:splitOf(r.t.split,+r.t.net||0)}:{}),id,date:when,rec:r.id});d=x;n++}
   if(n)await put('rec',{...r,last:d})}}finally{recBusy=false}}
 function drawRec(){
- setH($('#recl'),!S.rec.length?'<p class="mute">Nothing repeats yet. When you add an expense or paycheck, choose how often under Repeats.</p>':[...S.rec].sort((a,b)=>String(recNext(a)).localeCompare(String(recNext(b)))).map(r=>{const t=r.t||{},nx=recNext(r),amt=r.kind==='pay'?t.net:t.amt;
-  return `<div class="rrow${r.active===false?' off':''}" data-ed="rec:${esc(r.id)}"><b>${esc(r.kind==='pay'?(t.src||'Paycheck'):t.desc)}</b><span class="num" style="font-size:22px">${r.kind==='pay'?'+':''}${money(amt)}</span><button data-tog="${esc(r.id)}">${r.active===false?'Resume':'Pause'}</button>
-  <span class="m mute">${esc(FREQ[r.freq]||'')} · ${r.active===false?'paused':nx?'next '+dlab(nx):''} · ${r.kind==='pay'?'paycheck':esc((CNA[t.cat]||CATS[0]).n)}${t.from?' · from '+esc(aname(t.from)):''}${t.to?' · to '+esc(aname(t.to)):''}</span></div>`}).join(''))}
+ setH($('#recl'),!S.rec.length?'<p class="mute">Nothing repeats yet. When you add an expense or paycheck, choose how often under Repeats.</p>':[...S.rec].sort((a,b)=>String(recNext(a)).localeCompare(String(recNext(b)))).map(r=>{const t=r.t||{},nx=payday(r,recNext(r)),amt=r.kind==='pay'?t.net:t.amt;
+  return `<div class="rrow${r.active===false?' off':''}" data-ed="rec:${esc(r.id)}"><b>${esc(r.kind==='pay'?(t.src||'Paycheck'):t.desc)}</b><span class="num" style="font-size:22px">${r.vary?'Varies':(r.kind==='pay'?'+':'')+money(amt)}</span><button data-tog="${esc(r.id)}">${r.active===false?'Resume':'Pause'}</button>
+  <span class="m mute">${esc(FREQ[r.freq]||'')} · ${r.active===false?'paused':nx?(r.vary&&nx<=today?'waiting on Overview':'next '+dlab(nx)):''} · ${r.kind==='pay'?'paycheck':esc((CNA[t.cat]||CATS[0]).n)}${t.from?' · from '+esc(aname(t.from)):''}${payNames(t)?' · to '+esc(payNames(t)):''}</span></div>`}).join(''))}
 
 /* sankey */
 function drawSk(){const svg=$('#sk'),w=Math.max(280,svg.clientWidth||600);let M=month();const ghost=!M.g&&!M.sp,ske=$('#ske');
@@ -432,9 +446,46 @@ const stepper=(attrs,name)=>`<span class="stp"><button type="button" data-stp="-
 document.addEventListener('click',e=>{const b=e.target.closest('[data-stp]');if(!b)return;const i=b.parentElement.querySelector('input'),pct=i.max==='100',v=(+i.value||0)+b.dataset.stp*(pct?5:10);
  i.value=r2(Math.max(0,pct?Math.min(100,v):v));for(const t of ['input','change'])i.dispatchEvent(new Event(t,{bubbles:true}))});
 
+/* split editor, used by setup (su), the paycheck form (p), the edit window (ed) and the payday card (pd).
+   The main account select is #<key>-to and gets whatever the rows leave over. */
+const SP={},mine=()=>S.acct.filter(a=>!isL(a));
+SP.p={rows:[],net:()=>+$('#p-net').value||0};SP.ed={rows:[],net:()=>+($('#ed-net')||{}).value||0};SP.pd={rows:[],net:()=>+($('#pd-net')||{}).value||0};
+SP.su={rows:[],net:()=>+($('#su-net')||{}).value||0,ac:()=>su?suFilled().filter(r=>!LIAB.has(r.type)).map(r=>({id:r.id,name:r.name||TY[r.type][0]})):[]};
+const spBox=k=>`<div class="spl full" id="${k}-spl"></div>`,spFrom=v=>(v||[]).map(x=>x.pct!=null?{to:x.to,v:x.pct,u:'pct'}:{to:x.to,v:x.amt,u:'amt'}),spUsed=k=>SP[k].rows.filter(r=>r.to||+r.v>0);
+function spSet(k,rows){SP[k].rows=rows;spDraw(k)}
+function spDraw(k){const el=$(`#${k}-spl`);if(!el)return;const A=(SP[k].ac||mine)(),R=SP[k].rows;for(const r of R)if(!A.some(a=>a.id===r.to))r.to='';
+ el.hidden=A.length<2&&!R.length;
+ el.innerHTML=R.map((r,i)=>`<div class="spr"><select id="${k}-s${i}-to" data-sp="${k}:${i}:to" aria-label="Part of it goes to"><option value="">Choose account</option>${A.map(a=>`<option value="${esc(a.id)}"${a.id===r.to?' selected':''}>${esc(a.name)}</option>`).join('')}</select><input id="${k}-s${i}-v" data-sp="${k}:${i}:v" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0" aria-label="How much" value="${esc(r.v)}"><span class="sgu"><button type="button" data-spu="${k}:${i}:amt" aria-label="Dollars" aria-pressed="${r.u!=='pct'}">$</button><button type="button" data-spu="${k}:${i}:pct" aria-label="Percent of the check" aria-pressed="${r.u==='pct'}">%</button></span><button type="button" class="x" data-spx="${k}:${i}" aria-label="Remove this part">×</button></div>`).join('')+`<button type="button" class="sg" id="${k}-sadd" data-spa="${k}">${R.length?'Split with another account':'Split across accounts'}</button><p class="mute" id="${k}-snote"></p>`;spNote(k)}
+const spOut=k=>spUsed(k).map(r=>r.u==='pct'?{to:r.to,pct:+r.v}:{to:r.to,amt:r2(+r.v)});
+const spSum=(k,net)=>sum(splitOf(spOut(k),net),'amt');
+function spNote(k){const e=$(`#${k}-snote`);if(!e)return;const s=$(`#${k}-to`),o=s&&s.selectedOptions[0],n=SP[k].net();e.textContent=!SP[k].rows.length?'':`${s&&s.value?o.textContent:'The part that is not tracked'} gets the rest${n?': '+money(n-spSum(k,n)):''}`}
+function spBad(k,net){const U=spUsed(k),main=($(`#${k}-to`)||{}).value,ids=[main,...U.map(r=>r.to)].filter(Boolean);
+ if(U.some(r=>!r.to))return 'Choose an account for each part of the split.';if(U.some(r=>!(+r.v>0)))return 'Enter how much goes to each part of the split.';
+ if(new Set(ids).size<ids.length)return 'Each account can only be in the split once.';
+ return U.reduce((s,r)=>s+(r.u==='pct'?+r.v:0),0)>100||(net>0&&spSum(k,net)>net+.005)?'The split adds up to more than the take-home.':''}
+const spAt=(e,a)=>{const b=e.target.closest(`[data-${a}]`);return b?b.dataset[a].split(':'):null};
+for(const ev of ['input','change'])document.addEventListener(ev,e=>{const q=spAt(e,'sp');if(q)SP[q[0]].rows[q[1]][q[2]]=e.target.value;const m=(e.target.id||'').match(/^(su|p|ed|pd)-/);if(m)spNote(m[1])});
+document.addEventListener('click',e=>{const u=spAt(e,'spu'),x=spAt(e,'spx'),n=spAt(e,'spa');
+ if(u){SP[u[0]].rows[u[1]].u=u[2];spDraw(u[0])}else if(x){SP[x[0]].rows.splice(+x[1],1);spDraw(x[0])}else if(n){SP[n[0]].rows.push({to:'',v:'',u:'amt'});spDraw(n[0])}});
+
+/* payday card */
+let pdK='';
+function drawPd(){const el=$('#pdc'),q=key&&ready()?due()[0]:null;if(!q){el.hidden=true;if(pdK){el.innerHTML='';pdK=''}return}
+ const {r,x}=q,A=mine(),k=[r.id,x,...A.map(a=>a.id+a.name)].join('|');el.hidden=false;if(k===pdK)return;pdK=k;
+ const w=payday(r,x),t=r.t||{},more=dueCount()-1,wd=pd(x).getDay();
+ el.innerHTML=`<h2>Payday. How much came in?</h2><p class="mute">${esc(t.src||'Paycheck')} for ${dlab(x)}${w!==x?`, paid ${dlab(w)} because ${dlab(x)} is a ${wd===0||wd===6?'weekend':'bank holiday'}`:''}.${more>0?` ${more} more to enter after this.`:''}</p>
+ <div class="pdf"><label>Take-home<input id="pd-net" type="number" step="0.01" min="0" inputmode="decimal" placeholder="${+t.net?`about ${esc(t.net)}`:'0.00'}"></label><label>Before taxes (optional)<input id="pd-gross" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label><label>Date it arrived<input id="pd-date" type="date" value="${w}"></label><label>Goes into<select id="pd-to"><option value="">Not tracked</option>${A.map(a=>`<option value="${esc(a.id)}"${a.id===t.to?' selected':''}>${esc(a.name)}</option>`).join('')}</select></label>${spBox('pd')}</div>
+ <p class="neg" id="pd-e" role="alert"></p><div class="row"><button type="button" class="pri" id="pd-go">Add paycheck</button><button type="button" id="pd-skip">Skip this one</button></div>`;
+ spSet('pd',spFrom(t.split));
+ $('#pd-go').onclick=async()=>{const net=r2(+$('#pd-net').value||0),g=r2(+$('#pd-gross').value||0),date=$('#pd-date').value,m=!(net>0)?'Enter how much came in.':g&&g<net?'Before taxes should be more than take-home.':!date||date>today?'Pick the day it arrived.':spBad('pd',net);if(m)return $('#pd-e').textContent=m;
+  const split=splitOf(spOut('pd'),net),id=`r${r.id}_${x.replace(/-/g,'')}`,to=$('#pd-to').value;$('#pd-go').disabled=true; // same id on every device, so answering twice can't count twice
+  await put('pay',{id,date,src:t.src||'',gross:g||net,tax:g?r2(g-net):0,net,to,...(split.length?{split}:{}),rec:r.id});await put('rec',{...r,last:x});
+  toast(`Paycheck added · ${money(net)} take-home`,async()=>{await del('pay',id,false);await put('rec',r)})};
+ $('#pd-skip').onclick=async()=>{await put('rec',{...r,last:x});toast('Skipped',()=>put('rec',r))}}
+
 /* buckets */
 $('#bars').innerHTML=CATS.map(c=>`<div class="brow"><div class="t"><span class="chip"><i style="background:${c.c}"></i>${c.n}</span><span><span class="num" id="b-${c.k}-a">$0</span> <span class="mute" id="b-${c.k}-t"></span></span></div>
- <div class="pct">${stepper(`id="t-${c.k}" aria-label="${c.n} target"`,c.n)}<div class="seg" role="group" aria-label="${c.n} target type"><button data-k="${c.k}" data-m="pct" aria-label="Percent of take-home">%</button><button data-k="${c.k}" data-m="amt" aria-label="Flat monthly amount">$</button></div></div>
+ <div class="pct">${stepper(`id="t-${c.k}" aria-label="${c.n} target"`,c.n)}<span class="mute" id="b-${c.k}-u">%</span></div>
  <div class="trk"><div class="f" id="b-${c.k}-f" style="background:${c.c}"></div><div class="tk" id="b-${c.k}-k"></div></div>
  <p class="mute" id="b-${c.k}-n" style="grid-column:1/-1;font-size:14px"></p></div>`).join('');
 function drawBk(M){const T=tgt(),L=2*Math.PI*72;let off=0,s='';
@@ -443,20 +494,30 @@ function drawBk(M){const T=tgt(),L=2*Math.PI*72;let off=0,s='';
  $('#donut').innerHTML=s+`<text x="100" y="104" text-anchor="middle" class="d-v">${m0(M.sp)}</text><text x="100" y="126" text-anchor="middle" class="d-l">spent</text>`;
  const tv=CATS.map(c=>tval(T,c.k,M.n)),mx=Math.max(1,...tv,...CATS.map(c=>M.by[c.k]));
  CATS.forEach((c,i)=>{const a=M.by[c.k],t=tv[i],inp=$(`#t-${c.k}`),fl=T['m_'+c.k]==='amt',has=fl||M.n>0;if(document.activeElement!==inp)inp.value=T[c.k];
-  inp.max=fl?'':'100';document.querySelectorAll(`.seg button[data-k="${c.k}"]`).forEach(b=>b.setAttribute('aria-pressed',(b.dataset.m==='amt')===fl));
+  inp.max=fl?'':'100';$(`#b-${c.k}-u`).textContent=fl?'$':'%';
   $(`#b-${c.k}-a`).textContent=m0(a);$(`#b-${c.k}-t`).textContent=has?`of ${m0(t)}${fl?' flat':''}`:'';
   $(`#b-${c.k}-f`).style.width=(a/mx*100)+'%';const kk=$(`#b-${c.k}-k`);kk.style.left=`calc(${t/mx*100}% - 1px)`;kk.style.display=has?'':'none';
   const n=$(`#b-${c.k}-n`),d=t-a,save=c.k==='savings'||c.k==='invest';n.className='mute';
-  if(!has)n.textContent='Add a paycheck to set this target, or switch it to a flat $ amount.';
+  if(!has)n.textContent='Add a paycheck to see what this comes to, or switch to $ amounts.';
   else if(save)n.textContent=d>0?`${m0(d)} still to move this month`:`Target hit${d<0?`, ${m0(-d)} extra`:''}`;
   else if(d>=0)n.textContent=`${m0(d)} left — about ${m0(d/Math.max(1,daysLeft()))} a day`;
   else{n.textContent=`${m0(-d)} over target`;n.className='neg'}});
+ document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',CATS.every(c=>(T['m_'+c.k]==='amt')===(b.dataset.m==='amt'))));
  const plan=tv.reduce((a,b)=>a+b,0),bs=$('#b-sum'),allPct=CATS.every(c=>T['m_'+c.k]!=='amt'),ps=CATS.reduce((s,c)=>s+(T['m_'+c.k]==='amt'?0:+T[c.k]||0),0);bs.className='mute';
  if(allPct&&ps!==100){bs.textContent=`Targets add up to ${ps}% — adjust to 100%.`;bs.className='neg'}
  else if(!M.n)bs.textContent=allPct?'Targets are shares of take-home — add a paycheck to see amounts.':`Flat targets: ${m0(plan)} a month. Percent targets fill in once a paycheck is logged.`;
  else if(plan>M.n+.5){bs.textContent=`Targets plan ${m0(plan)} — ${m0(plan-M.n)} more than take-home.`;bs.className='neg'}
  else bs.textContent=`Targets plan ${m0(plan)} of ${m0(M.n)} take-home${M.n-plan>.5?` · ${m0(M.n-plan)} unplanned`:''}.`}
 function tval(T,k,n){return T['m_'+k]==='amt'?+T[k]||0:n*(+T[k]||0)/100}
+/* % or $ for every target at once. `was` remembers both sides, so switching there and back changes nothing. */
+function setUnits(amt){const T=tgt(),fl=k=>T['m_'+k]==='amt',ks=CATS.map(c=>c.k);if(ks.every(k=>fl(k)===amt))return;
+ const lastPay=[...S.pay].sort((a,b)=>b.date.localeCompare(a.date))[0],n=month().n||(lastPay?mstats(lastPay.date.slice(0,7)).n:0),v=k=>+T[k]||0;
+ if(amt){const pct={};for(const k of ks){pct[k]=fl(k)?(n?Math.round(v(k)/n*100):0):v(k);if(!fl(k))T[k]=Math.round(n*v(k)/100)}T.was={pct,amt:Object.fromEntries(ks.map(k=>[k,v(k)]))};if(!n)toast('Enter a dollar amount for each bucket')}
+ else{const w=T.was,all=ks.every(fl),tot=ks.reduce((s,k)=>s+v(k),0),base=n||tot;
+  if(all&&w&&w.pct&&w.amt&&ks.every(k=>+w.amt[k]===v(k)))for(const k of ks)T[k]=+w.pct[k]||0;
+  else if(base){const ex=ks.map(k=>fl(k)?v(k)/base*100:v(k)),out=ex.map(Math.round);if(Math.abs(ex.reduce((s,x)=>s+x,0)-100)<.5){let off=100-out.reduce((s,x)=>s+x,0);while(off){const g=ex.map((x,i)=>(x-out[i])*Math.sign(off)),i=g.indexOf(Math.max(...g));out[i]+=Math.sign(off);off-=Math.sign(off)}}ks.forEach((k,i)=>T[k]=Math.min(100,out[i]))}
+  delete T.was}
+ for(const k of ks)T['m_'+k]=amt?'amt':'pct';T.id='targets';put('cfg',T)}
 function daysLeft(){if(cur!==today.slice(0,7))return 1;const [y,m]=cur.split('-').map(Number);return new Date(y,m,0).getDate()-nd.getDate()+1}
 for(const c of CATS)$(`#t-${c.k}`).addEventListener('change',e=>{const T=tgt(),v=Math.max(0,+e.target.value||0);T[c.k]=T['m_'+c.k]==='amt'?Math.round(v*100)/100:Math.min(100,v);T.id='targets';put('cfg',T)});
 
@@ -492,18 +553,26 @@ function drawTr(){const D=trData(),a=$('#tr-nw'),b=$('#tr-sp');
 document.querySelectorAll('.rng button').forEach(b=>b.onclick=()=>{trR=+b.dataset.r;document.querySelectorAll('.rng button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawTr()});
 
 /* accounts */
+let spA='';
 const TR={checking:0,savings:1,invest:2,cash:3,other:4,credit:5,loan:6};
 function setOpts(s,html){if(s.dataset.h!==html){s.dataset.h=html;s.innerHTML=html}}
 function fillSel(s,list,none,def){const v=s.value;setOpts(s,`<option value="">${none}</option>`+list.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join(''));const want=v&&list.some(a=>a.id===v)?v:(!s.dataset.t&&def)||'';if(s.value!==want)s.value=want}
+/* whole percentages that always add up to 100 */
+function shares(v){const t=v.reduce((s,x)=>s+x,0);if(!(t>0))return v.map(()=>0);const ex=v.map(x=>x/t*100),out=ex.map(Math.floor);let left=100-out.reduce((s,x)=>s+x,0);
+ for(const i of ex.map((x,i)=>i).sort((a,b)=>(ex[b]-out[b])-(ex[a]-out[a]))){if(left--<=0)break;out[i]++}return out}
 function drawAc(){const A=S.acct.map(a=>({...a,b:bal(a)})).sort((x,y)=>(TR[x.type]??5)-(TR[y.type]??5)||String(x.name).localeCompare(String(y.name))),as=A.filter(a=>!isL(a)),li=A.filter(isL),pos=as.filter(a=>a.b>0),tp=sum(pos,'b'),debt=sum(li,'b');
  $('#k-nw').textContent=(sum(as,'b')-debt<0?'−':'')+m0(Math.abs(sum(as,'b')-debt));
- $('#alloc').innerHTML=pos.map(a=>`<div data-tip="${esc(a.name)} · ${m0(a.b)}" style="width:${a.b/tp*100}%;background:${(TY[a.type]||TY.other)[1]};border-right:2px solid var(--soft)"></div>`).join('');
+ // what you have and what you owe: two bars on one scale, so their lengths can be compared
+ const bad=li.filter(a=>a.b>0),td=sum(bad,'b'),top=Math.max(tp,td)||1,seg=(L,bg)=>L.map(a=>`<div data-tip="${esc(a.name)} · ${m0(a.b)}" style="width:${a.b/top*100}%;${bg(a)}"></div>`).join('');
+ $('#alloc').innerHTML=seg(pos,a=>`background:${(TY[a.type]||TY.other)[1]}`);$('#debt').innerHTML=seg(bad,()=>'');$('#debt').hidden=$('#owe').hidden=!bad.length;
+ $('#have').innerHTML=pos.length?`What you have <b>${m0(tp)}</b>`:'';$('#owe').innerHTML=bad.length?`What you owe <b>${m0(td)}</b>`:'';
  const bt={};for(const a of pos)bt[a.type]=(bt[a.type]||0)+a.b;
- $('#alab').innerHTML=Object.entries(bt).map(([t,v])=>`<span class="chip">${sw(t)}${(TY[t]||TY.other)[0]} ${m0(v)} · ${Math.round(v/tp*100)}%</span>`).join('')+(li.length?`<span class="chip" style="color:var(--v)">${sw('credit')}Debts −${m0(debt)}</span>`:'');
+ const ts=Object.entries(bt),pc=shares(ts.map(x=>x[1]));
+ $('#alab').innerHTML=ts.map(([t,v],i)=>`<span class="chip">${sw(t)}${(TY[t]||TY.other)[0]} ${m0(v)} · ${pc[i]}%</span>`).join('');
  setH($('#cards'),A.length?A.map(a=>{const l=isL(a),inM2=d=>inM(d);
-  const add=sum(S.pay.filter(p=>p.to===a.id&&inM2(p.date)),'net')+sum(S.exp.filter(e=>e.to===a.id&&inM2(e.date)),'amt')+sum(S.owed.filter(o=>o.paid&&o.to===a.id&&inM2(o.paidDate)),'amt'),out=sum(S.exp.filter(e=>e.from===a.id&&inM2(e.date)),'amt');
+  const add=S.pay.reduce((s,p)=>s+(inM2(p.date)?payTo(p,a.id):0),0)+sum(S.exp.filter(e=>e.to===a.id&&inM2(e.date)),'amt')+sum(S.owed.filter(o=>o.paid&&o.to===a.id&&inM2(o.paidDate)),'amt'),out=sum(S.exp.filter(e=>e.from===a.id&&inM2(e.date)),'amt');
   return `<div class="card"><div class="row"><span class="chip">${sw(a.type)}${esc((TY[a.type]||TY.other)[0])}</span><button data-ed="acct:${esc(a.id)}">Edit</button></div><b>${esc(a.name)}</b>${l?'<span class="mute" style="font-size:13px;margin-bottom:-6px">Owed</span>':''}<p class="num${(l&&a.b>0)||(!l&&a.b<0)?' neg':''}">${money(a.b)}</p><p class="mute" style="font-size:14px">This month: ${l?`+${m0(out)} charged · −${m0(add)} paid`:`+${m0(add)} in · −${m0(out)} out`}</p></div>`}).join(''):`<p class="mute">No accounts yet. Add checking, savings, investment, credit card and loan accounts with the Add account button.</p>`);
- fillSel($('#e-from'),S.acct,'Not tracked',dflt());fillSel($('#p-to'),S.acct.filter(a=>!isL(a)),'Not tracked',dflt());showTo()}
+ fillSel($('#e-from'),S.acct,'Not tracked',dflt());fillSel($('#p-to'),mine(),'Not tracked',dflt());const ak=mine().map(a=>a.id+a.name).join('|');if(ak!==spA){spA=ak;spDraw('p')}showTo()}
 function showTo(){const c=$('#e-cat').value,L=S.acct.filter(isL),w=$('#e-tow'),s=$('#e-to');
  const md=!S.acct.length?null:c==='savings'||c==='invest'?'into':c==='xfer'?'xfer':L.length?'pay':null;w.hidden=!md;if(!md){s.value='';return}
  $('#e-tol').textContent=md==='into'?'Moves into':md==='xfer'?'To account':'Pays down (optional)';
@@ -518,7 +587,7 @@ function drawX(){const q=$('#xq').value.trim().toLowerCase();const R=S.exp.filte
  $('#x-tot').textContent=R.length?`${R.length} entries · ${money(sum(R,'amt'))} ·`:'';
  const h=[...new Set(S.exp.map(e=>e.desc))].slice(-60);$('#e-hist').innerHTML=h.map(d=>`<option value="${esc(d)}">`).join('')}
 function drawP(M){const R=[...M.P].sort((a,b)=>b.date.localeCompare(a.date));
- setH($('#pt'),R.length?R.map(p=>`<tr data-ed="pay:${esc(p.id)}"><td class="m">${dlab(p.date)}${p.rec?' ↻':''}</td><td class="a"><b>${esc(p.src||'Paycheck')}</b></td><td class="r m"><span class="mo">Gross </span>${money(p.gross)}</td><td class="r m"><span class="mo">Taxes </span>${money(p.tax)}</td><td class="r b"><b>${money(p.net)}</b></td><td class="r m">${p.gross?(p.tax/p.gross*100).toFixed(1)+'%':'—'}</td><td class="m mute">${p.to?'<span class="mo">→ </span>':''}${esc(aname(p.to))}</td><td class="r z"><button class="x" data-del="pay:${esc(p.id)}" aria-label="Delete">×</button></td><td class="br"></td></tr>`).join(''):`<tr><td colspan="8" class="mute">No paychecks logged this month.</td></tr>`);
+ setH($('#pt'),R.length?R.map(p=>`<tr data-ed="pay:${esc(p.id)}"><td class="m">${dlab(p.date)}${p.rec?' ↻':''}</td><td class="a"><b>${esc(p.src||'Paycheck')}</b></td><td class="r m"><span class="mo">Gross </span>${money(p.gross)}</td><td class="r m"><span class="mo">Taxes </span>${money(p.tax)}</td><td class="r b"><b>${money(p.net)}</b></td><td class="r m">${p.gross?(p.tax/p.gross*100).toFixed(1)+'%':'—'}</td><td class="m mute">${payNames(p)?'<span class="mo">→ </span>':''}${esc(payNames(p))}</td><td class="r z"><button class="x" data-del="pay:${esc(p.id)}" aria-label="Delete">×</button></td><td class="br"></td></tr>`).join(''):`<tr><td colspan="8" class="mute">No paychecks logged this month.</td></tr>`);
  const Y=S.pay.filter(p=>p.date&&p.date.slice(0,4)===cur.slice(0,4)),g=sum(Y,'gross'),t=sum(Y,'tax');
  $('#p-ytd').textContent=Y.length?`${cur.slice(0,4)} so far: ${m0(g)} gross · ${m0(t)} taxes (${g?(t/g*100).toFixed(1):0}%) · ${m0(sum(Y,'net'))} take-home ·`:''}
 const setH=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h}};
@@ -543,33 +612,33 @@ let su=null,suSeen=false;
 const suTypes=t=>Object.entries(TY).map(([k,x])=>`<option value="${k}"${k===t?' selected':''}>${x[0]}</option>`).join('');
 const suRow=(name,type)=>({id:nid(),name,type,bal:''});
 function openSu(){suSeen=true;const d=pd(today);d.setDate(d.getDate()+((5-d.getDay()+7)%7||7));const T=tgt();
- su={step:1,ok:{},rows:[suRow('Checking','checking'),suRow('Savings','savings'),suRow('Credit card','credit')],pay:{net:'',gross:'',freq:'biweekly',next:ymd(d),to:''},t:Object.fromEntries(CATS.map(c=>[c.k,T['m_'+c.k]==='amt'?0:+T[c.k]]))};
+ su={step:1,ok:{},rows:[suRow('Checking','checking'),suRow('Savings','savings'),suRow('Credit card','credit')],pay:{vary:'1',adj:true,net:'',gross:'',freq:'biweekly',next:ymd(d),to:'',rows:[]},t:Object.fromEntries(CATS.map(c=>[c.k,T['m_'+c.k]==='amt'?0:+T[c.k]]))};
  drawSu();if(!$('#su').open)$('#su').showModal()}
 const suFilled=()=>su.rows.filter(r=>String(r.bal).trim()!=='');
 function suRead(){if(!su)return;
  if(su.step===1)for(const r of su.rows)for(const f of ['name','type','bal']){const e=document.getElementById(`su-${f}-${r.id}`);if(e)r[f]=e.value}
- if(su.step===2)for(const f of ['net','gross','freq','next','to'])su.pay[f]=$('#su-'+f).value;
+ if(su.step===2){for(const f of ['vary','net','gross','freq','next','to']){const e=$('#su-'+f);if(e)su.pay[f]=e.value}su.pay.adj=$('#su-adj').checked;su.pay.rows=SP.su.rows}
  if(su.step===3)for(const c of CATS)su.t[c.k]=Math.max(0,+$('#su-t-'+c.k).value||0)}
 function drawSu(){const n=su.step,p=su.pay;$('#su-n').textContent=`Step ${n} of 3`;$('#su-st').dataset.l=n;$('#su-e').textContent='';
  $('#su-h').textContent=['','What do you have right now?','When do you get paid?','How do you want to split it?'][n];
- $('#su-p').textContent=['','Enter today’s balances, so your budget starts from real numbers. Leave any you don’t have blank. For cards and loans, enter what you owe.','Your usual paycheck will be added on its own every payday.','Pick a share of your take-home for each bucket. You can change these any time in Plan.'][n];
+ $('#su-p').textContent=['','Enter today’s balances, so your budget starts from real numbers. Leave any you don’t have blank. For cards and loans, enter what you owe.',p.vary?'On payday, the app asks how much came in. Nothing is logged until you answer.':'The same paycheck is added on its own every payday.','Pick a share of your take-home for each bucket. You can change these any time in Plan.'][n];
  $('#su-x').textContent=n===1?'Skip setup':'Finish now';$('#su-bk').hidden=n===1;$('#su-sk').hidden=n===1;$('#su-go').textContent=n===3?'Finish':'Continue';
  $('#su-b').innerHTML=n===1?su.rows.map(r=>`<div class="sur"><label>Account<input id="su-name-${r.id}" value="${esc(r.name)}" autocomplete="off"></label><label>Type<select id="su-type-${r.id}" data-su="type">${suTypes(r.type)}</select></label><label><span>${LIAB.has(r.type)?'You owe now':'Balance now'}</span><input id="su-bal-${r.id}" type="number" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(r.bal)}"></label><button type="button" class="x" data-su="rm" data-id="${r.id}" aria-label="Remove ${esc(r.name||'account')}">×</button></div>`).join('')+'<div class="row"><button type="button" data-su="add">Add another account</button><button type="button" class="sg" data-su="restore">I have a backup to restore</button></div>'
-  :n===2?`<div class="edf"><label>Take-home per check<input id="su-net" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" value="${esc(p.net)}"></label><label>Before taxes (optional)<input id="su-gross" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" value="${esc(p.gross)}"></label><label>How often<select id="su-freq">${Object.entries(FREQ).map(([k,x])=>`<option value="${k}"${k===p.freq?' selected':''}>${x}</option>`).join('')}</select></label><label>Next payday<input id="su-next" type="date" min="${addD(today,1)}" value="${esc(p.next)}"></label><label class="full">Goes into<select id="su-to"><option value="">Not tracked</option>${(p.to&&suFilled().some(r=>r.id===p.to)?0:p.to=(suFilled().find(r=>r.type==='checking')||suFilled().find(r=>!LIAB.has(r.type))||{}).id||'',suFilled().filter(r=>!LIAB.has(r.type)).map(r=>`<option value="${r.id}"${r.id===p.to?' selected':''}>${esc(r.name||TY[r.type][0])}</option>`).join(''))}</select></label></div>`
+  :n===2?`<div class="edf"><label class="full">Amount<select id="su-vary"><option value="1"${p.vary?' selected':''}>It varies</option><option value=""${p.vary?'':' selected'}>Same every time</option></select></label><label${p.vary?' class="full"':''}>${p.vary?'Typical take-home (optional, a guess is fine)':'Take-home per check'}<input id="su-net" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" value="${esc(p.net)}"></label>${p.vary?'':`<label>Before taxes (optional)<input id="su-gross" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" value="${esc(p.gross)}"></label>`}<label>How often<select id="su-freq">${Object.entries(FREQ).map(([k,x])=>`<option value="${k}"${k===p.freq?' selected':''}>${x}</option>`).join('')}</select></label><label>Next payday<input id="su-next" type="date" min="${addD(today,1)}" value="${esc(p.next)}"></label><label class="full">Goes into<select id="su-to"><option value="">Not tracked</option>${(p.to&&suFilled().some(r=>r.id===p.to)?0:p.to=(suFilled().find(r=>r.type==='checking')||suFilled().find(r=>!LIAB.has(r.type))||{}).id||'',suFilled().filter(r=>!LIAB.has(r.type)).map(r=>`<option value="${r.id}"${r.id===p.to?' selected':''}>${esc(r.name||TY[r.type][0])}</option>`).join(''))}</select></label>${spBox('su')}<label class="ck"><input type="checkbox" id="su-adj"${p.adj?' checked':''}>Paid a day early when payday is a weekend or bank holiday</label></div>`
   :CATS.map(c=>`<div class="sut"><span class="chip"><i style="background:${c.c}"></i>${c.n}</span><span class="mute" id="su-a-${c.k}"></span><span class="pc">${stepper(`id="su-t-${c.k}" max="100" aria-label="${c.n}, percent of take-home" value="${su.t[c.k]}"`,c.n)}%</span></div>`).join('')+'<p id="su-sum" class="mute"></p>';
- if(n===3)suSum();$('#su').scrollTop=0}
+ if(n===2)spSet('su',p.rows);if(n===3)suSum();$('#su').scrollTop=0}
 function suSum(){suRead();const t=CATS.reduce((s,c)=>s+su.t[c.k],0),m=su.ok[2]?(+su.pay.net||0)*PERMO[su.pay.freq]:0;
  for(const c of CATS)$('#su-a-'+c.k).textContent=m?`about ${m0(m*su.t[c.k]/100)} a month`:'';
  const e=$('#su-sum');e.textContent=t===100?'Adds up to 100%.':`Adds up to ${t}% — ${t<100?`${r2(100-t)}% left to place`:`${r2(t-100)}% too much`}.`;e.className=t===100?'mute':'neg'}
 $('#su-b').addEventListener('input',()=>{if(su&&su.step===3)suSum()});
-$('#su-b').addEventListener('change',e=>{if(su&&e.target.dataset.su==='type')e.target.closest('.sur').querySelectorAll('label span')[0].textContent=LIAB.has(e.target.value)?'You owe now':'Balance now'});
+$('#su-b').addEventListener('change',e=>{if(su&&e.target.id==='su-vary'){suRead();drawSu();return}if(su&&e.target.dataset.su==='type')e.target.closest('.sur').querySelectorAll('label span')[0].textContent=LIAB.has(e.target.value)?'You owe now':'Balance now'});
 $('#su-b').addEventListener('click',e=>{const b=e.target.closest('button[data-su]');if(!b)return;suRead();
  if(b.dataset.su==='add'){su.rows.push(suRow('','checking'));drawSu();$(`#su-name-${su.rows[su.rows.length-1].id}`).focus()}
  else if(b.dataset.su==='rm'){su.rows=su.rows.filter(r=>r.id!==b.dataset.id);drawSu()}
  else{closeSu();$('#bkb').click()}});
 function suBad(){suRead();const p=su.pay;
  if(su.step===1)return suFilled().length?'':'Enter at least one balance, or skip setup for now.';
- if(su.step===2)return !(+p.net>0)?'Enter your take-home amount, or skip this step.':+p.gross&&+p.gross<+p.net?'Before taxes should be more than take-home.':!p.next||p.next<=today?'Pick a date after today — today’s balances already include past paychecks.':'';
+ if(su.step===2)return !p.vary&&!(+p.net>0)?'Enter your take-home amount, or skip this step.':!p.vary&&+p.gross&&+p.gross<+p.net?'Before taxes should be more than take-home.':!p.next||p.next<=today?'Pick a date after today — today’s balances already include past paychecks.':spBad('su',+p.net||0);
  return CATS.reduce((s,c)=>s+su.t[c.k],0)===100?'':'The four shares need to add up to 100%.'}
 $('#su-go').onclick=()=>{const m=suBad();if(m)return $('#su-e').textContent=m;su.ok[su.step]=true;if(su.step===3)return suDone();su.step++;drawSu()};
 $('#su-bk').onclick=()=>{suRead();su.step--;drawSu()};
@@ -577,9 +646,9 @@ $('#su-sk').onclick=()=>{su.ok[su.step]=false;if(su.step===3)return suDone();su.
 $('#su-x').onclick=()=>suDone();
 $('#su').addEventListener('cancel',e=>e.preventDefault());
 function closeSu(){su=null;$('#su-b').innerHTML='';if($('#su').open)$('#su').close()}
-async function suDone(){if(!su)return;const d=su;if(d.step===1)d.ok={};closeSu();
+async function suDone(){if(!su)return;const d=su,split=d.ok[2]?spOut('su'):[];if(d.step===1)d.ok={};closeSu();
  if(d.ok[1])for(const r of d.rows)if(String(r.bal).trim()!=='')await put('acct',{id:r.id,name:r.name.trim()||TY[r.type][0],type:r.type,open:r2(+r.bal||0)});
- if(d.ok[2]){const p=d.pay,net=r2(+p.net),g=r2(+p.gross||0);await put('rec',{id:nid(),kind:'pay',freq:p.freq,start:p.next,day:+p.next.slice(8),t:{src:'Paycheck',gross:g||net,tax:g?r2(g-net):0,net,to:p.to},active:true})}
+ if(d.ok[2]){const p=d.pay,net=r2(+p.net||0),g=p.vary?0:r2(+p.gross||0);await put('rec',{id:nid(),kind:'pay',freq:p.freq,start:p.next,day:+p.next.slice(8),t:{src:'Paycheck',gross:g||net,tax:g?r2(g-net):0,net,to:p.to,...(split.length?{split}:{})},...(p.vary?{vary:true}:{}),adj:p.adj,active:true})}
  if(d.ok[3]){const T={...tgt(),...d.t,id:'targets'};for(const c of CATS)T['m_'+c.k]='pct';await put('cfg',T)}
  await setCfg({done:today});if(!key)return;location.hash='#/overview';
  if(d.ok[1]){toast('Your budget is ready');if(!getSetup().tour)setTimeout(()=>{if(key)startTour()},500)}}
@@ -625,7 +694,7 @@ const addErr=m=>{$('#add-e').textContent=m};
 function render(){tick();const [y,m]=cur.split('-');$('#mlabel').innerHTML=`${MN[+m-1]} <span class="yl">${y}</span><span class="ys">’${y.slice(2)}</span>`;const M=month();
  $('#k-net').textContent=m0(M.n);$('#k-sp').textContent=m0(M.sp);const lf=M.n-M.sp,kl=$('#k-left');kl.textContent=(lf<0?'−':'')+m0(Math.abs(lf));kl.className='num'+(lf<0?' neg':'');
  $('#k-rate').textContent=M.n?Math.round((M.by.savings+M.by.invest)/M.n*100)+'%':'—';
- drawAc();drawSk();drawBk(M);drawTr();drawX();drawP(M);drawO();drawRec();drawOv(M);drawChk();const sb=S.cfg.find(x=>x.id==='setup');$('#me-bk').textContent=`One encrypted file with everything in it. ${sb&&sb.backup?`Last backup: ${dlab(sb.backup)}, ${sb.backup.slice(0,4)}.`:'You have not made one yet.'}`;
+ drawAc();drawSk();drawBk(M);drawTr();drawX();drawP(M);drawO();drawRec();drawPd();drawOv(M);drawChk();const sb=S.cfg.find(x=>x.id==='setup');$('#me-bk').textContent=`One encrypted file with everything in it. ${sb&&sb.backup?`Last backup: ${dlab(sb.backup)}, ${sb.backup.slice(0,4)}.`:'You have not made one yet.'}`;
  if(key&&!recBusy&&ready())setTimeout(runRec,0)}
 
 /* forms */
@@ -641,23 +710,26 @@ $('#e-desc').oninput=()=>{const d=$('#e-desc').value.trim(),h=$('#e-hint');if(!d
  else for(const [re,c] of RULES){const m=d.match(re);if(m){cat=c;why=`keyword “${m[0]}”`;break}}
  if(cat&&!catTouched){$('#e-cat').value=cat;showTo();if(past&&past.to)$('#e-to').value=past.to;h.innerHTML=`Auto-sorted into <b>${CNA[cat].n}</b> — ${esc(why)}`}else if(!cat)h.textContent=''};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function addRule(kind,freq,start,t){const r={id:nid(),kind,freq,start,day:+start.slice(8),t,active:true};await put('rec',r);for(let i=0;i<50&&recBusy;i++)await sleep(100);await runRec();const nx=recNext(S.rec.find(x=>x.id===r.id)||r);return nx}
+async function addRule(kind,freq,start,t,more){const r={id:nid(),kind,freq,start,day:+start.slice(8),t,active:true,...more};
+ if(more&&start<=today){await put('pay',{...t,...(t.split?{split:splitOf(t.split,t.net)}:{}),id:`r${r.id}_${start.replace(/-/g,'')}`,date:start,rec:r.id});r.last=start} // the check just entered counts as typed; the rule covers the ones after it
+ await put('rec',r);for(let i=0;i<50&&recBusy;i++)await sleep(100);await runRec();const nx=payday(r,recNext(S.rec.find(x=>x.id===r.id)||r));return nx}
 $('#f-exp').onsubmit=async e=>{e.preventDefault();const amt=+$('#e-amt').value,desc=$('#e-desc').value.trim();if(!desc||!(amt>0))return addErr('Add a description and an amount');
  const cat=$('#e-cat').value,date=$('#e-date').value||today,t={desc,amt,cat,from:$('#e-from').value,to:$('#e-tow').hidden?'':$('#e-to').value},rep=$('#e-rep').value;addErr('');$('#add').close();
  $('#e-desc').value='';$('#e-amt').value='';$('#e-hint').textContent='';catTouched=false;$('#e-rep').value='';$('#e-to').dataset.c='';
  if(rep){const nx=await addRule('exp',rep,date,t);toast(`${desc} repeats ${FREQ[rep].toLowerCase()}${nx?' — next '+dlab(nx):''}`)}
  else{put('exp',{id:nid(),date,...t});toast(`Added ${money(amt)} to ${CNA[cat].n}`)}};
 let last='net';const pv=id=>+$(id).value||0,r2=n=>Math.round(n*100)/100;
-function payHint(){const g=pv('#p-gross'),t=pv('#p-tax'),n=pv('#p-net'),T=tgt();if(!g&&!n){$('#p-hint').textContent='Enter gross plus either taxes or take-home — the other fills itself.';return}
+$('#p-rep').addEventListener('change',()=>{$('#p-rx').hidden=!$('#p-rep').value});
+function payHint(){spNote('p');const g=pv('#p-gross'),t=pv('#p-tax'),n=pv('#p-net'),T=tgt();if(!g&&!n){$('#p-hint').textContent='Enter gross plus either taxes or take-home — the other fills itself.';return}
  $('#p-hint').innerHTML=`${g?`Effective rate <b>${(t/g*100).toFixed(1)}%</b> · `:''}Targets from this check: `+CATS.map(c=>T['m_'+c.k]==='amt'?`${c.n} ${m0(T[c.k])}/mo flat`:`${c.n} ${m0(n*(+T[c.k]||0)/100)}`).join(' · ')}
 $('#p-gross').oninput=()=>{const g=pv('#p-gross');if(last==='net'&&$('#p-net').value)$('#p-tax').value=r2(g-pv('#p-net'));else if($('#p-tax').value)$('#p-net').value=r2(g-pv('#p-tax'));payHint()};
 $('#p-tax').oninput=()=>{last='tax';$('#p-net').value=r2(pv('#p-gross')-pv('#p-tax'));payHint()};
 $('#p-net').oninput=()=>{last='net';if($('#p-gross').value)$('#p-tax').value=r2(pv('#p-gross')-pv('#p-net'));payHint()};
-$('#p-last').onclick=()=>{const p=[...S.pay].sort((a,b)=>a.date.localeCompare(b.date)).pop();if(!p)return addErr('No paycheck logged yet');$('#p-src').value=p.src||'';$('#p-gross').value=p.gross;$('#p-tax').value=p.tax;$('#p-net').value=p.net;if(p.to)$('#p-to').value=p.to;payHint()};
-$('#f-pay').onsubmit=async e=>{e.preventDefault();const g=pv('#p-gross'),t=pv('#p-tax'),n=pv('#p-net');if(!(n>0))return addErr('Add at least a take-home amount');
- const date=$('#p-date').value||today,tm={src:$('#p-src').value.trim(),gross:g||n,tax:g?t:0,net:n,to:$('#p-to').value},rep=$('#p-rep').value;addErr('');$('#add').close();
- for(const i of ['#p-gross','#p-tax','#p-net'])$(i).value='';$('#p-rep').value='';payHint();
- if(rep){const nx=await addRule('pay',rep,date,tm);toast(`Paycheck repeats ${FREQ[rep].toLowerCase()}${nx?' — next '+dlab(nx):''}`)}
+$('#p-last').onclick=()=>{const p=[...S.pay].sort((a,b)=>a.date.localeCompare(b.date)).pop();if(!p)return addErr('No paycheck logged yet');$('#p-src').value=p.src||'';$('#p-gross').value=p.gross;$('#p-tax').value=p.tax;$('#p-net').value=p.net;if(p.to)$('#p-to').value=p.to;spSet('p',spFrom(p.split));payHint()};
+$('#f-pay').onsubmit=async e=>{e.preventDefault();const g=pv('#p-gross'),t=pv('#p-tax'),n=pv('#p-net');if(!(n>0))return addErr('Add at least a take-home amount');const no=spBad('p',n);if(no)return addErr(no);
+ const date=$('#p-date').value||today,sp=spOut('p'),rep=$('#p-rep').value,tm={src:$('#p-src').value.trim(),gross:g||n,tax:g?t:0,net:n,to:$('#p-to').value,...(sp.length?{split:rep?sp:splitOf(sp,n)}:{})},more={adj:$('#p-adj').checked,...($('#p-vary').checked?{vary:true}:{})};addErr('');$('#add').close();
+ for(const i of ['#p-gross','#p-tax','#p-net'])$(i).value='';$('#p-rep').value='';$('#p-rx').hidden=true;$('#p-vary').checked=false;spSet('p',[]);payHint();
+ if(rep){const nx=await addRule('pay',rep,date,tm,more);toast(`Paycheck repeats ${FREQ[rep].toLowerCase()}${nx?' — next '+dlab(nx):''}`)}
  else{put('pay',{id:nid(),date,...tm});toast(`Paycheck added · ${money(n)} take-home`)}};
 $('#f-owed').onsubmit=e=>{e.preventDefault();const who=$('#o-who').value.trim(),amt=+$('#o-amt').value;if(!who||!(amt>0))return addErr('Add a name and an amount');
  put('owed',{id:nid(),who,amt,date:$('#o-date').value||today,note:$('#o-note').value.trim(),paid:false});addErr('');$('#add').close();$('#o-who').value=$('#o-amt').value=$('#o-note').value='';toast(`${who} owes you ${money(amt)}`)};
@@ -666,11 +738,12 @@ $('#f-acct').onsubmit=e=>{e.preventDefault();const name=$('#a-name').value.trim(
 
 /* edit dialog */
 const FL={date:['Date','date'],desc:['Description','text',1],amt:['Amount','num'],cat:['Bucket','cat'],from:['Paid from','acct',1],to:['Moves into or pays down','acct',1],src:['Source','text',1],gross:['Gross','num'],tax:['Taxes + deductions','num'],net:['Take-home','num'],
- who:['Who','text'],note:['For','text'],paid:['Paid back','check'],paidDate:['Paid back on','date'],name:['Name','text',1],type:['Type','type'],bal:['Balance right now','num'],freq:['Repeats','freq'],next:['Next date','date'],active:['Active — keep logging this','check']};
-const SPEC={exp:['date','desc','amt','cat','from','to'],pay:['date','src','gross','tax','net','to'],owed:['who','amt','date','note','paid','paidDate','to'],acct:['name','type','bal'],recexp:['desc','amt','cat','from','to','freq','next','active'],recpay:['src','gross','tax','net','to','freq','next','active']};
+ who:['Who','text'],note:['For','text'],paid:['Paid back','check'],paidDate:['Paid back on','date'],name:['Name','text',1],type:['Type','type'],bal:['Balance right now','num'],freq:['Repeats','freq'],next:['Next date','date'],active:['Active — keep logging this','check'],split:['','split'],vary:['The amount varies — ask me each payday','check'],adj:['Paid a day early before weekends and bank holidays','check']};
+const SPEC={exp:['date','desc','amt','cat','from','to'],pay:['date','src','gross','tax','net','to','split'],owed:['who','amt','date','note','paid','paidDate','to'],acct:['name','type','bal'],recexp:['desc','amt','cat','from','to','freq','next','active'],recpay:['src','gross','tax','net','to','split','freq','next','vary','adj','active']};
 const TTL={exp:'Edit expense',pay:'Edit paycheck',owed:'Edit IOU',acct:'Edit account',rec:'Edit repeating entry'};
 let ed=null;
 function fieldHTML(f,v){const [lab,t,full]=FL[f],id='ed-'+f,opt=(o,l)=>`<option value="${esc(o)}"${String(v??'')===String(o)?' selected':''}>${esc(l)}</option>`;
+ if(t==='split')return spBox('ed');
  if(t==='check')return `<label class="ck"><input type="checkbox" id="${id}"${v?' checked':''}>${lab}</label>`;
  let inp;if(t==='cat')inp=`<select id="${id}">${Object.values(CNA).map(c=>opt(c.k,c.k==='xfer'?'Transfer / card payment':c.n)).join('')}</select>`;
  else if(t==='acct')inp=`<select id="${id}">${opt('','Not tracked')}${S.acct.map(a=>opt(a.id,a.name)).join('')}</select>`;
@@ -679,30 +752,31 @@ function fieldHTML(f,v){const [lab,t,full]=FL[f],id='ed-'+f,opt=(o,l)=>`<option 
  else inp=`<input id="${id}" type="${t==='num'?'number':t}"${t==='num'?' step="0.01" inputmode="decimal"':''} value="${esc(v??'')}">`;
  return `<label${full?' class="full"':''}>${lab}${inp}</label>`}
 function openEd(k,id){const o=S[k].find(x=>x.id===id);if(!o)return;const sk=k==='rec'?'rec'+(o.kind==='pay'?'pay':'exp'):k,fields=SPEC[sk];
- const src=k==='rec'?{...o.t,freq:o.freq,active:o.active!==false,next:recNext(o)}:k==='acct'?{...o,bal:r2(bal(o))}:o;
+ const src=k==='rec'?{...o.t,freq:o.freq,active:o.active!==false,next:recNext(o),vary:!!o.vary,adj:!!o.adj}:k==='acct'?{...o,bal:r2(bal(o))}:o;
  ed={k,id,o,fields};$('#ed-t').textContent=TTL[k];$('#ed-e').textContent='';$('#ed-d').textContent='Delete';
- $('#ed-f').innerHTML=fields.map(f=>fieldHTML(f,src[f])).join('');
+ $('#ed-f').innerHTML=fields.map(f=>fieldHTML(f,src[f])).join('');if(fields.includes('split'))spSet('ed',spFrom(src.split));
  $('#ed-n').textContent=k==='acct'?(isL(o)?'Set what you owe right now; past entries stay as they are.':'Set the actual balance right now, for interest, market moves or anything you did not log. Past entries stay as they are.'):k==='rec'?'Changes apply from the next date on; entries already logged stay as they are. A next date in the past logs the missed ones.':o.rec?'This was logged by a repeating entry — edits change only this one.':'';
- if(k==='pay'||sk==='recpay'){const up=()=>{$('#ed-net').value=r2((+$('#ed-gross').value||0)-(+$('#ed-tax').value||0))};$('#ed-gross').oninput=up;$('#ed-tax').oninput=up}
+ if(k==='pay'||sk==='recpay'){const up=()=>{$('#ed-net').value=r2((+$('#ed-gross').value||0)-(+$('#ed-tax').value||0));spNote('ed')};$('#ed-gross').oninput=up;$('#ed-tax').oninput=up}
  if(k==='acct'){const ty=$('#ed-type'),lb=ty.closest('.edf').querySelectorAll('label')[2];const f=()=>lb.firstChild.textContent=LIAB.has(ty.value)?'Amount owed right now':'Balance right now';ty.onchange=f;f()}
  $('#ed').showModal()}
 $('#ed-c').onclick=()=>$('#ed').close();
 $('#ed-s').onclick=()=>{if(!ed)return;const {k,o,fields}=ed,v={};
- for(const f of fields){const el=$('#ed-'+f),t=FL[f][1];v[f]=t==='check'?el.checked:t==='num'?r2(+el.value||0):el.value.trim()}
+ const hasSp=fields.includes('split'),sp=hasSp?spOut('ed'):[],no=hasSp?spBad('ed',+$('#ed-net').value||0):'';if(no)return $('#ed-e').textContent=no;
+ for(const f of fields){const el=$('#ed-'+f),t=FL[f][1];if(t==='split')continue;v[f]=t==='check'?el.checked:t==='num'?r2(+el.value||0):el.value.trim()}
  let n;
  if(k==='exp'){if(!v.desc||!(v.amt>0))return $('#ed-e').textContent='Add a description and an amount.';n={...o,...v}}
- else if(k==='pay'){if(!(v.net>0))return $('#ed-e').textContent='Take-home must be more than zero.';n={...o,...v}}
+ else if(k==='pay'){if(!(v.net>0))return $('#ed-e').textContent='Take-home must be more than zero.';n={...o,...v};delete n.split;if(sp.length)n.split=splitOf(sp,v.net)}
  else if(k==='owed'){if(!v.who||!(v.amt>0))return $('#ed-e').textContent='Add a name and an amount.';n={...o,...v};if(n.paid&&!n.paidDate)n.paidDate=today;if(!n.paid){delete n.paidDate}}
  else if(k==='acct'){n={...o,name:v.name||o.name,type:v.type};n.open=r2(v.bal-bal({...n,open:0}))}
- else{const {freq,active,next,...t}=v;if(o.kind!=='pay'&&(!t.desc||!(t.amt>0)))return $('#ed-e').textContent='Add a description and an amount.';if(o.kind==='pay'&&!(t.net>0))return $('#ed-e').textContent='Take-home must be more than zero.';
-  n={...o,t:{...o.t,...t},active,freq};const nx=next||recNext(o)||today;if(freq!==o.freq||nx!==recNext(o)){n.start=nx;n.day=+nx.slice(8);n.last=addD(nx,-1)}}
+ else{const {freq,active,next,vary,adj,...t}=v;if(o.kind!=='pay'&&(!t.desc||!(t.amt>0)))return $('#ed-e').textContent='Add a description and an amount.';if(o.kind==='pay'&&!vary&&!(t.net>0))return $('#ed-e').textContent='Take-home must be more than zero.';
+  n={...o,t:{...o.t,...t},active,freq};if(o.kind==='pay'){n.vary=vary;n.adj=adj;delete n.t.split;if(sp.length)n.t.split=sp}const nx=next||recNext(o)||today;if(freq!==o.freq||nx!==recNext(o)){n.start=nx;n.day=+nx.slice(8);n.last=addD(nx,-1)}}
  put(k,n);$('#ed').close();toast('Saved',()=>put(k,o))};
 let edArm=0;$('#ed-d').onclick=()=>{if(!ed)return;if(Date.now()-edArm>4000){edArm=Date.now();$('#ed-d').textContent=ed.k==='acct'?'Tap again — entries keep their history':'Tap again to delete';return}
  edArm=0;del(ed.k,ed.id);$('#ed').close()};
 
 /* row actions */
 document.addEventListener('click',e=>{
- const sg=e.target.closest('.seg button');if(sg){const k=sg.dataset.k,T=tgt(),fl=sg.dataset.m==='amt';if((T['m_'+k]==='amt')===fl)return;const n=month().n,v=+T[k]||0;T[k]=fl?Math.round(n?n*v/100:0):Math.min(100,Math.round(n?v/n*100:0));T['m_'+k]=fl?'amt':'pct';T.id='targets';put('cfg',T);return}
+ const sg=e.target.closest('.seg button');if(sg)return setUnits(sg.dataset.m==='amt');
  const t=e.target.closest('[data-del],[data-rep],[data-tog]');
  if(t){if(t.dataset.del){const [k,id]=t.dataset.del.split(':');del(k,id)}
   else if(t.dataset.tog){const r=S.rec.find(x=>x.id===t.dataset.tog);if(r){const on=r.active===false,n={...r,active:on};if(on){const L=r.last||addD(r.start,-1);if(L<today)n.last=today}put('rec',n);toast(on?`Resumed — next ${dlab(recNext(n))||'soon'}`:'Paused — nothing will be logged until you resume')}}

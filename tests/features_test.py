@@ -129,9 +129,9 @@ try:
     J("document.querySelector('[data-rep]').click()");W(900);ck('repaid outstanding',V('#o-tot'),'$0.00');ck('repaid into savings',card('Savings'),'$5,350.00')
     edit_row('#ot','Alex');J("document.querySelector('#ed-paid').checked=false");T('#ed-s');W(800);ck('un-repay',V('#o-tot'),'$50.00');ck('savings after un-repay',card('Savings'),'$5,300.00')
     # H. targets
-    J("document.querySelector('.seg button[data-k=savings][data-m=amt]').click()");W(800);ck('% to $ conversion',J("document.querySelector('#t-savings').value"),'225')
+    J("document.querySelector('.seg button[data-m=amt]').click()");W(800);all4=lambda:J("['needs','wants','savings','invest'].map(k=>document.querySelector('#t-'+k).value+document.querySelector('#b-'+k+'-u').textContent)");ck('one switch moves every target to $',all4(),['1125$','675$','225$','225$']);J("document.querySelector('.seg button[data-m=pct]').click()");W(600);ck('and back to the same percentages',all4(),['50%','30%','10%','10%']);J("document.querySelector('.seg button[data-m=amt]').click()");W(600);ck('% to $ conversion',J("document.querySelector('#t-savings').value"),'225')
     setv('#t-savings','400');W(800);ck('flat target note',V('#b-savings-n'),'$100 still to move this month');ck('flat label',V('#b-savings-t'),'of $400 flat')
-    J("document.querySelector('.seg button[data-k=savings][data-m=pct]').click()");W(800);ck('$ to % conversion',J("document.querySelector('#t-savings').value"),'18')
+    J("document.querySelector('.seg button[data-m=pct]').click()");W(800);ck('$ to % conversion',J("document.querySelector('#t-savings').value"),'18')
     ck('targets sum warning',('adjust to 100%' in V('#b-sum')),True)
     setv('#t-savings','10');W(600)
     # I. recurring
