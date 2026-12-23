@@ -57,6 +57,12 @@ try:
        await fetch('http://127.0.0.1:8081/upsert',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({uid,rows})})}"""%today,u)
       p.wait_for_timeout(2300);p.reload();opened(p);ck('malformed records break nothing',[errs[n:],'GoodOne' in rows(p)],[[],True]);ck('and are counted','9 entries' in note(p),True)
       add(p,'StillWorks','3');ck('app still usable','StillWorks' in rows(p),True)
+    def cursor():
+      # someone already typing in the second box must stay there, or a password lands in the readable email box
+      c=br.new_context();c.set_default_timeout(6000);p=c.new_page()
+      p.add_init_script("addEventListener('DOMContentLoaded',()=>{for(const [w,b] of [['#au-f','#au-p'],['#lk-l2','#lk-p2']]){const f=()=>{if(!document.querySelector(w).hidden)document.querySelector(b).focus()};f();new MutationObserver(f).observe(document.querySelector(w),{attributes:true,attributeFilter:['hidden']})}})")
+      p.goto(U);p.wait_for_selector('#au-p');p.wait_for_timeout(250);ck('cursor stays in the password box',p.evaluate("document.activeElement.id"),'au-p')
+      p.click('#au-sw');p.fill('#au-e','cur@example.com');p.fill('#au-p',SIGN);p.click('#au-go');p.wait_for_selector('#lk-p2');p.wait_for_timeout(250);ck('and in the second passphrase box',p.evaluate("document.activeElement.id"),'lk-p2');c.close()
     def lostkey():
       p,u=new('k@example.com');add(p,'KeepMe','42');b=signin('k@example.com');ck('second device reads it','KeepMe' in rows(b),True)
       srv(u,'vault','meta',None,True);p.wait_for_timeout(2500)
@@ -86,7 +92,7 @@ try:
       for v,w in [('password','at least 12'),('qwer asdf zxcv 99','keyboard'),(SIGN,'different')]: p.fill('#lk-p1',v);p.fill('#lk-p2',v);p.click('#lk-go');p.wait_for_timeout(120);ck('passphrase refuses '+v,w in p.inner_text('#lk-err'),True)
       p.fill('#lk-p1',PHRASE);p.fill('#lk-p2',PHRASE);p.click('#lk-go');opened(p);p.evaluate("document.querySelector('#cpb').click()");p.fill('#cp-o',PHRASE)
       for v,w in [('password1234567','common'),(PHRASE,'different')]: p.fill('#cp-n',v);p.fill('#cp-n2',v);p.click('#cp-s');p.wait_for_timeout(900);ck('change refuses '+v,w in p.inner_text('#cp-e'),True)
-    for n,f in (('records',records),('shapes',shapes),('lostkey',lostkey),('rekey',rekey),('rules',rules)): part(n,f)
+    for n,f in (('cursor',cursor),('records',records),('shapes',shapes),('lostkey',lostkey),('rekey',rekey),('rules',rules)): part(n,f)
     ck('no page errors',errs,[])
     print(f"\nRESULT {P} passed, {F} failed");[print(' -',f) for f in fails]
 finally: mock.terminate();web.terminate()

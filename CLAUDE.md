@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (488 checks, see Testing)
+- [x] App complete and tested (490 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; GitHub Pages serves `main` root at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -132,7 +132,7 @@ cd tests && ./run_all.sh     # needs node, python3, playwright + chromium
   - erase then restore
 - `features_test.py` (179): a scripted month where every balance, KPI, bucket, target and recurring result is checked against hand-computed numbers.
 - `onboarding_test.py` (45): setup, tour and checklist at phone size, including locking halfway through.
-- `security_test.py` (54): forged, swapped and malformed records, missing key record, passphrase change across devices, password rules.
+- `security_test.py` (56): forged, swapped and malformed records, missing key record, passphrase change across devices, password rules.
 - `paycheck_test.py` (40): splits, varying amounts, the payday card and early paydays, on a pretend clock.
 - `invest_test.py` (55): holdings, balances, buying, selling, price failures, past months, privacy and sizes.
 - `prices_test.js` (23): the Supabase price function, run in Node with stand-ins.

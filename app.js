@@ -234,13 +234,15 @@ $('#al').onchange=()=>{lsS('bt-lock:'+uidk,$('#al').value);alUI();toast('Auto-lo
 /* the lock screen must be the only thing visible: close every window and empty what was typed or shown in it */
 function hideAll(){popHide();tipHide();$('#pdc').innerHTML='';pdK='';for(const k in SP)SP[k].rows=[];spDraw('p');for(const d of document.querySelectorAll('dialog[open]'))d.close();$('#ed-f').innerHTML='';ed=null;closeSu();suSeen=false;$('#bk-x').value='';$('#toast').classList.remove('show');$('#toast').textContent='';
  for(const i of document.querySelectorAll('#add input:not([type=date])'))i.value='';$('#e-hint').textContent=''}
+/* put the cursor in the first box, unless the person is already in another one */
+const lkFocus=s=>setTimeout(()=>{const a=document.activeElement;if(!(a&&a.tagName==='INPUT'&&$('#lock').contains(a)&&a.getClientRects().length))$(s).focus()},50);
 function lockUI(m,msg){if(m!==null){hideAll();alUI()}hidePw();lkMode=m;stUpd();const on=m!==null;$('#lock').hidden=!on;document.body.classList.toggle('locked',on);if(!on)return;
  $('#au-f').hidden=m!=='auth';$('#lk-cfg').hidden=m!=='config';$('#lk-acct').hidden=!(acct&&m!=='auth'&&m!=='config');
  $('#lk-f').hidden=!(m==='create'||m==='unlock');$('#lk-l2').hidden=m!=='create';$('#lk-reset').hidden=m!=='unlock'&&m!=='lost';$('#lk-err').textContent='';
  $('#lk-go').textContent=m==='create'?'Create passphrase':'Unlock';$('#lk-p1').autocomplete=m==='create'?'new-password':'current-password';
  $('#lk-msg').textContent=msg||(m==='config'?'This copy is not connected to a sync server yet.':m==='auth'?'':m==='wait'?'Connecting…':m==='create'?'Pick a passphrase. Everything is encrypted with it on your device before it is saved — nobody else can read it, and it cannot be recovered if you forget it.':'Enter your passphrase to decrypt your budget.');
- if(m==='auth'){auUI();setTimeout(()=>{try{$('#au-e').focus()}catch(e){}},50)}
- else if(m==='create'||m==='unlock')setTimeout(()=>{try{$('#lk-p1').focus()}catch(e){}},50)}
+ if(m==='auth'){auUI();lkFocus('#au-e')}
+ else if(m==='create'||m==='unlock')lkFocus('#lk-p1')}
 const sealedLeft=()=>Object.values(raw).some(l=>l.some(x=>x.d&&x.d.ct));
 /* no key record: a brand-new account may pick a passphrase, but if encrypted entries exist a new one would make them unreadable for good */
 function askUI(msg){fix=null;if(meta)return lockUI('unlock',msg);if(!sealedLeft()){try{localStorage.removeItem(copyName())}catch(e){}return lockUI('create',msg)}
