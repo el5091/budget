@@ -11,6 +11,7 @@ import { initAddForms } from './ui/addForms.ts';
 import { initAddStock } from './ui/addStock.ts';
 import { initAutoLock } from './ui/autoLock.ts';
 import { initBackup } from './ui/backup.ts';
+import { initCalculator } from './ui/calculator.ts';
 import { initChangePassphrase } from './ui/changePassphrase.ts';
 import { initChecklist } from './ui/checklist.ts';
 import { initClearData } from './ui/clearData.ts';
@@ -39,7 +40,7 @@ import { drawTrends, initTrends } from './ui/trends.ts';
 
 const MINUTE_MS = 60_000;
 
-// Order matters twice: auto-lock must see every tap first, and the picker must see it before the forms.
+// Order matters twice: auto-lock must see every tap first, and the picker and calculator come before the forms.
 initPasswordToggle();
 initPasswordStrength();
 initAutoLock();
@@ -48,6 +49,7 @@ initSignIn();
 initChangePassphrase();
 initBackup();
 initPicker();
+initCalculator();
 initTooltip();
 initToast();
 initStepper();

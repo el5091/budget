@@ -1,3 +1,5 @@
+import { calculate } from './arithmetic.ts';
+
 /** Adds up one number from each item. */
 export const sumBy = <T>(items: readonly T[], pick: (item: T) => number) =>
   items.reduce((total, item) => total + pick(item), 0);
@@ -19,8 +21,8 @@ export const roundCents = (n: number) => Math.round(n * 100) / 100;
 export const roundPrice = (n: number) => roundTo(n, 4);
 export const roundShares = (n: number) => roundTo(n, 6);
 
-/** What was typed in a box, as a number; 0 when empty. */
-export const toNumber = (text: string | number | null | undefined) => Number(text) || 0;
+/** What was typed in a box, as a number or a sum; 0 when empty. */
+export const toNumber = (text: string | null | undefined) => calculate(text ?? '') ?? 0;
 
 export const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
 

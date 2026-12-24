@@ -73,7 +73,8 @@ function buildSample() {
           date: on(month, day),
           src: 'Employer payroll',
           gross: 3100,
-          tax: 742.6,
+          tax: 522.6,
+          ded: 220,
           net: 2357.4,
           to,
         });

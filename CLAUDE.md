@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (529 checks, see Testing)
+- [x] App complete and tested (627 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -67,14 +67,15 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 ## Features (all tested)
 
 - **Monthly flow (Sankey):** gross pay → taxes and take-home → Needs, Wants, Savings, Investments, plus Unassigned, or "From balances" when overspent. Ghost placeholder when the month is empty.
-- **KPIs:** net worth (assets − debts), take-home, spent, left to assign, saved+invested %.
+- **KPIs:** net worth (assets − debts, with both shown under it when there are debts), take-home, spent, left to assign, saved+invested %.
 - **Log it** (dark panel, tabs):
   - Expense: auto-sorted by keyword rules and by past entries with the same description, which also fill in amount and account.
-  - Paycheck: gross, tax and net auto-fill each other; "Same as last" button.
+  - Paycheck: gross, taxes, deductions and take-home fill each other (`fillPaycheck`); "Fill in from my last paycheck". `ded` is optional: older entries have deductions inside `tax`.
+  - Every number box also takes a sum (`=12.50+8`, `(2+3)*4`). They are text boxes marked `data-num="<decimals>"`: build them with `numberBox()`, read them with `numberOf`/`toNumber`, and call `settleAll(form)` before saving so nonsense is refused, not read as 0. `src/lib/arithmetic.ts` parses by hand; never use `eval`. On touch, `#calc` offers the operators the number pad lacks.
   - IOU, and Account.
   - Expenses and paychecks can repeat: weekly, biweekly, 1st & 15th, monthly.
 - **Paychecks that vary or split:**
-  - `pay.split = [{to, amt}]` lists what goes elsewhere; `pay.to` gets the rest (`amountPaidTo`). A repeating rule's `t.split` may use `pct` instead of `amt`, turned into dollars by `splitAmounts` when logged.
+  - `pay.split = [{to, amt}]` lists what goes elsewhere; `pay.to` gets the rest (`amountPaidTo`). `SplitEditor` draws both; an account picked twice trades places. A repeating rule's `t.split` may use `pct` instead of `amt`, turned into dollars by `splitAmounts` when logged.
   - A rule with `vary` is never logged by itself. The payday card (`#pdc`) on Overview asks for the amount, oldest first. Its record id is the usual `r{ruleId}_{yyyymmdd}`, so two devices can't both add it.
   - `adj` on a rule: paid the business day before a weekend or US bank holiday (`paydayFor`, `isBankClosed`). Ids and `last` keep the nominal date; the record's `date` is the real one.
 - **Buckets vs targets:** donut chart plus bars. Each target is % of take-home or a flat $/month, with one % / $ switch for all four (`convertTargets`). `targets.was` remembers both sides, so switching there and back changes nothing.
@@ -157,7 +158,9 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - conflicts converging, no duplicate repeats
   - backup download, passphrase change, sign-out wipe, account isolation
   - erase then restore
-- `features_test.py` (179): a scripted month where every balance, KPI, bucket, target and recurring result is checked against hand-computed numbers.
+- `features_test.py` (180): a scripted month where every balance, KPI, bucket, target and recurring result is checked against hand-computed numbers.
+- `arithmetic_test.js` (52): the sum parser.
+- `numbers_test.py` (45): sums in boxes by mouse, keyboard and touch, the paycheck form, deductions, emptied targets.
 - `onboarding_test.py` (45): setup, tour and checklist at phone size, including locking halfway through.
 - `security_test.py` (56): forged, swapped and malformed records, missing key record, passphrase change across devices, password rules.
 - `paycheck_test.py` (40): splits, varying amounts, the payday card and early paydays, on a pretend clock.

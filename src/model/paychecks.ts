@@ -23,3 +23,26 @@ export const paidAccountIds = (paycheck: PaycheckTemplate) => [
   paycheck.to,
   ...(paycheck.split ?? []).map((part) => part.to),
 ];
+
+export interface PayAmounts {
+  gross: number;
+  tax: number;
+  ded: number;
+  net: number;
+}
+/**
+ * Works out the amount that was not typed, so that gross − taxes − deductions = take-home.
+ * `known` is which of taxes and take-home the person gave us; the other one follows.
+ */
+export function fillPaycheck(
+  changed: keyof PayAmounts,
+  { gross, tax, ded, net }: PayAmounts,
+  known: 'tax' | 'net' | null,
+): { tax: number } | { net: number } | null {
+  const follow = changed === 'tax' ? 'net' : changed === 'net' || (known === 'net' && net) ? 'tax' : 'net';
+  if (!gross || (follow === 'net' && !tax && !ded && !net)) {
+    return null;
+  }
+  const rest = (taken: number) => Math.max(0, roundCents(gross - ded - taken));
+  return follow === 'tax' ? { tax: rest(net) } : { net: rest(tax) };
+}

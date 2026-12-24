@@ -38,6 +38,7 @@ export interface MonthStats {
   paychecks: Paycheck[];
   gross: number;
   tax: number;
+  ded: number;
   net: number;
   byBucket: Record<Bucket, number>;
   spent: number;
@@ -56,6 +57,7 @@ export function monthStats(month: IsoMonth): MonthStats {
     paychecks,
     gross: sumBy(paychecks, (p) => p.gross),
     tax: sumBy(paychecks, (p) => p.tax),
+    ded: sumBy(paychecks, (p) => p.ded ?? 0),
     net: sumBy(paychecks, (p) => p.net),
     byBucket,
     spent,

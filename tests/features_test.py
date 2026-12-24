@@ -68,7 +68,7 @@ with sync_playwright() as pw:
   ck('empty state shown',J("document.querySelector('#empty').classList.contains('show')"),True)
   # B. accounts
   acct('Checking','checking',1000);acct('Savings','savings',5000);acct('Brokerage','invest',2000);acct('Card','credit',200);acct('Loan','loan',3000)
-  ck('net worth after accounts',V('#k-nw'),'$4,800');ck('card shows owed',card('Card'),'$200.00');ck('loan owed',card('Loan'),'$3,000.00')
+  ck('net worth after accounts',V('#k-nw'),'$4,800');ck('and what it is made of',V('#k-nwp'),'$8,000 you have, minus $3,200 you owe');ck('card shows owed',card('Card'),'$200.00');ck('loan owed',card('Loan'),'$3,000.00')
   ck('empty state hidden',J("document.querySelector('#empty').classList.contains('show')"),False)
   tab('acct');ck('account label switches for debts',(fr.select_option('#a-type','credit'),V('#a-bl'))[1],'Amount owed now')
   ck('paycheck deposit list excludes debts',J("[...document.querySelectorAll('#p-to option')].map(o=>o.textContent).join()"),'Not tracked,Checking,Savings,Brokerage')
@@ -207,7 +207,7 @@ with sync_playwright() as pw:
   page.fill('#e-desc','');page.click('#e-desc');page.keyboard.type('net');ck('suggests past entries',opts(),['Netflix']);page.keyboard.press('ArrowDown');page.keyboard.press('Enter');ck('suggestion fills the form',[fr.input_value('#e-desc'),opts(),J("document.querySelector('#add').open")],['Netflix',[],True])
   # nothing left for the browser to draw
   ck('no browser tooltips or suggestion lists',J("document.querySelectorAll('[title],svg title,[list]').length"),0)
-  ck('checkbox, select, date and number are ours',J("['#lk-rem','#e-cat','#e-date','#e-amt'].map(s=>getComputedStyle(document.querySelector(s)).appearance)"),['none','none','none','textfield'])
+  ck('checkbox, select, date and number are ours',J("['#lk-rem','#e-cat','#e-date','#e-amt'].map(s=>getComputedStyle(document.querySelector(s)).appearance)"),['none','none','none','auto'])
   page.click('#e-from');ck('list holds account names',len(opts())>1,True);T('#lockf');W(300);ck('lock empties the list',J("!!document.querySelector('#dd')"),False)
   fr.fill('#lk-p1','zebra cobalt muffin harbor');T('#lk-go');until("document.querySelector('#lock').hidden");W(500)
   view('plan');tv=lambda: J("document.querySelector('#t-wants').value");b4=float(tv());page.click('[aria-label="More for Wants"]');W(400);up=float(tv());page.click('[aria-label="Less for Wants"]');W(400);ck('target steps up and back',[up-b4,float(tv())-b4],[5.0,0.0]);view('overview')

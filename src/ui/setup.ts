@@ -1,7 +1,8 @@
 /* First-time setup: balances, paycheck, targets. Nothing is saved until the end; locking discards the draft. */
 import { addDays, dayOf, parseDate } from '../lib/dates.ts';
-import { $, $dialog, $input, $select, accountOptions, closest, esc, find } from '../lib/dom.ts';
+import { $, $dialog, $input, $select, closest, esc, find } from '../lib/dom.ts';
 import { moneyWhole } from '../lib/format.ts';
+import { numberBox, settleAll } from '../lib/numberBox.ts';
 import { newId, roundCents, sumBy, toNumber } from '../lib/numbers.ts';
 import { accountType, accountTypeOptions, isOwedType } from '../model/accountTypes.ts';
 import { BUCKETS, chip, perBucket } from '../model/buckets.ts';
@@ -100,8 +101,7 @@ function newDraft(): Draft {
   };
 }
 
-const amountInput = (id: string, value: string, more = '') =>
-  `<input id="${id}" type="number" step="0.01"${more} inputmode="decimal" placeholder="0.00" value="${esc(value)}">`;
+const amountInput = (id: string, value: string) => numberBox(id, { value, placeholder: '0.00' });
 const balanceLabel = (type: string) => (isOwedType(type) ? 'You owe now' : 'Balance now');
 
 const accountsStep: Step = {
@@ -143,13 +143,13 @@ const paycheckStep: Step = {
     }
     const { varies } = paycheck;
     const selected = (isOn: boolean) => (isOn ? ' selected' : '');
-    const net = amountInput('su-net', paycheck.net, ' min="0"');
-    const gross = `<label>Before taxes (optional)${amountInput('su-gross', paycheck.gross, ' min="0"')}</label>`;
+    const net = amountInput('su-net', paycheck.net);
+    const gross = `<label>Before taxes (optional)${amountInput('su-gross', paycheck.gross)}</label>`;
     return `<div class="edf"><label class="full">Amount<select id="su-vary"><option value="1"${selected(varies)}>It varies</option><option value=""${selected(!varies)}>Same every time</option></select></label>
       <label${varies ? ' class="full"' : ''}>${varies ? 'Typical take-home (optional, a guess is fine)' : 'Take-home per check'}${net}</label>${varies ? '' : gross}
       <label>How often<select id="su-freq">${frequencyOptions(paycheck.freq)}</select></label>
       <label>Next payday<input id="su-next" type="date" min="${addDays(clock.today, 1)}" value="${esc(paycheck.next)}"></label>
-      <label class="full">Goes into<select id="su-to"><option value="">Not tracked</option>${accountOptions(accounts, paycheck.to)}</select></label>${split.html}
+      ${split.html(paycheck.to)}
       <label class="ck"><input type="checkbox" id="su-adj"${paycheck.paidEarly ? ' checked' : ''}>Paid a day early when payday is a weekend or bank holiday</label></div>`;
   },
   setUp: () => split.draw(),
@@ -277,8 +277,9 @@ function advance(isFilledIn: boolean) {
   }
   const step = currentStep(draft);
   if (isFilledIn) {
+    const unreadable = settleAll($('#su-b'));
     step.read(draft);
-    const problem = step.problem(draft);
+    const problem = unreadable || step.problem(draft);
     if (problem) {
       $('#su-e').textContent = problem;
       return;

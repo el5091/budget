@@ -5,11 +5,12 @@ import { addDays } from '../lib/dates.ts';
 import { $, $input, $select, esc, setHtml } from '../lib/dom.ts';
 import { clearInputs, numberOf, onSubmit, textOf } from '../lib/forms.ts';
 import { money, moneyWhole, nextDateNote } from '../lib/format.ts';
-import { newId, roundCents } from '../lib/numbers.ts';
+import { newId } from '../lib/numbers.ts';
 import { accountTypeOptions, isOwedType } from '../model/accountTypes.ts';
 import { assetAccounts, defaultAccountId, liabilityAccounts } from '../model/balances.ts';
 import { BUCKETS, bucketInfo, categoryInfo, categoryOptions } from '../model/buckets.ts';
-import { splitAmounts, withSplit } from '../model/paychecks.ts';
+import { fillPaycheck, splitAmounts, withSplit } from '../model/paychecks.ts';
+import type { PayAmounts } from '../model/paychecks.ts';
 import { FREQUENCIES, frequencyOptions } from '../model/schedule.ts';
 import { getTargets, isAmountTarget } from '../model/targets.ts';
 import type {
@@ -44,6 +45,8 @@ export function drawAddForms() {
     splitAccounts = key;
     paycheckSplit.draw();
   }
+  paycheckSplit.drawNote();
+  $('#p-last').hidden = !lastPaycheck();
   drawDestination();
 }
 /** Moves untouched date boxes along at midnight. */
@@ -153,24 +156,28 @@ async function addExpense() {
   }
 }
 
-/* ---- Paycheck: gross, taxes and take-home fill each other in ---- */
+/* ---- Paycheck: gross, taxes, deductions and take-home fill each other in ---- */
 
-/** Whichever of the two was typed last stays; the other follows gross. */
-let lastTyped: 'tax' | 'net' = 'net';
-const setNumber = (selector: string, value: number) => {
-  $input(selector).value = String(roundCents(value));
-};
+/** Which of the two the person typed; the other one follows. */
+let known: 'tax' | 'net' | null = null;
+const PAY_BOXES = { gross: '#p-gross', tax: '#p-tax', ded: '#p-ded', net: '#p-net' } as const;
+const payAmounts = (): PayAmounts => ({
+  gross: numberOf(PAY_BOXES.gross),
+  tax: numberOf(PAY_BOXES.tax),
+  ded: numberOf(PAY_BOXES.ded),
+  net: numberOf(PAY_BOXES.net),
+});
 
 function drawPaycheckHint() {
   paycheckSplit.drawNote();
-  const gross = numberOf('#p-gross');
-  const net = numberOf('#p-net');
+  const { gross, tax, net } = payAmounts();
   const targets = getTargets();
   if (!gross && !net) {
-    $('#p-hint').textContent = 'Enter gross plus either taxes or take-home — the other fills itself.';
+    $('#p-hint').textContent =
+      'Enter gross plus either taxes or take-home — the other fills itself. Sums like 1200+350 work too.';
     return;
   }
-  const rate = gross ? `Effective rate <b>${((numberOf('#p-tax') / gross) * 100).toFixed(1)}%</b> · ` : '';
+  const rate = gross ? `Tax rate <b>${((tax / gross) * 100).toFixed(1)}%</b> · ` : '';
   const shares = BUCKETS.map(({ key, name }) =>
     isAmountTarget(targets, key)
       ? `${name} ${moneyWhole(targets[key])}/mo flat`
@@ -178,46 +185,47 @@ function drawPaycheckHint() {
   );
   $('#p-hint').innerHTML = `${rate}Targets from this check: ${shares.join(' · ')}`;
 }
-function onGross() {
-  if (lastTyped === 'net' && $input('#p-net').value) {
-    setNumber('#p-tax', numberOf('#p-gross') - numberOf('#p-net'));
-  } else if ($input('#p-tax').value) {
-    setNumber('#p-net', numberOf('#p-gross') - numberOf('#p-tax'));
+function onPayInput(changed: keyof PayAmounts) {
+  if (changed === 'tax' || changed === 'net') {
+    known = $input(PAY_BOXES[changed]).value ? changed : null;
+  }
+  const filled = fillPaycheck(changed, payAmounts(), known);
+  for (const [name, value] of Object.entries(filled ?? {})) {
+    $input(PAY_BOXES[name as keyof PayAmounts]).value = String(value);
   }
   drawPaycheckHint();
 }
-function onTax() {
-  lastTyped = 'tax';
-  setNumber('#p-net', numberOf('#p-gross') - numberOf('#p-tax'));
-  drawPaycheckHint();
-}
-function onNet() {
-  lastTyped = 'net';
-  if ($input('#p-gross').value) {
-    setNumber('#p-tax', numberOf('#p-gross') - numberOf('#p-net'));
-  }
-  drawPaycheckHint();
-}
+const lastPaycheck = () => [...records.pay].sort((a, b) => b.date.localeCompare(a.date))[0];
 function copyLastPaycheck() {
-  const [last] = [...records.pay].sort((a, b) => b.date.localeCompare(a.date));
+  const last = lastPaycheck();
   if (!last) {
-    return showAddError('No paycheck logged yet');
+    return;
   }
   $input('#p-src').value = last.src;
   $input('#p-gross').value = String(last.gross);
   $input('#p-tax').value = String(last.tax);
+  $input('#p-ded').value = last.ded ? String(last.ded) : '';
   $input('#p-net').value = String(last.net);
   if (last.to) {
     $select('#p-to').value = last.to;
   }
+  known = 'net';
   paycheckSplit.load(last.split);
   drawPaycheckHint();
 }
 
+function paycheckProblem(gross: number, ded: number, net: number) {
+  if (!(net > 0)) {
+    return 'Add at least a take-home amount';
+  }
+  if (gross && net + ded > gross + 0.005) {
+    return 'Take-home and deductions add up to more than gross.';
+  }
+  return paycheckSplit.problem(net);
+}
 async function addPaycheck() {
-  const gross = numberOf('#p-gross');
-  const net = numberOf('#p-net');
-  const problem = net > 0 ? paycheckSplit.problem(net) : 'Add at least a take-home amount';
+  const { gross, tax, ded, net } = payAmounts();
+  const problem = paycheckProblem(gross, ded, net);
   if (problem) {
     return showAddError(problem);
   }
@@ -227,7 +235,8 @@ async function addPaycheck() {
   const template: PaycheckTemplate = {
     src: textOf('#p-src'),
     gross: gross || net,
-    tax: gross ? numberOf('#p-tax') : 0,
+    tax: gross ? tax : 0,
+    ...(gross && ded ? { ded } : {}),
     net,
     to: $select('#p-to').value,
     ...withSplit(repeats ? split : splitAmounts(split, net)), // a rule keeps its percentages
@@ -236,7 +245,8 @@ async function addPaycheck() {
   const adj = $input('#p-adj').checked;
   showAddError('');
   closeAddDialog();
-  clearInputs('#p-gross', '#p-tax', '#p-net', '#p-rep');
+  clearInputs(...Object.values(PAY_BOXES), '#p-rep');
+  known = null;
   $('#p-rx').hidden = true;
   $input('#p-vary').checked = false;
   paycheckSplit.setRows([]);
@@ -284,6 +294,7 @@ function addAccount() {
 }
 
 export function initAddForms() {
+  $('#p-where').innerHTML = paycheckSplit.html();
   setHtml($('#e-cat'), categoryOptions());
   setHtml($('#a-type'), accountTypeOptions());
   for (const selector of ['#e-rep', '#p-rep']) {
@@ -301,20 +312,20 @@ export function initAddForms() {
     drawDestination();
   });
   $('#e-desc').addEventListener('input', sortByDescription);
-  onSubmit('#f-exp', addExpense);
+  onSubmit('#f-exp', addExpense, showAddError);
 
-  $('#p-gross').addEventListener('input', onGross);
-  $('#p-tax').addEventListener('input', onTax);
-  $('#p-net').addEventListener('input', onNet);
+  for (const name of Object.keys(PAY_BOXES) as (keyof PayAmounts)[]) {
+    $(PAY_BOXES[name]).addEventListener('input', () => onPayInput(name));
+  }
   $('#p-last').addEventListener('click', copyLastPaycheck);
   $('#p-rep').addEventListener('change', () => {
     $('#p-rx').hidden = !$select('#p-rep').value;
   });
-  onSubmit('#f-pay', addPaycheck);
+  onSubmit('#f-pay', addPaycheck, showAddError);
 
   $('#a-type').addEventListener('change', () => {
     $('#a-bl').textContent = isOwedType($select('#a-type').value) ? 'Amount owed now' : 'Current balance';
   });
-  onSubmit('#f-owed', addIou);
-  onSubmit('#f-acct', addAccount);
+  onSubmit('#f-owed', addIou, showAddError);
+  onSubmit('#f-acct', addAccount, showAddError);
 }

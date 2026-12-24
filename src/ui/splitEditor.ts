@@ -1,10 +1,11 @@
-/* The rows that split a paycheck across accounts, used in setup, the paycheck form, the edit window and the
-   payday card. The main account select is #<key>-to and gets whatever the rows leave over. */
-import { accountOptions, closest, esc, find } from '../lib/dom.ts';
+/* Where a paycheck goes: one account, or several. Used in setup, the paycheck form, the edit window and the
+   payday card. Each part has an amount or a percentage; the last account, #<key>-to, gets the rest. */
+import { $select, accountOptions, closest, find } from '../lib/dom.ts';
 import type { Named } from '../lib/dom.ts';
 import { money } from '../lib/format.ts';
+import { numberBox } from '../lib/numberBox.ts';
 import { roundCents, sumBy, toNumber } from '../lib/numbers.ts';
-import { assetAccounts } from '../model/balances.ts';
+import { assetAccounts, findAccount } from '../model/balances.ts';
 import { splitAmounts } from '../model/paychecks.ts';
 import type { SplitPart, TargetUnit } from '../model/types.ts';
 import { onLockScreen } from './lockScreen.ts';
@@ -18,6 +19,8 @@ export interface SplitRow {
 export class SplitEditor {
   static readonly all = new Map<string, SplitEditor>();
   rows: SplitRow[] = [];
+  /** The main account before the latest change, for trading places. */
+  private lastMain = '';
 
   readonly key: string;
   private readonly accounts: () => Named[];
@@ -28,15 +31,24 @@ export class SplitEditor {
     SplitEditor.all.set(key, this);
   }
 
-  /** Where the editor goes, for forms built in code. */
-  get html() {
-    return `<div class="spl full" id="${this.key}-spl"></div>`;
-  }
-  private get mainAccount() {
-    return find<HTMLSelectElement>(`#${this.key}-to`);
+  /** The whole editor, for the form it goes in. Call draw() or load() once it is on the page. */
+  html(selectedId?: string) {
+    const { key } = this;
+    const accounts = this.accounts();
+    // an entry may point at an account that is not offered for new ones
+    const other = accounts.some((a) => a.id === selectedId) ? undefined : findAccount(selectedId);
+    const offered = other ? [...accounts, other] : accounts;
+    return `<div class="spl full" id="${key}-spl"><p class="spt">Deposit to</p><div class="spp" id="${key}-parts"></div><div class="spr spm"><select id="${key}-to" data-sp="main"><option value="">Not tracked</option>${accountOptions(offered, selectedId)}</select><p id="${key}-snote"></p><button type="button" class="x" data-spx aria-label="Remove this account">×</button></div><button type="button" class="sg" id="${key}-sadd" data-spa></button></div>`;
   }
   private get used() {
     return this.rows.filter((r) => r.to || toNumber(r.value) > 0);
+  }
+  private get main() {
+    return $select(`#${this.key}-to`);
+  }
+  private get freeAccounts() {
+    const taken = new Set([this.main.value, ...this.rows.map((r) => r.to)]);
+    return this.accounts().filter((a) => !taken.has(a.id));
   }
 
   setRows(rows: SplitRow[]) {
@@ -64,7 +76,7 @@ export class SplitEditor {
   /** What is wrong with the split for a check of this size, or ''. */
   problem(net: number) {
     const { used } = this;
-    const accounts = [this.mainAccount?.value, ...used.map((r) => r.to)].filter(Boolean);
+    const accounts = [this.main.value, ...used.map((r) => r.to)].filter(Boolean);
     if (used.some((r) => !r.to)) {
       return 'Choose an account for each part of the split.';
     }
@@ -90,32 +102,76 @@ export class SplitEditor {
         row.to = '';
       }
     }
-    box.hidden = accounts.length < 2 && !this.rows.length;
-    const add = this.rows.length ? 'Split with another account' : 'Split across accounts';
-    box.innerHTML = `${this.rows.map((row, i) => this.rowHtml(row, i, accounts)).join('')}<button type="button" class="sg" id="${this.key}-sadd" data-spa>${add}</button><p class="mute" id="${this.key}-snote"></p>`;
+    const isSplit = this.rows.length > 0;
+    box.classList.toggle('split', isSplit);
+    find(`#${this.key}-parts`)!.innerHTML = this.rows
+      .map((row, i) => this.rowHtml(row, i, accounts))
+      .join('');
+    this.main.setAttribute('aria-label', isSplit ? 'The rest goes to' : 'Deposit to');
+    const add = find(`#${this.key}-sadd`)!;
+    add.textContent = isSplit ? 'Add another account' : 'Split across accounts';
+    add.hidden = accounts.length < 2 || !this.freeAccounts.length;
     this.drawNote();
   }
   private rowHtml(row: SplitRow, index: number, accounts: Named[]) {
     const id = `${this.key}-s${index}`;
     const unit = (value: TargetUnit, label: string, sign: string) =>
       `<button type="button" data-spu="${value}" aria-label="${label}" aria-pressed="${row.unit === value}">${sign}</button>`;
-    return `<div class="spr" data-row="${index}"><select id="${id}-to" data-sp="to" aria-label="Part of it goes to"><option value="">Choose account</option>${accountOptions(accounts, row.to)}</select><input id="${id}-v" data-sp="value" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0" aria-label="How much" value="${esc(row.value)}"><span class="sgu">${unit('amt', 'Dollars', '$')}${unit('pct', 'Percent of the check', '%')}</span><button type="button" class="x" data-spx aria-label="Remove this part">×</button></div>`;
+    const more = 'data-sp="value" aria-label="How much"';
+    return `<div class="spr" data-row="${index}"><select id="${id}-to" data-sp="to" aria-label="Part of it goes to"><option value="">Choose account</option>${accountOptions(accounts, row.to)}</select>${numberBox(`${id}-v`, { value: row.value, placeholder: '0', more })}<span class="sgu">${unit('amt', 'Dollars', '$')}${unit('pct', 'Percent of the check', '%')}</span><button type="button" class="x" data-spx aria-label="Remove this account">×</button></div>`;
   }
 
+  /** What the last account gets. */
   drawNote() {
     const note = find(`#${this.key}-snote`);
     if (!note) {
       return;
     }
-    const main = this.mainAccount;
+    this.lastMain = this.main.value;
     const net = toNumber(find<HTMLInputElement>(`#${this.key}-net`)?.value);
-    const name = main?.value ? main.selectedOptions[0]!.textContent : 'The part that is not tracked';
-    const rest = net ? `: ${money(net - this.total(net))}` : '';
-    note.textContent = this.rows.length ? `${name} gets the rest${rest}` : '';
+    const rest = roundCents(net - this.total(net));
+    note.className = rest < 0 ? 'neg' : '';
+    note.innerHTML = !net
+      ? 'gets the rest'
+      : rest < 0
+        ? `<b>${money(-rest)}</b> too much`
+        : `<b>${money(rest)}</b> the rest`;
+  }
+
+  /** An account picked twice trades places with the other one. */
+  choose(id: string, index: number | 'main') {
+    const before = index === 'main' ? this.lastMain : this.rows[index]!.to;
+    if (index !== 'main') {
+      this.rows[index]!.to = id;
+    }
+    const twin = this.rows.findIndex((row, i) => i !== index && row.to === id);
+    if (id && twin >= 0) {
+      this.rows[twin]!.to = before;
+    } else if (id && index !== 'main' && this.main.value === id) {
+      this.main.value = before || (this.freeAccounts[0]?.id ?? '');
+    }
+    const focused = document.activeElement?.id;
+    this.draw();
+    if (focused) {
+      document.getElementById(focused)?.focus();
+    }
+  }
+  add() {
+    this.rows.push({ to: this.freeAccounts[0]?.id ?? '', value: '', unit: 'amt' });
+    this.draw();
+    find(`#${this.key}-s${this.rows.length - 1}-v`)?.focus();
+  }
+  /** Removing the account that gets the rest leaves the rest to the one above it. */
+  remove(index: number) {
+    const [gone] = this.rows.splice(index, 1);
+    if (index < 0 && gone) {
+      this.main.value = gone.to;
+    }
+    this.draw();
   }
 }
 
-/** The editor and row an event happened in. */
+/** The editor and row an event happened in; the row is -1 for the account that gets the rest. */
 function eventRow(event: Event) {
   const box = closest(event, '.spl');
   const editor = box && SplitEditor.all.get(box.id.replace(/-spl$/, ''));
@@ -126,9 +182,13 @@ function eventRow(event: Event) {
 function onEdit(event: Event) {
   const target = event.target as HTMLInputElement | HTMLSelectElement;
   const row = eventRow(event);
-  const field = target.dataset?.sp as 'to' | 'value' | undefined;
-  if (row && field) {
-    row.editor.rows[row.index]![field] = target.value;
+  const field = target.dataset?.sp;
+  if (row && field === 'value') {
+    row.editor.rows[row.index]!.value = target.value;
+  } else if (row && field === 'to' && row.editor.rows[row.index]!.to !== target.value) {
+    row.editor.choose(target.value, row.index);
+  } else if (row && field === 'main') {
+    row.editor.choose(target.value, 'main');
   }
   SplitEditor.all.get(target.id.split('-')[0]!)?.drawNote();
 }
@@ -141,12 +201,12 @@ function onClick(event: Event) {
   const { editor, index } = row;
   if (button.dataset.spu) {
     editor.rows[index]!.unit = button.dataset.spu as TargetUnit;
+    editor.draw();
   } else if ('spx' in button.dataset) {
-    editor.rows.splice(index, 1);
-  } else {
-    editor.rows.push({ to: '', value: '', unit: 'amt' });
+    editor.remove(index);
+  } else if ('spa' in button.dataset) {
+    editor.add();
   }
-  editor.draw();
 }
 
 export function initSplitEditor() {

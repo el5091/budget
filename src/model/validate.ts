@@ -60,7 +60,15 @@ function shape(fields: Shape) {
 
 const split = listOf(shape({ to: requiredText, amt: optionalNumber, pct: optionalNumber }));
 const expenseFields = { desc: text, amt: number, cat: text, from: text, to: text };
-const paycheckFields = { src: text, gross: number, tax: number, net: number, to: text, split };
+const paycheckFields = {
+  src: text,
+  gross: number,
+  tax: number,
+  ded: optionalNumber,
+  net: number,
+  to: text,
+  split,
+};
 const repeatingFields = {
   freq: frequency,
   start: date,

@@ -1,4 +1,5 @@
 import { $, $input } from './dom.ts';
+import { settleAll } from './numberBox.ts';
 import { toNumber } from './numbers.ts';
 
 export const textOf = (selector: string) => $input(selector).value.trim();
@@ -10,12 +11,20 @@ export function clearInputs(...selectors: string[]) {
 }
 
 /** Runs `action` instead of sending the form anywhere. Our own messages replace the browser's. */
-export function onSubmit(selector: string, action: () => unknown) {
+export function onSubmit(
+  selector: string,
+  action: () => unknown,
+  showProblem: (text: string) => void = () => {},
+) {
   const form = $<HTMLFormElement>(selector);
   form.noValidate = true;
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    void action();
+    const problem = settleAll(form);
+    showProblem(problem);
+    if (!problem) {
+      void action();
+    }
   });
 }
 

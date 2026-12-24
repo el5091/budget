@@ -1,11 +1,12 @@
 /* − and + around a number: 5 points of a percent, $10 of an amount. */
 import { closest } from '../lib/dom.ts';
+import { numberAttributes } from '../lib/numberBox.ts';
 import { clamp, roundCents, toNumber } from '../lib/numbers.ts';
 
 const STEP = { percent: 5, amount: 10 };
 
 export const stepper = (attributes: string, name: string) =>
-  `<span class="stp"><button type="button" data-stp="-1" aria-label="Less for ${name}">−</button><input type="number" min="0" step="1" inputmode="decimal" ${attributes}><button type="button" data-stp="1" aria-label="More for ${name}">+</button></span>`;
+  `<span class="stp"><button type="button" data-stp="-1" aria-label="Less for ${name}">−</button><input ${numberAttributes()} ${attributes}><button type="button" data-stp="1" aria-label="More for ${name}">+</button></span>`;
 
 export function initStepper() {
   document.addEventListener('click', (event) => {

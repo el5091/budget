@@ -34,6 +34,8 @@ export interface Paycheck extends Saved {
   src: string;
   gross: number;
   tax: number;
+  /** Insurance, 401(k) and so on. Without it, `tax` may include them. */
+  ded?: number | undefined;
   net: number;
   /** Gets whatever `split` leaves over. */
   to: string;

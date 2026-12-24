@@ -173,14 +173,8 @@ select {
   background-size: 12px 8px !important;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.5-4.5' fill='none' stroke='%23918782' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
 }
-input[type='number'] {
-  appearance: textfield;
-  -moz-appearance: textfield;
-}
-input[type='number']::-webkit-inner-spin-button,
-input[type='number']::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
+input[aria-invalid] {
+  border-color: var(--v);
 }
 input[list]::-webkit-calendar-picker-indicator {
   display: none !important;
@@ -376,6 +370,34 @@ textarea {
   width: 100%;
   max-width: 560px;
 }
+.spt {
+  color: var(--mute);
+}
+#add .spr p.neg {
+  color: var(--v);
+}
+.spp {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+}
+.spp:empty {
+  display: none;
+}
+.spl:not(.split) .spm {
+  grid-template-columns: minmax(0, 1fr);
+}
+.spl:not(.split) .spm > :not(select) {
+  display: none;
+}
+.spm p {
+  grid-column: span 2;
+}
+.quad {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
 .spr select,
 .spr input {
   width: 100%;
@@ -430,9 +452,19 @@ textarea {
   .spr select {
     grid-column: 1/-1;
   }
-  .spr + .spr {
+  .spr + .spr,
+  .split .spm {
     padding-top: 10px;
     border-top: 1px solid var(--line);
+  }
+  .split .spm {
+    grid-template-columns: minmax(0, 1fr) 36px;
+  }
+  .spm p {
+    grid-column: span 1;
+  }
+  .quad {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 360px) {
@@ -782,5 +814,41 @@ td {
 @media (max-width: 600px) {
   table {
     font-size: 14px;
+  }
+}
+
+/* Sums in number boxes */
+#calc {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 10px 32px #0005;
+  z-index: 30;
+}
+#calc button {
+  display: none;
+  width: 44px;
+  padding: 0;
+  font-size: 20px;
+}
+#calc output {
+  padding: 4px 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#calc output:empty {
+  display: none;
+}
+@media (pointer: coarse) {
+  #calc button {
+    display: block;
   }
 }

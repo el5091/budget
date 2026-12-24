@@ -40,9 +40,10 @@ const taxRate = (tax: number, gross: number) => `${((tax / gross) * 100).toFixed
 function paycheckRow(paycheck: Paycheck) {
   const ref = refTo('pay', paycheck);
   const accounts = paycheckAccountNames(paycheck);
-  const { gross, tax, net } = paycheck;
+  const { gross, tax, ded, net } = paycheck;
+  const deductions = ded ? `<small class="mute"> + ${money(ded)} deductions</small>` : '';
   const onPhone = (label: string) => `<span class="mo">${label} </span>`;
-  return `<tr data-ed="${ref}">${dateCell(paycheck)}<td class="a"><b>${esc(paycheck.src || 'Paycheck')}</b></td><td class="r m">${onPhone('Gross')}${money(gross)}</td><td class="r m">${onPhone('Taxes')}${money(tax)}</td><td class="r b"><b>${money(net)}</b></td><td class="r m">${gross ? taxRate(tax, gross) : '—'}</td><td class="m mute">${accounts ? onPhone('→') : ''}${esc(accounts)}</td>${deleteCell(ref)}</tr>`;
+  return `<tr data-ed="${ref}">${dateCell(paycheck)}<td class="a"><b>${esc(paycheck.src || 'Paycheck')}</b></td><td class="r m">${onPhone('Gross')}${money(gross)}</td><td class="r m">${onPhone('Taxes')}${money(tax)}${deductions}</td><td class="r b"><b>${money(net)}</b></td><td class="r m">${gross ? taxRate(tax, gross) : '—'}</td><td class="m mute">${accounts ? onPhone('→') : ''}${esc(accounts)}</td>${deleteCell(ref)}</tr>`;
 }
 export function drawPaychecks(stats: MonthStats) {
   const sorted = [...stats.paychecks].sort((a, b) => b.date.localeCompare(a.date));
@@ -52,9 +53,10 @@ export function drawPaychecks(stats: MonthStats) {
   const thisYear = records.pay.filter((p) => yearOf(p.date) === year);
   const gross = sumBy(thisYear, (p) => p.gross);
   const tax = sumBy(thisYear, (p) => p.tax);
+  const ded = sumBy(thisYear, (p) => p.ded ?? 0);
   const net = sumBy(thisYear, (p) => p.net);
   $('#p-ytd').textContent = thisYear.length
-    ? `${year} so far: ${moneyWhole(gross)} gross · ${moneyWhole(tax)} taxes (${gross ? taxRate(tax, gross) : '0%'}) · ${moneyWhole(net)} take-home ·`
+    ? `${year} so far: ${moneyWhole(gross)} gross · ${moneyWhole(tax)} taxes (${gross ? taxRate(tax, gross) : '0%'}) · ${ded ? `${moneyWhole(ded)} deductions · ` : ''}${moneyWhole(net)} take-home ·`
     : '';
 }
 

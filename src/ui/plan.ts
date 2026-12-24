@@ -1,5 +1,6 @@
 /* Buckets against their targets. */
 import { dayOf, monthEnd } from '../lib/dates.ts';
+import { calculate } from '../lib/arithmetic.ts';
 import { $, $$, $input, closest } from '../lib/dom.ts';
 import { moneyWhole } from '../lib/format.ts';
 import { clamp, roundCents, sumBy, toNumber } from '../lib/numbers.ts';
@@ -137,6 +138,10 @@ export function initPlan() {
     const input = $input(`#t-${key}`);
     input.addEventListener('change', () => {
       const targets = getTargets();
+      if (calculate(input.value) === null) {
+        input.value = String(targets[key]); // emptied by accident: 0 has to be typed
+        return;
+      }
       const value = Math.max(0, toNumber(input.value));
       targets[key] = isAmountTarget(targets, key) ? roundCents(value) : clamp(value, 0, 100);
       void saveRecord('cfg', targets);

@@ -30,7 +30,7 @@ with sync_playwright() as pw:
   fr.fill('#lk-p1','maple tugboat crimson fern');fr.fill('#lk-p2','maple tugboat crimson fern');page.click('#lk-go')
   ck('setup opens by itself',until("document.querySelector('#su').open"),True);ck('starts with balances',V('#su-h'),'What do you have right now?')
   page.click('#su-go');ck('needs one balance',V('#su-e').startswith('Enter at least one balance'),True)
-  amt=page.locator('#su-b input[type=number]');nm=page.locator('.sur label:first-child input');ty=page.locator('.sur select')
+  amt=page.locator('#su-b input[data-num]');nm=page.locator('.sur label:first-child input');ty=page.locator('.sur select')
   ck('cards ask what you owe',page.locator('.sur label:nth-child(3) span').all_text_contents(),['Balance now','Balance now','You owe now'])
   amt.nth(0).fill('1500.50');amt.nth(2).fill('200');page.click('[data-su=add]');nm.nth(3).fill('Car <b>loan</b>');ty.nth(3).select_option('loan');amt.nth(3).fill('4000')
   ck('label follows type',page.locator('.sur label:nth-child(3) span').nth(3).text_content(),'You owe now')

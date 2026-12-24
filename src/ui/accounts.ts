@@ -21,6 +21,11 @@ export function drawAccounts() {
     .map((a) => ({ ...a, balance: balanceOf(a) }))
     .sort((a, b) => accountRank(a.type) - accountRank(b.type) || a.name.localeCompare(b.name));
   $('#k-nw').textContent = balanceWhole(netWorth());
+  const assets = sumBy(accounts, (a) => (isLiability(a) ? 0 : a.balance));
+  const debts = sumBy(accounts, (a) => (isLiability(a) ? a.balance : 0));
+  $('#k-nwp').textContent = debts
+    ? `${balanceWhole(assets)} you have, minus ${balanceWhole(debts)} you owe`
+    : '';
   drawBars(accounts);
   setHtml(
     $('#cards'),

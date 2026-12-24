@@ -104,6 +104,7 @@
               <div>
                 <p class="mute">Net worth across accounts</p>
                 <p class="num nw" id="k-nw">$0</p>
+                <p class="mute" id="k-nwp"></p>
                 <div class="kg">
                   <div>
                     <p>Take-home this month</p>
@@ -477,9 +478,7 @@
             aria-autocomplete="list"
             placeholder="Rent, groceries, Roth IRA…"
         /></label>
-        <label
-          >Amount<input id="e-amt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"
-        /></label>
+        <label>Amount<input id="e-amt" data-num="2" inputmode="decimal" placeholder="0.00" /></label>
         <label>Bucket<select id="e-cat"></select></label>
         <label>Paid from<select id="e-from"></select></label>
         <label id="e-tow" hidden
@@ -492,31 +491,16 @@
         <datalist id="e-hist"></datalist>
       </form>
       <form class="frm" id="f-pay" autocomplete="off">
-        <label>Pay date<input type="date" id="p-date" /></label>
+        <button type="button" class="sg full" id="p-last">Fill in from my last paycheck</button
+        ><label>Pay date<input type="date" id="p-date" /></label>
         <label class="wide">Source<input id="p-src" placeholder="Employer payroll" /></label>
-        <label
-          >Gross<input id="p-gross" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"
-        /></label>
-        <label
-          >Taxes + deductions<input
-            id="p-tax"
-            type="number"
-            step="0.01"
-            min="0"
-            inputmode="decimal"
-            placeholder="0.00"
-        /></label>
-        <label
-          >Take-home<input
-            id="p-net"
-            type="number"
-            step="0.01"
-            min="0"
-            inputmode="decimal"
-            placeholder="0.00"
-        /></label>
-        <label>Deposit to<select id="p-to"></select></label>
-        <div class="spl full" id="p-spl"></div>
+        <div class="full quad">
+          <label>Gross<input id="p-gross" data-num="2" inputmode="decimal" placeholder="0.00" /></label
+          ><label>Taxes<input id="p-tax" data-num="2" inputmode="decimal" placeholder="0.00" /></label
+          ><label>Deductions<input id="p-ded" data-num="2" inputmode="decimal" placeholder="0.00" /></label
+          ><label>Take-home<input id="p-net" data-num="2" inputmode="decimal" placeholder="0.00" /></label>
+        </div>
+        <div class="full" id="p-where"></div>
         <label>Repeats<select id="p-rep"></select></label>
         <div class="full" id="p-rx" hidden>
           <label class="ck"><input type="checkbox" id="p-vary" />The amount varies — ask me each payday</label
@@ -525,17 +509,16 @@
             holidays</label
           >
         </div>
-        <p class="hint" id="p-hint">Enter gross plus either taxes or take-home — the other fills itself.</p>
+        <p class="hint" id="p-hint">
+          Enter gross plus either taxes or take-home — the other fills itself. Sums like 1200+350 work too.
+        </p>
         <div class="acts">
-          <button class="pri" type="submit">Add paycheck</button
-          ><button type="button" id="p-last">Same as last</button>
+          <button class="pri" type="submit">Add paycheck</button>
         </div>
       </form>
       <form class="frm" id="f-owed" autocomplete="off">
         <label>Who owes you<input id="o-who" placeholder="Name" /></label>
-        <label
-          >Amount<input id="o-amt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"
-        /></label>
+        <label>Amount<input id="o-amt" data-num="2" inputmode="decimal" placeholder="0.00" /></label>
         <label>Since<input type="date" id="o-date" /></label>
         <label class="wide">For<input id="o-note" placeholder="Concert tickets, dinner split…" /></label>
         <div class="acts"><button class="pri" type="submit">Add IOU</button></div>
@@ -556,21 +539,13 @@
             <option value="watch">Just watching</option>
           </select></label
         >
+        <label class="hown">Shares<input id="h-sh" data-num="6" inputmode="decimal" placeholder="0" /></label>
         <label class="hown"
-          >Shares<input id="h-sh" type="number" step="any" min="0" inputmode="decimal" placeholder="0"
-        /></label>
-        <label class="hown"
-          >Paid per share (optional)<input
-            id="h-cost"
-            type="number"
-            step="any"
-            min="0"
-            inputmode="decimal"
-            placeholder="0.00"
+          >Paid per share (optional)<input id="h-cost" data-num="6" inputmode="decimal" placeholder="0.00"
         /></label>
         <label class="hown">Held in<select id="h-acct"></select></label>
         <label id="h-pxw" hidden
-          >Price now<input id="h-px" type="number" step="any" min="0" inputmode="decimal" placeholder="0.00"
+          >Price now<input id="h-px" data-num="6" inputmode="decimal" placeholder="0.00"
         /></label>
         <label class="ck full" id="h-inw"
           ><input type="checkbox" id="h-in" checked />Already part of that account's balance, or bought with
@@ -583,7 +558,7 @@
         <label>Type<select id="a-type"></select></label>
         <label
           ><span id="a-bl">Current balance</span
-          ><input id="a-bal" type="number" step="0.01" inputmode="decimal" placeholder="0.00"
+          ><input id="a-bal" data-num="2" inputmode="decimal" placeholder="0.00"
         /></label>
         <div class="acts"><button class="pri" type="submit">Add account</button></div>
       </form>

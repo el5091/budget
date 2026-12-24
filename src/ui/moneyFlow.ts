@@ -40,6 +40,7 @@ const EXAMPLE: MonthStats = {
   paychecks: [],
   gross: 100,
   tax: 22,
+  ded: 0,
   net: 78,
   spent: 78,
   byBucket: perBucket((b) => (78 * b.startPercent) / 100),
@@ -51,6 +52,7 @@ function buildFlow(stats: MonthStats) {
   const nodes: FlowNode[] = [
     { id: 'gross', column: 0, value: stats.gross, name: 'Gross pay', fill: 'var(--ink)' },
     { id: 'tax', column: 1, value: stats.tax, name: 'Taxes', fill: HATCH, linkFill: 'var(--g)' },
+    { id: 'ded', column: 1, value: stats.ded, name: 'Deductions', fill: 'var(--g)' },
     { id: 'net', column: 1, value: stats.net, name: 'Take-home', fill: 'var(--ink)' },
     { id: 'balances', column: 1, value: fromBalances, name: 'From balances', fill: 'var(--v)' },
     ...BUCKETS.map((b) => ({
@@ -64,6 +66,7 @@ function buildFlow(stats: MonthStats) {
   ];
   const links: Link[] = [
     { from: 'gross', to: 'tax', value: stats.tax },
+    { from: 'gross', to: 'ded', value: stats.ded },
     { from: 'gross', to: 'net', value: stats.net },
   ];
   // take-home fills the buckets in order; what it cannot cover comes from balances

@@ -5,12 +5,13 @@ import { addDays, dayOf } from '../lib/dates.ts';
 import { $, $button, $dialog, $input, $select, accountOptions, confirmTwice, esc } from '../lib/dom.ts';
 import { numberOf } from '../lib/forms.ts';
 import { formatShares } from '../lib/format.ts';
+import { PRECISE_DIGITS, numberBox, settleAll } from '../lib/numberBox.ts';
 import { roundCents, roundShares } from '../lib/numbers.ts';
 import { accountTypeOptions, isLiability, isOwedType } from '../model/accountTypes.ts';
 import { accountName, balanceOf } from '../model/balances.ts';
 import { categoryOptions } from '../model/buckets.ts';
 import { costPerShare, editHolding, quoteFor } from '../model/holdings.ts';
-import { splitAmounts, withSplit } from '../model/paychecks.ts';
+import { fillPaycheck, splitAmounts, withSplit } from '../model/paychecks.ts';
 import { frequencyOptions, nextDate } from '../model/schedule.ts';
 import type {
   Account,
@@ -53,7 +54,8 @@ const FIELDS = {
   to: { label: 'Moves into or pays down', control: 'account', wide: true },
   src: { label: 'Source', control: 'text', wide: true },
   gross: { label: 'Gross', control: 'money' },
-  tax: { label: 'Taxes + deductions', control: 'money' },
+  tax: { label: 'Taxes', control: 'money' },
+  ded: { label: 'Deductions', control: 'money' },
   net: { label: 'Take-home', control: 'money' },
   split: { label: '', control: 'split' },
   who: { label: 'Who', control: 'text' },
@@ -110,6 +112,7 @@ const readPaycheckFields = () => ({
   src: text('src'),
   gross: amount('gross'),
   tax: amount('tax'),
+  ded: amount('ded') || undefined,
   net: amount('net'),
   to: text('to'),
 });
@@ -118,11 +121,15 @@ function replaceSplit<T extends { split?: SplitPart[] }>(entry: T, parts: SplitP
   const { split: _old, ...rest } = entry;
   return { ...rest, ...withSplit(parts) } as T;
 }
-/** Take-home follows gross and taxes. */
+/** Take-home follows gross and taxes. Deductions come out of the taxes, which used to include them. */
 function followGross() {
-  for (const field of ['gross', 'tax'] as const) {
+  for (const field of ['gross', 'tax', 'ded'] as const) {
     $(idOf(field)).addEventListener('input', () => {
-      $input(idOf('net')).value = String(roundCents(numberOf(idOf('gross')) - numberOf(idOf('tax'))));
+      const amounts = { gross: amount('gross'), tax: amount('tax'), ded: amount('ded'), net: amount('net') };
+      const filled = fillPaycheck(field, amounts, field === 'ded' ? 'net' : 'tax');
+      for (const [name, value] of Object.entries(filled ?? {})) {
+        $input(idOf(name as FieldName)).value = String(value);
+      }
       split.drawNote();
     });
   }
@@ -143,7 +150,7 @@ const expense: Editor<Expense> = {
 
 const paycheck: Editor<Paycheck> = {
   title: () => 'Edit paycheck',
-  fields: ['date', 'src', 'gross', 'tax', 'net', 'to', 'split'],
+  fields: ['date', 'src', 'gross', 'tax', 'ded', 'net', 'split'],
   values: (p) => ({ ...p }),
   note: loggedByRule,
   setUp: followGross,
@@ -253,7 +260,7 @@ const repeatingExpense: Editor<Repeating> = {
 };
 const repeatingPaycheck: Editor<Repeating> = {
   title: () => 'Edit repeating entry',
-  fields: ['src', 'gross', 'tax', 'net', 'to', 'split', 'freq', 'next', 'vary', 'adj', 'active'],
+  fields: ['src', 'gross', 'tax', 'ded', 'net', 'split', 'freq', 'next', 'vary', 'adj', 'active'],
   values: (r) => ({
     ...r.t,
     ...scheduleValues(r),
@@ -288,7 +295,7 @@ function editorFor(collection: Collection, entry: RecordOf<Collection>) {
 
 function controlHtml(id: string, control: Control, value: string) {
   const select = (options: string) => `<select id="${id}">${options}</select>`;
-  const input = (type: string, more = '') => `<input id="${id}" type="${type}"${more} value="${esc(value)}">`;
+  const input = (type: string) => `<input id="${id}" type="${type}" value="${esc(value)}">`;
   switch (control) {
     case 'category':
       return select(categoryOptions(value));
@@ -299,18 +306,19 @@ function controlHtml(id: string, control: Control, value: string) {
     case 'frequency':
       return select(frequencyOptions(value));
     case 'money':
-      return input('number', ' step="0.01" inputmode="decimal"');
+      return numberBox(id, { value });
     case 'precise':
-      return input('number', ' step="any" min="0" inputmode="decimal"');
+      return numberBox(id, { value, digits: PRECISE_DIGITS });
     default:
       return input(control);
   }
 }
-function fieldHtml(name: FieldName, value: unknown) {
+function fieldHtml(name: FieldName, values: Values) {
+  const value = values[name];
   const { label, control, wide }: { label: string; control: Control; wide?: boolean } = FIELDS[name];
   const id = `ed-${name}`;
   if (control === 'split') {
-    return split.html;
+    return split.html(String(values.to ?? ''));
   }
   if (control === 'check') {
     return `<label class="ck"><input type="checkbox" id="${id}"${value ? ' checked' : ''}>${label}</label>`;
@@ -333,7 +341,7 @@ export function openEditDialog(collection: Collection, id: string) {
   $('#ed-t').textContent = editor.title(entry);
   $('#ed-e').textContent = '';
   $('#ed-n').textContent = editor.note?.(entry) ?? '';
-  $('#ed-f').innerHTML = editor.fields.map((name) => fieldHtml(name, values[name])).join('');
+  $('#ed-f').innerHTML = editor.fields.map((name) => fieldHtml(name, values)).join('');
   if (editor.fields.includes('split')) {
     split.load(values.split as SplitPart[] | undefined);
   }
@@ -347,7 +355,8 @@ function save() {
     return;
   }
   const { collection, entry } = editing;
-  const result = editorFor(collection, entry)!.read(entry);
+  const error = settleAll($('#ed-f'));
+  const result = error ? { error } : editorFor(collection, entry)!.read(entry);
   if ('error' in result) {
     $('#ed-e').textContent = result.error;
     return;

@@ -1,9 +1,10 @@
 /* Asks how much came in when a paycheck that varies is due. */
 import { countDuePaychecks, duePaychecks, entryIdFor } from '../app/repeating.ts';
 import { shortDate } from '../lib/dates.ts';
-import { $, $button, $input, $select, accountOptions, esc } from '../lib/dom.ts';
+import { $, $button, $input, $select, esc } from '../lib/dom.ts';
 import { numberOf } from '../lib/forms.ts';
 import { money } from '../lib/format.ts';
+import { numberBox, settleAll } from '../lib/numberBox.ts';
 import { roundCents } from '../lib/numbers.ts';
 import { assetAccounts } from '../model/balances.ts';
 import { splitAmounts, withSplit } from '../model/paychecks.ts';
@@ -48,11 +49,10 @@ export function drawPaydayCard() {
     arrived === scheduled
       ? ''
       : `, paid ${shortDate(arrived)} because ${shortDate(scheduled)} is a ${isWeekend(scheduled) ? 'weekend' : 'bank holiday'}`;
-  const amountInput = (id: string, placeholder: string) =>
-    `<input id="${id}" type="number" step="0.01" min="0" inputmode="decimal" placeholder="${placeholder}">`;
+  const amountInput = (id: string, placeholder: string) => numberBox(id, { placeholder });
   card.innerHTML = `<h2>Payday. How much came in?</h2>
     <p class="mute">${esc(rule.t.src || 'Paycheck')} for ${shortDate(scheduled)}${moved}.${more > 0 ? ` ${more} more to enter after this.` : ''}</p>
-    <div class="pdf"><label>Take-home${amountInput('pd-net', rule.t.net ? `about ${rule.t.net}` : '0.00')}</label><label>Before taxes (optional)${amountInput('pd-gross', '0.00')}</label><label>Date it arrived<input id="pd-date" type="date" value="${arrived}"></label><label>Goes into<select id="pd-to"><option value="">Not tracked</option>${accountOptions(accounts, rule.t.to)}</select></label>${split.html}</div>
+    <div class="pdf"><label>Take-home${amountInput('pd-net', rule.t.net ? `about ${rule.t.net}` : '0.00')}</label><label>Before taxes (optional)${amountInput('pd-gross', '0.00')}</label><label>Date it arrived<input id="pd-date" type="date" value="${arrived}"></label>${split.html(rule.t.to)}</div>
     <p class="neg" id="pd-e" role="alert"></p>
     <div class="row"><button type="button" class="pri" id="pd-go">Add paycheck</button><button type="button" id="pd-skip">Skip this one</button></div>`;
   split.load(rule.t.split);
@@ -74,10 +74,11 @@ function problemWith(net: number, gross: number, date: IsoDate) {
 }
 
 async function add(rule: RepeatingPaycheck, scheduled: IsoDate) {
+  const unreadable = settleAll($('#pdc'));
   const net = roundCents(numberOf('#pd-net'));
   const gross = roundCents(numberOf('#pd-gross'));
   const date = $input('#pd-date').value;
-  const problem = problemWith(net, gross, date);
+  const problem = unreadable || problemWith(net, gross, date);
   if (problem) {
     $('#pd-e').textContent = problem;
     return;

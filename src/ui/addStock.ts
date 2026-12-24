@@ -160,5 +160,5 @@ export function initAddStock() {
     clearInputs('#h-px');
     showAddError('');
   });
-  onSubmit('#f-hold', addStock);
+  onSubmit('#f-hold', addStock, showAddError);
 }
