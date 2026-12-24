@@ -8,12 +8,14 @@ import { numberBox, settleAll } from '../lib/numberBox.ts';
 import { roundCents } from '../lib/numbers.ts';
 import { assetAccounts } from '../model/balances.ts';
 import { splitAmounts, withSplit } from '../model/paychecks.ts';
+import { matchingPlan, savedPlans } from '../model/plans.ts';
 import { isWeekend, paydayFor } from '../model/schedule.ts';
 import type { IsoDate, RepeatingPaycheck } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
 import { deleteRecord, isLoaded, saveRecord } from '../state/records.ts';
 import { session } from '../state/session.ts';
 import { onLockScreen } from './lockScreen.ts';
+import { fillPlanSelect, pickedPlan } from './paycheckPlans.ts';
 import { SplitEditor } from './splitEditor.ts';
 import { toast } from './toast.ts';
 
@@ -38,7 +40,7 @@ export function drawPaydayCard() {
   }
   const { rule, scheduled } = due;
   const accounts = assetAccounts();
-  const key = [rule.id, scheduled, ...accounts.map((a) => a.id + a.name)].join('|');
+  const key = [rule.id, scheduled, ...[...accounts, ...savedPlans()].map((a) => a.id + a.name)].join('|');
   if (key === drawnFor) {
     return;
   }
@@ -52,10 +54,11 @@ export function drawPaydayCard() {
   const amountInput = (id: string, placeholder: string) => numberBox(id, { placeholder });
   card.innerHTML = `<h2>Payday. How much came in?</h2>
     <p class="mute">${esc(rule.t.src || 'Paycheck')} for ${shortDate(scheduled)}${moved}.${more > 0 ? ` ${more} more to enter after this.` : ''}</p>
-    <div class="pdf"><label>Take-home${amountInput('pd-net', rule.t.net ? `about ${rule.t.net}` : '0.00')}</label><label>Before taxes (optional)${amountInput('pd-gross', '0.00')}</label><label>Date it arrived<input id="pd-date" type="date" value="${arrived}"></label>${split.html(rule.t.to)}</div>
+    <div class="pdf"><label>Take-home${amountInput('pd-net', rule.t.net ? `about ${rule.t.net}` : '0.00')}</label><label>Before taxes (optional)${amountInput('pd-gross', '0.00')}</label><label>Date it arrived<input id="pd-date" type="date" value="${arrived}"></label><label>Plan<select id="pd-plan"></select></label>${split.html(rule.t.to)}</div>
     <p class="neg" id="pd-e" role="alert"></p>
     <div class="row"><button type="button" class="pri" id="pd-go">Add paycheck</button><button type="button" id="pd-skip">Skip this one</button></div>`;
   split.load(rule.t.split);
+  fillPlanSelect($select('#pd-plan'), matchingPlan(rule.t.plan, rule.t.net, savedPlans())?.id);
   $('#pd-go').addEventListener('click', () => void add(rule, scheduled));
   $('#pd-skip').addEventListener('click', () => void skip(rule, scheduled));
 }
@@ -84,6 +87,7 @@ async function add(rule: RepeatingPaycheck, scheduled: IsoDate) {
     return;
   }
   $button('#pd-go').disabled = true;
+  const plan = pickedPlan($select('#pd-plan'), net);
   const id = entryIdFor(rule, scheduled); // the same on every device, so answering twice can't count twice
   await saveRecord('pay', {
     id,
@@ -94,6 +98,7 @@ async function add(rule: RepeatingPaycheck, scheduled: IsoDate) {
     net,
     to: $select('#pd-to').value,
     ...withSplit(splitAmounts(split.read(), net)),
+    ...(plan ? { plan } : {}),
     rec: rule.id,
   });
   await saveRecord('rec', { ...rule, last: scheduled });

@@ -5,7 +5,8 @@ import { balanceWhole, money, moneyWhole } from '../lib/format.ts';
 import { viewedMonthExpenses } from '../model/balances.ts';
 import type { MonthStats } from '../model/balances.ts';
 import { BUCKETS, categoryInfo, chip } from '../model/buckets.ts';
-import { getTargets, targetAmount } from '../model/targets.ts';
+import { monthPlan } from '../model/plans.ts';
+import { getTargets } from '../model/targets.ts';
 import { clock } from '../state/clock.ts';
 import { recentRow } from './activity.ts';
 import type { RecentEntry } from './activity.ts';
@@ -27,10 +28,10 @@ export function drawMonthSummary(stats: MonthStats) {
 }
 
 export function drawOverview(stats: MonthStats) {
-  const targets = getTargets();
+  const { total } = monthPlan(stats.paychecks, getTargets());
   const bars = BUCKETS.map(({ key, name, color, accountType }) => {
     const spent = stats.byBucket[key];
-    const target = targetAmount(targets, key, stats.net);
+    const target = total[key];
     const isOver = target > 0 && spent > target && !accountType;
     const width = target ? Math.min(100, (spent / target) * 100) : spent ? 100 : 0;
     const of = target ? ` <span class="mute">of ${moneyWhole(target)}</span>` : '';

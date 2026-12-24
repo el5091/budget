@@ -748,6 +748,7 @@ td {
   font-weight: 600;
 }
 .chip i {
+  flex: none;
   width: 10px;
   height: 10px;
   border-radius: 3px;

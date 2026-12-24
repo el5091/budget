@@ -60,6 +60,7 @@ function shape(fields: Shape) {
 
 const split = listOf(shape({ to: requiredText, amt: optionalNumber, pct: optionalNumber }));
 const expenseFields = { desc: text, amt: number, cat: text, from: text, to: text };
+const readPlan = shape({ needs: number, wants: number, savings: number, invest: number });
 const paycheckFields = {
   src: text,
   gross: number,
@@ -68,6 +69,7 @@ const paycheckFields = {
   net: number,
   to: text,
   split,
+  plan: (value: unknown) => (value == null ? undefined : readPlan(value)),
 };
 const repeatingFields = {
   freq: frequency,
@@ -94,6 +96,7 @@ const READERS: Record<Collection, (value: unknown) => Fields> = {
     to: optionalText,
   }),
   cfg: shape({
+    name: optionalText,
     needs: optionalNumber,
     wants: optionalNumber,
     savings: optionalNumber,

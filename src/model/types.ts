@@ -29,6 +29,9 @@ export interface SplitPart {
   pct?: number;
 }
 
+/** Dollars, or shares in percent, for each bucket. */
+export type Plan = Record<Bucket, number>;
+
 export interface Paycheck extends Saved {
   date: IsoDate;
   src: string;
@@ -40,6 +43,8 @@ export interface Paycheck extends Saved {
   /** Gets whatever `split` leaves over. */
   to: string;
   split?: SplitPart[];
+  /** What this check is for, in dollars. Without one it follows the usual targets. */
+  plan?: Plan;
   /** Id of the repeating entry that logged this one. */
   rec?: string;
 }
@@ -146,13 +151,18 @@ export interface SortWords extends Saved {
   words: Partial<Record<Category, string[]>>;
 }
 
+/** A plan kept by name for other paychecks, as shares of take-home. */
+export interface SavedPlan extends Saved, Plan {
+  name: string;
+}
+
 export interface Records {
   acct: Account[];
   pay: Paycheck[];
   exp: Expense[];
   owed: Iou[];
-  /** Settings, told apart by id: targets, setup progress, sort words. */
-  cfg: (Saved | Targets | SortWords | (Saved & SetupProgress))[];
+  /** Settings, told apart by id: targets, setup progress, sort words, saved plans. */
+  cfg: (Saved | Targets | SortWords | SavedPlan | (Saved & SetupProgress))[];
   rec: Repeating[];
   hold: Holding[];
   mkt: MarketRecord[];

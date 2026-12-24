@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (806 checks, see Testing)
+- [x] App complete and tested (878 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -78,7 +78,13 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - `pay.split = [{to, amt}]` lists what goes elsewhere; `pay.to` gets the rest (`amountPaidTo`). `SplitEditor` draws both; an account picked twice trades places. A repeating rule's `t.split` may use `pct` instead of `amt`, turned into dollars by `splitAmounts` when logged.
   - A rule with `vary` is never logged by itself. The payday card (`#pdc`) on Overview asks for the amount, oldest first. Its record id is the usual `r{ruleId}_{yyyymmdd}`, so two devices can't both add it.
   - `adj` on a rule: paid the business day before a weekend or US bank holiday (`paydayFor`, `isBankClosed`). Ids and `last` keep the nominal date; the record's `date` is the real one.
-- **Buckets vs targets:** donut chart plus bars. Each target is % of take-home or a flat $/month, with one % / $ switch for all four (`convertTargets`). `targets.was` remembers both sides, so switching there and back changes nothing.
+- **Buckets vs targets:** donut chart plus bars; a full bar is the target, and past it a tick marks the target.
+- **Usual plan** (`cfg/targets`, `src/ui/plan.ts`): each target is % of take-home or a flat $/month, with one % / $ switch for all four (`convertTargets`). `targets.was` remembers both sides, so switching there and back changes nothing.
+- **Paycheck plans** (`src/model/plans.ts`, `src/ui/paycheckPlans.ts`): any paycheck can have its own `plan`, in dollars per bucket. Without one it follows the usual plan, and nothing is saved on it.
+  - The month's targets are its paychecks' plans added up (`monthPlan`). Use that, not `targetAmount`, for anything shown as a month's target.
+  - Flat $ targets are for the whole month: checks without a plan share what the planned ones leave over.
+  - Saved plans are `cfg/plan_*` records holding shares, so they fit any check. A check keeps dollars, not a link: changing or deleting a saved plan leaves it alone, and its name is found by comparing amounts (`matchingPlan`).
+  - They can be picked when logging and on the payday card. A repeating rule keeps its plan in `t.plan`.
 - **Trends:** net worth line and stacked spending bars with take-home dots, over 6 or 12 months.
 - **Accounts:** checking, savings, invest, cash, other, plus **credit and loan** (liabilities: balance = amount owed; spending from them raises it, transfers into them lower it). Balance = `open` + all flows, and Edit "balance right now" back-solves `open`.
 - **Investments** (`#/invest`):
@@ -160,7 +166,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 
 `npm test` runs `tests/run_all.py`, which runs the suites side by side, each with its own ports. It needs Python with `playwright` and Chromium. `tests/harness.py` serves a copy of `dist/` next to `mock-server.js`. To run one suite: `npm run build && python tests/sync_test.py`.
 
-- `model_test.js` (13): entry versions, and what is refused or tidied on load.
+- `model_test.js` (17): entry versions, and what is refused or tidied on load.
 - `settings_test.py` (23): private sorting words, clearing data, the tour, and that one save does not reopen every entry.
 - `schedule_test.js` (29): bank-holiday paydays and repeat-date math across month ends, leap years, DST and year wraps.
 - `sync_test.py` (41): two devices plus a third account against `mock-server.js`:
@@ -179,6 +185,8 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `invest_test.py` (55): holdings, balances, buying, selling, price failures, past months, privacy and sizes.
 - `upcoming_test.js` (38): which dates count as coming, guesses for pay that varies, how low an account gets.
 - `upcoming_test.py` (39): the Coming up section on a pretend clock, at every width, light and dark.
+- `plans_test.js` (19): month targets from paycheck plans, sharing what is left, saved plans on other amounts.
+- `plans_test.py` (49): plan cards, saving and applying by name, logging and payday, every width, light and dark.
 - `prices_test.js` (23): the Supabase price function, run in Node with stand-ins.
 - `layout_test.py` (25): Owed to me, account bars and small-phone forms do not overlap or get crushed.
 

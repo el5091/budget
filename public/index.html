@@ -242,18 +242,35 @@
         <section class="band" id="buckets">
           <div class="wrap">
             <div class="hd">
+              <h2>Buckets vs. targets</h2>
+              <p class="mute" id="b-sum"></p>
+            </div>
+            <div class="bk">
+              <svg id="donut" viewBox="0 0 200 200" role="img" aria-label="Spending by bucket"></svg>
+              <div id="bars"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="band" id="plans">
+          <div class="wrap">
+            <div class="hd">
               <div class="hsw">
-                <h2>Buckets vs. targets</h2>
+                <h2>Usual plan</h2>
                 <div class="seg" role="group" aria-label="Set every target in">
                   <button type="button" data-m="pct" aria-label="Percent of take-home">%</button
                   ><button type="button" data-m="amt" aria-label="Dollars a month">$</button>
                 </div>
               </div>
-              <p class="mute" id="b-sum">Set each target as a share of take-home or a flat monthly amount.</p>
+              <p class="mute">Changes save by themselves.</p>
             </div>
-            <div class="bk">
-              <svg id="donut" viewBox="0 0 200 200" role="img" aria-label="Spending by bucket"></svg>
-              <div id="bars"></div>
+            <p class="mute" id="pl-u"></p>
+            <div id="usual"></div>
+            <h3>Paychecks this month</h3>
+            <div id="pl-c"></div>
+            <div id="pl-sw" hidden>
+              <h3>Saved plans</h3>
+              <div id="pl-s"></div>
             </div>
           </div>
         </section>
@@ -521,6 +538,7 @@
           ><label>Take-home<input id="p-net" data-num="2" inputmode="decimal" placeholder="0.00" /></label>
         </div>
         <div class="full" id="p-where"></div>
+        <label hidden>Plan<select id="p-plan"></select></label>
         <label>Repeats<select id="p-rep"></select></label>
         <div class="full" id="p-rx" hidden>
           <label class="ck"><input type="checkbox" id="p-vary" />The amount varies — ask me each payday</label

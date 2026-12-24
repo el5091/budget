@@ -41,7 +41,7 @@ try:
     for vw in (320,375,390): p.set_viewport_size({'width':vw,'height':700});ck(f'whole date shows in the edit window at {vw}px',w('#ed-date')>=200,True)
     T('#ed-c')
     p.set_viewport_size({'width':1280,'height':900});J("location.hash='#/plan'");W(300)
-    ck('% / $ switch is compact and beside the heading',J("(()=>{const s=document.querySelector('#buckets .seg').getBoundingClientRect(),h=document.querySelector('#buckets h2').getBoundingClientRect();return [s.width<90,s.left>=h.right,s.top<h.bottom]})()"),[True,True,True]);J("location.hash='#/accounts'");W(200)
+    ck('% / $ switch is compact and beside the heading',J("(()=>{const s=document.querySelector('#plans .seg').getBoundingClientRect(),h=document.querySelector('#plans h2').getBoundingClientRect();return [s.width<90,s.left>=h.right,s.top<h.bottom]})()"),[True,True,True]);J("location.hash='#/accounts'");W(200)
     ck('shares add up to 100',J("[...document.querySelector('#alab').textContent.matchAll(/(\\d+)%/g)].reduce((s,m)=>s+ +m[1],0)"),100)
     ck('debts are not in the assets legend',J("document.querySelector('#alab').textContent.includes('Debts')"),False)
     ck('both totals named',J("[document.querySelector('#have').textContent,document.querySelector('#owe').textContent]"),['What you have $104,206','What you owe $8,423'])

@@ -25,6 +25,7 @@ import { clock } from '../state/clock.ts';
 import { records, saveRecord } from '../state/records.ts';
 import { fillAccountSelect, keepChoice } from './accounts.ts';
 import { closeAddDialog, showAddError } from './addDialog.ts';
+import { fillPlanSelect, pickedPlan } from './paycheckPlans.ts';
 import { SplitEditor } from './splitEditor.ts';
 import { toast } from './toast.ts';
 
@@ -47,6 +48,7 @@ export function drawAddForms() {
   }
   paycheckSplit.drawNote();
   $('#p-last').hidden = !lastPaycheck();
+  fillPlanSelect($select('#p-plan'));
   drawDestination();
 }
 /** Moves untouched date boxes along at midnight. */
@@ -172,6 +174,7 @@ function drawPaycheckHint() {
   paycheckSplit.drawNote();
   const { gross, tax, net } = payAmounts();
   const targets = getTargets();
+  const plan = pickedPlan($select('#p-plan'), net);
   if (!gross && !net) {
     $('#p-hint').textContent =
       'Enter gross plus either taxes or take-home — the other fills itself. Sums like 1200+350 work too.';
@@ -179,9 +182,11 @@ function drawPaycheckHint() {
   }
   const rate = gross ? `Tax rate <b>${((tax / gross) * 100).toFixed(1)}%</b> · ` : '';
   const shares = BUCKETS.map(({ key, name }) =>
-    isAmountTarget(targets, key)
-      ? `${name} ${moneyWhole(targets[key])}/mo flat`
-      : `${name} ${moneyWhole((net * targets[key]) / 100)}`,
+    plan
+      ? `${name} ${moneyWhole(plan[key])}`
+      : isAmountTarget(targets, key)
+        ? `${name} ${moneyWhole(targets[key])}/mo flat`
+        : `${name} ${moneyWhole((net * targets[key]) / 100)}`,
   );
   $('#p-hint').innerHTML = `${rate}Targets from this check: ${shares.join(' · ')}`;
 }
@@ -232,6 +237,7 @@ async function addPaycheck() {
   const date = $input('#p-date').value || clock.today;
   const repeats = $select('#p-rep').value as Frequency | '';
   const split = paycheckSplit.read();
+  const plan = pickedPlan($select('#p-plan'), net);
   const template: PaycheckTemplate = {
     src: textOf('#p-src'),
     gross: gross || net,
@@ -240,12 +246,13 @@ async function addPaycheck() {
     net,
     to: $select('#p-to').value,
     ...withSplit(repeats ? split : splitAmounts(split, net)), // a rule keeps its percentages
+    ...(plan ? { plan } : {}),
   };
   const vary = $input('#p-vary').checked;
   const adj = $input('#p-adj').checked;
   showAddError('');
   closeAddDialog();
-  clearInputs(...Object.values(PAY_BOXES), '#p-rep');
+  clearInputs(...Object.values(PAY_BOXES), '#p-rep', '#p-plan');
   known = null;
   $('#p-rx').hidden = true;
   $input('#p-vary').checked = false;
@@ -318,6 +325,7 @@ export function initAddForms() {
     $(PAY_BOXES[name]).addEventListener('input', () => onPayInput(name));
   }
   $('#p-last').addEventListener('click', copyLastPaycheck);
+  $('#p-plan').addEventListener('change', drawPaycheckHint);
   $('#p-rep').addEventListener('change', () => {
     $('#p-rx').hidden = !$select('#p-rep').value;
   });

@@ -11,6 +11,7 @@ import { accountTypeOptions, isLiability, isOwedType } from '../model/accountTyp
 import { accountName, balanceOf } from '../model/balances.ts';
 import { categoryOptions } from '../model/buckets.ts';
 import { costPerShare, editHolding, quoteFor } from '../model/holdings.ts';
+import { planFor, sharesOf, withPlan } from '../model/plans.ts';
 import { fillPaycheck, splitAmounts, withSplit } from '../model/paychecks.ts';
 import { frequencyOptions, nextDate } from '../model/schedule.ts';
 import type {
@@ -275,7 +276,9 @@ const repeatingPaycheck: Editor<Repeating> = {
     if (error || old.kind !== 'pay') {
       return { error };
     }
-    const t = replaceSplit({ ...old.t, ...fields }, split.read());
+    // its plan keeps its shares when the amount changes
+    const plan = old.t.plan && planFor(sharesOf(old.t.plan, old.t.net), fields.net);
+    const t = withPlan(replaceSplit({ ...old.t, ...fields }, split.read()), plan);
     return { ...readSchedule(old), t, vary, adj: checked('adj') };
   },
 };

@@ -8,10 +8,13 @@ import { planningIncome } from '../model/balances.ts';
 import type { MonthStats } from '../model/balances.ts';
 import { BUCKETS, chip } from '../model/buckets.ts';
 import type { BucketInfo } from '../model/buckets.ts';
-import { convertTargets, getTargets, isAmountTarget, targetAmount } from '../model/targets.ts';
+import { monthPlan, planTotal } from '../model/plans.ts';
+import type { MonthPlan } from '../model/plans.ts';
+import { convertTargets, getTargets, isAmountTarget } from '../model/targets.ts';
 import type { Targets } from '../model/types.ts';
 import { clock, isThisMonth } from '../state/clock.ts';
 import { saveRecord } from '../state/records.ts';
+import { drawPaycheckPlans } from './paycheckPlans.ts';
 import { stepper } from './stepper.ts';
 import { toast } from './toast.ts';
 
@@ -19,27 +22,30 @@ const RING = { radius: 72, width: 22 };
 
 const rowHtml = ({ key, name, color }: BucketInfo) =>
   `<div class="brow"><div class="t">${chip(color, name)}<span><span class="num" id="b-${key}-a">$0</span> <span class="mute" id="b-${key}-t"></span></span></div>
-   <div class="pct">${stepper(`id="t-${key}" aria-label="${name} target"`, name)}<span class="mute" id="b-${key}-u">%</span></div>
    <div class="trk"><div class="f" id="b-${key}-f" style="background:${color}"></div><div class="tk" id="b-${key}-k"></div></div>
    <p class="mute" id="b-${key}-n" style="grid-column:1/-1;font-size:14px"></p></div>`;
+
+const usualHtml = ({ key, name, color }: BucketInfo) =>
+  `<div class="us">${chip(color, name)}<span class="pct">${stepper(`id="t-${key}" aria-label="${name} target"`, name)}<span class="mute" id="b-${key}-u">%</span></span></div>`;
 
 export function drawPlan(stats: MonthStats) {
   const targets = getTargets();
   drawRing(stats);
-  const amounts = BUCKETS.map((b) => targetAmount(targets, b.key, stats.net));
-  const longest = Math.max(1, ...amounts, ...BUCKETS.map((b) => stats.byBucket[b.key]));
-  BUCKETS.forEach((bucket, i) => drawRow(bucket, targets, stats, amounts[i]!, longest));
+  const month = monthPlan(stats.paychecks, targets);
+  for (const bucket of BUCKETS) {
+    const hasTarget = stats.net > 0 || isAmountTarget(targets, bucket.key);
+    drawRow(bucket, stats.byBucket[bucket.key], hasTarget ? month.total[bucket.key] : null);
+    drawUsual(bucket, targets);
+  }
+  drawPaycheckPlans(stats, month);
   for (const button of $$('.seg button')) {
     const isOn = BUCKETS.every((b) => isAmountTarget(targets, b.key) === (button.dataset.m === 'amt'));
     button.setAttribute('aria-pressed', String(isOn));
   }
-  const { text, isProblem } = summary(
-    targets,
-    stats,
-    sumBy(amounts, (x) => x),
-  );
+  const { text, isProblem } = summary(targets, stats, month);
   $('#b-sum').textContent = text;
   $('#b-sum').className = isProblem ? 'neg' : 'mute';
+  $('#pl-u').textContent = usualNote(targets, month);
 }
 
 function drawRing(stats: MonthStats) {
@@ -60,34 +66,47 @@ function drawRing(stats: MonthStats) {
     `${stats.spent ? parts.join('') : circle('stroke="var(--line)"')}<text x="100" y="104" text-anchor="middle" class="d-v">${moneyWhole(stats.spent)}</text><text x="100" y="126" text-anchor="middle" class="d-l">spent</text>`;
 }
 
-function drawRow(bucket: BucketInfo, targets: Targets, stats: MonthStats, target: number, longest: number) {
-  const { key } = bucket;
-  const part = (name: string) => $(`#b-${key}-${name}`);
+function drawUsual({ key }: BucketInfo, targets: Targets) {
   const input = $input(`#t-${key}`);
   const isAmount = isAmountTarget(targets, key);
-  const hasTarget = isAmount || stats.net > 0;
-  const spent = stats.byBucket[key];
   if (document.activeElement !== input) {
     input.value = String(targets[key]);
   }
   input.max = isAmount ? '' : '100';
-  part('u').textContent = isAmount ? '$' : '%';
-  part('a').textContent = moneyWhole(spent);
-  part('t').textContent = hasTarget ? `of ${moneyWhole(target)}${isAmount ? ' flat' : ''}` : '';
-  part('f').style.width = `${(spent / longest) * 100}%`;
-  part('k').style.left = `calc(${(target / longest) * 100}% - 1px)`;
-  part('k').style.display = hasTarget ? '' : 'none';
+  $(`#b-${key}-u`).textContent = isAmount ? '$' : '%';
+}
+function usualNote(targets: Targets, { usesUsual }: MonthPlan) {
+  const isAmount = BUCKETS.some((b) => isAmountTarget(targets, b.key));
+  const what = isAmount
+    ? 'Dollars for the whole month, shared by its paychecks.'
+    : 'How to split every paycheck that has no plan of its own.';
+  return usesUsual ? what : `${what} Each paycheck this month has its own, so this is for later ones.`;
+}
 
-  const left = target - spent;
-  const isOver = hasTarget && !bucket.accountType && left < 0;
+/** `target` is null when it cannot be told yet: a share of a month without a paycheck. */
+function drawRow({ key, accountType }: BucketInfo, spent: number, target: number | null) {
+  const part = (name: string) => $(`#b-${key}-${name}`);
+  part('a').textContent = moneyWhole(spent);
+  part('t').textContent = target === null ? '' : `of ${moneyWhole(target)}`;
+  // a full bar is the target; past it, the bar is all that was spent and the tick marks the target
+  const isPast = target !== null && spent > target;
+  part('f').style.width = `${target ? Math.min(100, (spent / target) * 100) : spent ? 100 : 0}%`;
+  part('k').style.left = isPast ? `calc(${(target / spent) * 100}% - 1px)` : '';
+  part('k').hidden = !isPast || !target;
+
+  const left = (target ?? 0) - spent;
+  const isOver = target !== null && !accountType && roundCents(left) < 0;
   part('n').className = isOver ? 'neg' : 'mute';
-  part('n').textContent = !hasTarget
-    ? 'Add a paycheck to see what this comes to, or switch to $ amounts.'
-    : bucket.accountType
-      ? savingNote(left)
-      : isOver
-        ? `${moneyWhole(-left)} over target`
-        : `${moneyWhole(left)} left — about ${moneyWhole(left / daysLeft())} a day`;
+  part('n').textContent =
+    target === null
+      ? 'Add a paycheck to see what this comes to, or switch to $ amounts.'
+      : !target && !spent
+        ? 'Nothing planned'
+        : accountType
+          ? savingNote(left)
+          : isOver
+            ? `${moneyWhole(-left)} over target`
+            : `${moneyWhole(left)} left, about ${moneyWhole(left / daysLeft())} a day`;
 }
 const savingNote = (left: number) =>
   left > 0
@@ -95,11 +114,12 @@ const savingNote = (left: number) =>
     : `Target hit${left < 0 ? `, ${moneyWhole(-left)} extra` : ''}`;
 const daysLeft = () => (isThisMonth() ? dayOf(monthEnd(clock.month)) - dayOf(clock.today) + 1 : 1);
 
-function summary(targets: Targets, { net }: MonthStats, planned: number) {
+function summary(targets: Targets, { net }: MonthStats, { total, usesUsual }: MonthPlan) {
+  const planned = planTotal(total);
   const percentBuckets = BUCKETS.filter((b) => !isAmountTarget(targets, b.key));
   const allPercent = percentBuckets.length === BUCKETS.length;
   const percent = sumBy(percentBuckets, (b) => targets[b.key]);
-  if (allPercent && percent !== 100) {
+  if (usesUsual && allPercent && percent !== 100) {
     return { text: `Targets add up to ${percent}% — adjust to 100%.`, isProblem: true };
   }
   if (!net) {
@@ -134,6 +154,7 @@ function setUnits(unit: 'pct' | 'amt') {
 
 export function initPlan() {
   $('#bars').innerHTML = BUCKETS.map(rowHtml).join('');
+  $('#usual').innerHTML = BUCKETS.map(usualHtml).join('');
   for (const { key } of BUCKETS) {
     const input = $input(`#t-${key}`);
     input.addEventListener('change', () => {
@@ -144,7 +165,11 @@ export function initPlan() {
       }
       const value = Math.max(0, toNumber(input.value));
       targets[key] = isAmountTarget(targets, key) ? roundCents(value) : clamp(value, 0, 100);
-      void saveRecord('cfg', targets);
+      const old = getTargets();
+      if (targets[key] !== old[key]) {
+        void saveRecord('cfg', targets);
+        toast('Usual plan saved', () => saveRecord('cfg', old));
+      }
     });
   }
   document.addEventListener('click', (event) => {
