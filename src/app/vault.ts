@@ -94,7 +94,7 @@ export async function onKeyRecordChange() {
   }
   askForPassphrase();
 }
-const opens = (record: KeyRecord, key: CryptoKey) =>
+export const opens = (record: KeyRecord, key: CryptoKey) =>
   verifyKey(record, key).then(
     () => true,
     () => false,
@@ -127,6 +127,11 @@ export function lockIfIdle() {
 }
 
 export async function createVault(passphrase: string, remember: boolean) {
+  if (session.recovery) {
+    // an older version of the app erased the budget it was for, but not this
+    session.store?.remove(RECOVERY_RECORD.collection, [RECOVERY_RECORD.id]);
+    session.recovery = null;
+  }
   const dataKey = newDataKey();
   await setPassphrase(passphrase, { dataKey, key: await importDataKey(dataKey) }, remember);
 }

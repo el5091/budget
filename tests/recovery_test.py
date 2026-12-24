@@ -86,7 +86,7 @@ def steps(t):
     check('on', [text('#rk-m').startswith('Made Dec 24, 2026.'), page.is_visible('#rk-off')], [True, True])
     check('ticked off', 'Save a recovery key — done' in text('#chk-l'))
     server = json.dumps(dump())
-    check('server never sees the key', [first in server, first.replace('-', '') in server, sorted(row())], [False, False, ['at', 'check', 'salt', 'v', 'wk']])
+    check('server never sees the key', [first in server, first.replace('-', '') in server, sorted(row())], [False, False, ['made', 'salt', 'v', 'wk']])
 
     # forgotten, on another device
     other = sign_in()
@@ -169,6 +169,31 @@ def steps(t):
     until(page, locked)
     t.unlock()
 
+    # a damaged row, and one left over from another budget, count as none
+    post = lambda data: urllib.request.urlopen(urllib.request.Request(API + '/upsert', json.dumps({'uid': uid, 'rows': [{'coll': 'vault', 'id': 'recovery', 'data': data, 'deleted': data is None}]}).encode(), {'content-type': 'application/json'}))
+    good = row()
+    for name, data in (('empty', {}), ('text', 'x'), ('half', {**good, 'made': None}), ('foreign', {**good, 'made': good['wk']})):
+        post(data)
+        page.wait_for_timeout(2000)
+        check(f'{name} row is no key', ['You have none' in text('#rk-m'), page.is_visible('#rk-off') if t.view('me') is None else 0, 'Save a recovery key — done' in text('#chk-l')], [True, False, False])
+    before = len(dump())
+    tap('#nv-add', 50)
+    page.fill('#e-quick', 'tea 3')
+    tap('#e-go', 1200)
+    check('and entries are still saved', len(dump()), before + 1)
+    post(good)
+    page.wait_for_timeout(2000)
+    check('the right one counts again', 'Made Dec 24, 2026.' in text('#rk-m'))
+    t.view('me')
+    page.click('#rk-on')
+    page.fill('#rk-p', NEW)
+    page.press('#rk-p', 'Enter')
+    page.wait_for_selector('#rk-k')
+    page.wait_for_timeout(200)
+    check('keyboard goes on to Copy', page.evaluate('document.activeElement.id'), 'rk-cp')
+    t.fits('#rk p,#rk button,#rk-k', 'key')
+    page.click('#rk-x')
+
     # removing, and erasing everything
     t.view('me')
     page.click('#rk-off')
@@ -192,6 +217,15 @@ def steps(t):
     page.wait_for_selector('#lk-p2')
     page.wait_for_timeout(800)
     check('erasing removes it', [row(), page.is_visible('#lk-rec')], [None, False])
+    # an older version of the app erases without knowing about recovery keys
+    post(good)
+    page.wait_for_timeout(2000)
+    page.fill('#lk-p1', t.PHRASE)
+    page.fill('#lk-p2', t.PHRASE)
+    page.click('#lk-go')
+    page.wait_for_selector('#lock', state='hidden')
+    page.wait_for_timeout(1500)
+    check('a new budget starts without the old key', [row(), 'You have none' in text('#rk-m')], [None, True])
 
 
 with sync_playwright() as pw:

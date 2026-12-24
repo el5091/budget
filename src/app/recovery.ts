@@ -1,22 +1,25 @@
 /* The recovery key: a second way to the data key, for a forgotten passphrase. The server keeps the data key wrapped
    by it, which is as useless without the key as the one wrapped by the passphrase. */
+import { isIsoDate } from '../lib/dates.ts';
+import type { IsoDate } from '../model/types.ts';
 import {
   importDataKey,
   newSalt,
-  sealCheck,
+  seal,
+  unseal,
   unwrapWithSecret,
-  verifyKey,
   wrapWithSecret,
 } from '../security/crypto.ts';
-import type { RecoveryRecord } from '../security/crypto.ts';
+import type { RecoveryRecord, Sealed } from '../security/crypto.ts';
 import { RECOVERY_RECORD, saveRecoveryRecord, wipeDeviceKeys } from '../security/keyStore.ts';
 import { newRecoveryKey, recoveryKeyProblem, secretOfKey, tidyKey } from '../security/recoveryKey.ts';
 import { clock } from '../state/clock.ts';
 import { session } from '../state/session.ts';
 import { removeDeviceUnlock } from './deviceUnlock.ts';
-import { openWith, setPassphrase } from './vault.ts';
+import { openWith, opens, setPassphrase } from './vault.ts';
 
 const LABEL = 'dek-recovery';
+const MADE_LABEL = 'recovery-made';
 
 export interface NewRecoveryKey {
   key: string;
@@ -32,26 +35,58 @@ export async function makeRecoveryKey(passphrase: string): Promise<NewRecoveryKe
   const key = newRecoveryKey();
   const salt = newSalt();
   const wk = await wrapWithSecret(secretOfKey(key), opened.dataKey, salt, LABEL);
-  const check = await sealCheck(opened.key);
+  const made = await seal({ at: clock.today }, MADE_LABEL, opened.key);
   return {
     key,
     async turnOn() {
-      // locked, or everything erased and started over, since it was made
-      const { key: open, keyRecord } = session;
-      if (
-        !open ||
-        !keyRecord ||
-        !(await verifyKey(keyRecord, opened.key).then(
-          () => session.key,
-          () => null,
-        ))
-      ) {
-        return false;
+      const { key: openKey, keyRecord } = session;
+      const isSameBudget = !!openKey && !!keyRecord && (await opens(keyRecord, opened.key));
+      if (!isSameBudget || session.key !== openKey) {
+        return false; // locked, or everything erased and started over, since it was made
       }
-      saveRecoveryRecord({ v: 1, salt, wk, check, at: clock.today });
+      saveRecoveryRecord({ v: 1, salt, wk, made });
       return true;
     },
   };
+}
+
+const isSealed = (value: unknown) => {
+  const { iv, ct } = (value ?? {}) as Partial<Sealed>;
+  return typeof iv === 'string' && typeof ct === 'string';
+};
+/** The record as the server sent it, or null if it is not one. */
+export function readRecoveryRecord(value: unknown): RecoveryRecord | null {
+  const record = (value ?? {}) as RecoveryRecord;
+  const isValid =
+    record.v === 1 && typeof record.salt === 'string' && isSealed(record.wk) && isSealed(record.made);
+  return isValid ? record : null;
+}
+
+const madeOn = async (record: RecoveryRecord, key: CryptoKey): Promise<IsoDate | null> => {
+  try {
+    const { at } = (await unseal(record.made, MADE_LABEL, key)) as { at: unknown };
+    return isIsoDate(at) ? at : null;
+  } catch {
+    return null; // left over from a budget that was erased, or damaged
+  }
+};
+let checked: { record: RecoveryRecord | null; key: CryptoKey | null; made: IsoDate | null } = {
+  record: null,
+  key: null,
+  made: null,
+};
+const isChecked = () => checked.record === session.recovery && checked.key === session.key;
+/** The day the recovery key was made, or null without one that opens this budget. */
+export const recoveryKeyDate = () => (isChecked() ? checked.made : null);
+/** Tries the record on the open budget. Returns false when that was already done. */
+export async function checkRecoveryKey() {
+  if (isChecked()) {
+    return false;
+  }
+  const { recovery: record, key } = session;
+  const made = record && key ? await madeOn(record, key) : null;
+  checked = { record, key, made };
+  return isChecked();
 }
 export function removeRecoveryKey() {
   session.recovery = null;
@@ -66,8 +101,7 @@ export async function openWithRecoveryKey(typed: string, record: RecoveryRecord)
   try {
     const dataKey = await unwrapWithSecret(secretOfKey(tidyKey(typed)), record, LABEL);
     const key = await importDataKey(dataKey);
-    await verifyKey(record, key);
-    return { dataKey, key };
+    return (await madeOn(record, key)) ? { dataKey, key } : null;
   } catch {
     return null;
   }
@@ -81,13 +115,7 @@ export async function recover(typed: string, passphrase: string, remember: boole
     return false;
   }
   // a server mixing up two budgets must not get this one's new passphrase
-  if (
-    session.keyRecord &&
-    !(await verifyKey(session.keyRecord, opened.key).then(
-      () => true,
-      () => false,
-    ))
-  ) {
+  if (session.keyRecord && !(await opens(session.keyRecord, opened.key))) {
     return false;
   }
   removeDeviceUnlock();

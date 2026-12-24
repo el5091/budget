@@ -112,9 +112,8 @@ export interface RecoveryRecord {
   v: 1;
   salt: string;
   wk: Sealed;
-  check: Sealed;
-  /** The day it was made. */
-  at: string;
+  /** The day it was made, sealed with the data key: it opens only in the budget the key is for. */
+  made: Sealed;
 }
 
 /* The same data key, wrapped by a random secret: one from this device's passkey, or the recovery key. `label` says

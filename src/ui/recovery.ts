@@ -1,5 +1,5 @@
 /* The recovery key in My account: making one, checking it was really saved, and removing it. */
-import { makeRecoveryKey, removeRecoveryKey } from '../app/recovery.ts';
+import { checkRecoveryKey, makeRecoveryKey, recoveryKeyDate, removeRecoveryKey } from '../app/recovery.ts';
 import type { NewRecoveryKey } from '../app/recovery.ts';
 import { withTimeout } from '../lib/async.ts';
 import { shortDate, yearOf } from '../lib/dates.ts';
@@ -9,7 +9,6 @@ import { saveFile } from '../lib/saveFile.ts';
 import { inGroups, lastGroup, tidyKey } from '../security/recoveryKey.ts';
 import type { IsoDate } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
-import { session } from '../state/session.ts';
 import { drawChecklist } from './checklist.ts';
 import { drawRecoverButton, onLockScreen } from './lockScreen.ts';
 import { toast } from './toast.ts';
@@ -19,12 +18,18 @@ let made: NewRecoveryKey | null = null;
 
 /** After it was made, removed, or changed on another device. */
 export function drawRecovery() {
-  const { recovery } = session;
-  $('#rk-m').textContent = recovery
-    ? `Made ${dayText(recovery.at)}. It opens your budget if you forget your passphrase.`
+  void checkRecoveryKey().then((isNews) => {
+    if (isNews) {
+      drawRecovery();
+      drawChecklist();
+    }
+  });
+  const made = recoveryKeyDate();
+  $('#rk-m').textContent = made
+    ? `Made ${dayText(made)}. It opens your budget if you forget your passphrase.`
     : 'You have none. If you forget your passphrase, your budget is lost for good.';
-  $('#rk-on').textContent = recovery ? 'Make a new one' : 'Make a recovery key';
-  $('#rk-off').hidden = !recovery;
+  $('#rk-on').textContent = made ? 'Make a new one' : 'Make a recovery key';
+  $('#rk-off').hidden = !made;
   drawRecoverButton();
 }
 
@@ -38,8 +43,8 @@ function reset() {
 }
 export function openRecovery() {
   reset();
-  $('#rk-t').textContent = session.recovery
-    ? 'Your passphrase first. The key you have now stops working once the new one is saved.'
+  $('#rk-t').textContent = recoveryKeyDate()
+    ? 'Your passphrase first. The key you have now stops working once the new one is saved, except on backup files you already made.'
     : 'A code to keep on paper or in a password manager. If you forget your passphrase, it lets you set a new one. Your passphrase first.';
   $dialog('#rk').showModal();
 }
@@ -101,9 +106,10 @@ export function initRecovery() {
   $('#rk-on').addEventListener('click', openRecovery);
   onSubmit('#rk-f', async () => {
     $('#rk-e').textContent = '';
+    const wasMade = !!made;
     await whileBusy($button('#rk-go'), made ? 'Saving…' : 'Checking…', made ? turnOn : make);
-    if (made && $dialog('#rk').open && document.activeElement === document.body) {
-      $('#rk-cp').focus();
+    if (made && !wasMade) {
+      $('#rk-cp').focus(); // the box it was in is gone
     }
   });
   $('#rk-sv').addEventListener('click', save);
@@ -115,6 +121,6 @@ export function initRecovery() {
     removeRecoveryKey();
     drawRecovery();
     drawChecklist();
-    toast('Recovery key removed. It no longer opens anything');
+    toast('Recovery key removed. Backup files made while it was on still open with it');
   });
 }

@@ -1,5 +1,5 @@
 /* One encrypted file with everything in it. It opens with the passphrase used when it was made. */
-import { openWithRecoveryKey } from '../app/recovery.ts';
+import { openWithRecoveryKey, recoveryKeyDate } from '../app/recovery.ts';
 import { openWith } from '../app/vault.ts';
 import { withTimeout } from '../lib/async.ts';
 import { $, $button, $dialog, $input } from '../lib/dom.ts';
@@ -40,7 +40,7 @@ async function buildBackup() {
     v: 1,
     created: new Date().toISOString(),
     vault: { v, salt, it, wk, check, kid },
-    ...(session.recovery ? { recovery: session.recovery } : {}),
+    ...(session.recovery && recoveryKeyDate() ? { recovery: session.recovery } : {}),
     data: await seal(everything, LABEL, session.key!),
   };
   return JSON.stringify(backup);

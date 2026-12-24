@@ -1,4 +1,5 @@
 /* The starter checklist on Overview. */
+import { recoveryKeyDate } from '../app/recovery.ts';
 import { $, $button, closest, setHtml } from '../lib/dom.ts';
 import { TARGETS_ID } from '../model/targets.ts';
 import { isLoaded, records } from '../state/records.ts';
@@ -49,7 +50,7 @@ const ITEMS: Item[] = [
   {
     key: 'rk',
     text: 'Save a recovery key',
-    isDone: () => !!session.recovery,
+    isDone: () => !!recoveryKeyDate(),
     open: openRecovery,
   },
   { key: 'bk', text: 'Save a backup', isDone: () => !!setupProgress().backup, open: openBackup },
