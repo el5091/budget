@@ -173,7 +173,7 @@ export async function changePassphrase(current: string, next: string) {
 
 export function eraseEverything() {
   deleteAllSealed();
-  session.store?.remove(KEY_RECORD.collection, KEY_RECORD.id);
+  session.store?.remove(KEY_RECORD.collection, [KEY_RECORD.id]);
   session.keyRecord = null;
   repairCopy = null;
   removeKeyRecordCopy();

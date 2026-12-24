@@ -18,7 +18,7 @@ export const KEY_RECORD = { collection: 'vault', id: 'meta' } as const;
 export function saveKeyRecord(record: KeyRecord) {
   session.keyRecord = record;
   keepKeyRecordCopy(record);
-  session.store?.save(KEY_RECORD.collection, KEY_RECORD.id, record);
+  session.store?.save([{ coll: KEY_RECORD.collection, id: KEY_RECORD.id, data: record }]);
 }
 
 const devicePrefix = () => `bt:${userId()}:`;

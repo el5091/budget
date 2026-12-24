@@ -1,0 +1,92 @@
+/* Import from bank */
+#im {
+  width: min(640px, 94vw);
+}
+#im-r {
+  display: grid;
+  gap: 14px;
+}
+#im-r[hidden],
+#im-o:empty,
+#im-go:empty {
+  display: none;
+}
+#im-r .sg {
+  justify-self: start;
+}
+#im h3 {
+  margin: 14px 0 4px;
+  font-size: 20px;
+}
+#im h3 small {
+  color: var(--mute);
+}
+#im-l > p,
+#im-o {
+  font-size: 14px;
+}
+.imr {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto minmax(0, 190px);
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.imr input {
+  width: 22px;
+  min-height: 22px;
+  accent-color: var(--v);
+}
+.imr label {
+  display: block;
+  color: var(--ink);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.imr small {
+  display: block;
+  color: var(--mute);
+}
+.imr .num {
+  font-size: 18px;
+}
+.ims {
+  display: grid;
+  gap: 6px;
+}
+.ims select {
+  width: 100%;
+}
+.imr:has([data-im='on']:not(:checked)) > :not(input) {
+  opacity: 0.55;
+}
+#im-b {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+#im-b .flt {
+  flex-wrap: wrap;
+  margin: 10px 0 0;
+}
+#im-b button[aria-pressed='false'] {
+  background: var(--bg);
+}
+.imf {
+  position: sticky;
+  bottom: -24px;
+  padding: 12px 0 24px;
+  margin-bottom: -24px;
+  background: var(--bg);
+}
+@media (max-width: 560px) {
+  .imr {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+  }
+  .ims {
+    grid-column: 2/-1;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+}

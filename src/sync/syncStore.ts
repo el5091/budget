@@ -96,16 +96,20 @@ export async function openSyncStore(remote: Remote, uid: string, showStatus: (st
     }
   }
 
-  function write(coll: string, id: string, data: RowData, deleted: boolean) {
-    const key = keyOf(coll, id);
-    const change: SealedRow = { coll, id, data, deleted };
-    const row: StoredRow = { ...change, updated_at: rows.get(key)?.updated_at ?? '' };
-    rows.set(key, row);
-    outbox.set(key, change);
-    announce(coll);
+  /** Takes several changes together, so the app hears about them once. */
+  function write(changes: SealedRow[]) {
+    const stored: [string, StoredRow][] = [];
+    for (const change of changes) {
+      const key = keyOf(change.coll, change.id);
+      const row: StoredRow = { ...change, updated_at: rows.get(key)?.updated_at ?? '' };
+      rows.set(key, row);
+      outbox.set(key, change);
+      stored.push([key, row]);
+    }
+    new Set(changes.map((change) => change.coll)).forEach(announce);
     updateStatus();
-    onDevice(STORES.rows, (s) => s.put(row, key));
-    onDevice(STORES.outbox, (s) => s.put(change, key));
+    onDevice(STORES.rows, (s) => stored.forEach(([key, row]) => s.put(row, key)));
+    onDevice(STORES.outbox, (s) => changes.forEach((change) => s.put(change, keyOf(change.coll, change.id))));
     void flush();
   }
 
@@ -217,8 +221,10 @@ export async function openSyncStore(remote: Remote, uid: string, showStatus: (st
   }
 
   return {
-    save: (coll: string, id: string, data: RowData) => write(coll, id, data, false),
-    remove: (coll: string, id: string) => write(coll, id, null, true),
+    save: (changes: { coll: string; id: string; data: RowData }[]) =>
+      write(changes.map((change) => ({ ...change, deleted: false }))),
+    remove: (coll: string, ids: string[]) =>
+      write(ids.map((id) => ({ coll, id, data: null, deleted: true }))),
     onCollection(coll: string, listener: CollectionListener) {
       collectionListeners.set(coll, listener);
       announce(coll);

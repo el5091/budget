@@ -7,15 +7,15 @@ import { records, saveRecord } from '../state/records.ts';
 const COMMON_WORDS: [Category, RegExp][] = [
   [
     'needs',
-    /rent|mortgage|electric|util|water|heat|insur|grocer|aldi|phone|internet|wifi|car pay|medical|doctor|pharm|gas\b|fuel|toll|childcare|vet\b/i,
+    /\b(rent|mortgage|electric|util|water|heat|insur|grocer|aldi|phone|internet|wifi|car pay|medical|doctor|pharm|gas\b|fuel|toll|childcare|vet\b)/i,
   ],
   [
     'wants',
-    /netflix|spotify|hulu|disney|hbo|steam|game|restaur|dinner|lunch|bar\b|coffee|starbucks|doordash|uber eats|amazon|movie|concert|cloth|shoe|tcg|pokemon|gift|trip|hobby/i,
+    /\b(netflix|spotify|hulu|disney|hbo|steam|game|restaur|dinner|lunch|bar\b|coffee|starbucks|doordash|uber eats|amazon|movie|concert|cloth|shoe|tcg|pokemon|gift|trip|hobby)/i,
   ],
-  ['savings', /sav|emergency|hysa|rainy/i],
-  ['invest', /invest|401|ira|roth|brokerage|fidelity|vanguard|schwab|robinhood|crypto|etf|stock|index/i],
-  ['xfer', /card payment|credit card|pay off|payoff|transfer|loan payment/i],
+  ['savings', /\b(sav|emergency|hysa|rainy)/i],
+  ['invest', /\b(invest|401|ira|roth|brokerage|fidelity|vanguard|schwab|robinhood|crypto|etf|stock|index)/i],
+  ['xfer', /\b(card payment|credit card|pay off|payoff|transfer|loan payment)/i],
 ];
 
 const SORT_WORDS_ID = 'words';
@@ -32,7 +32,11 @@ export const parseWords = (text: string) => [
   ),
 ];
 
-export function guessCategory(description: string): { category: Category; word: string } | null {
+interface Guess {
+  category: Category;
+  word: string;
+}
+function guessOwn(description: string): Guess | null {
   const text = description.toLowerCase();
   const own = ownSortWords();
   for (const { key } of CATEGORIES) {
@@ -41,11 +45,59 @@ export function guessCategory(description: string): { category: Category; word: 
       return { category: key, word };
     }
   }
-  for (const [category, pattern] of COMMON_WORDS) {
-    const match = description.match(pattern);
+  return null;
+}
+function firstMatch(patterns: [Category, RegExp][], text: string): Guess | null {
+  for (const [category, pattern] of patterns) {
+    const match = text.match(pattern);
     if (match) {
       return { category, word: match[0] };
     }
   }
   return null;
+}
+export const guessCategory = (description: string) =>
+  guessOwn(description) ?? firstMatch(COMMON_WORDS, description);
+
+/** Moving your own money, as banks write it. Paying a card is not spending: its purchases already are. */
+const BANK_TRANSFER =
+  /\b(credit (card|crd)|card (payment|pmt|autopay)|crcardpmt|cardmember serv|payment to .*card|transfer (to|from)|(online|internal|funds) transfer|gsbank)|^(?!.*mortgage).*\b(discover|amex|american express|citi|chase|capital one|barclay\w*|synchrony)\b.*\b(e-?payment|epay|autopay|pymt|pmt|payment)\b/i;
+/** Chains found all over the country; local shops belong in your own words. */
+const BANK_SHOPS: [Category, RegExp][] = [
+  [
+    'needs',
+    /\b(walmart|wal-mart|costco|kroger|safeway|publix|trader joe|whole foods|lidl|supermarket|market basket|cvs|walgreens|rite aid|exxon\w*|mobil|shell|sunoco|chevron|speedway|citgo|verizon|t-mobile|tmobile|at&t|comcast|xfinity|spectrum|geico|progressive|state farm|allstate|parking|transit|dental|dentist|hospital|clinic)\b/i,
+  ],
+  [
+    'wants',
+    /\b(mcdonald\w*|chipotle|dunkin\w*|grubhub|uber ?eats|panera|taco bell|wendy\w*|burger|pizza|pizzeria|cafe|grill|bistro|bakery|brewing|brewery|tavern|sushi|best buy|ticketmaster|audible|youtube|playstation|nintendo|xbox|etsy|ebay|cinemas?|theatre|theater|airbnb|hotel|liquor)\b/i,
+  ],
+];
+/** Buckets for the categories some banks add to each line. */
+const BANK_KINDS: [Category, RegExp][] = [
+  [
+    'needs',
+    /grocer|supermarket|\bgas|fuel|bill|utilit|health|medical|pharm|insur|educat|automotive|phone|rent|home/i,
+  ],
+  ['wants', /food|dining|restaurant|merchandise|shopping|entertain|travel|personal|gift/i],
+];
+
+/** The bucket for a line in a bank file, with the reason. Your own words come first here too. */
+export function guessBankCategory(
+  description: string,
+  kind: string,
+): { category: Category; reason: string } | null {
+  const own = guessOwn(description);
+  if (own) {
+    return { category: own.category, reason: `your word “${own.word}”` };
+  }
+  if (BANK_TRANSFER.test(description)) {
+    return { category: 'xfer', reason: 'moves money, not spending' };
+  }
+  const shop = firstMatch(BANK_SHOPS, description) ?? firstMatch(COMMON_WORDS, description);
+  if (shop) {
+    return { category: shop.category, reason: `keyword “${shop.word.toLowerCase()}”` };
+  }
+  const bank = firstMatch(BANK_KINDS, kind);
+  return bank && { category: bank.category, reason: `your bank says ${kind}` };
 }

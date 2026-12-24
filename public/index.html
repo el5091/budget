@@ -168,6 +168,7 @@
             <div class="hd">
               <h2>Expenses</h2>
               <p class="mute"><span id="x-tot"></span> Tap a row to edit.</p>
+              <button class="sg" data-import>Import from bank</button>
             </div>
             <div class="flt" id="xf"><input id="xq" type="search" placeholder="Search this month" /></div>
             <table class="lst">
@@ -487,7 +488,10 @@
         ></label>
         <label>Repeats<select id="e-rep"></select></label>
         <p class="hint" id="e-hint"></p>
-        <div class="acts"><button class="pri" type="submit">Add expense</button></div>
+        <div class="acts">
+          <button class="pri" type="submit">Add expense</button
+          ><button type="button" class="sg" data-import>Import from bank</button>
+        </div>
         <datalist id="e-hist"></datalist>
       </form>
       <form class="frm" id="f-pay" autocomplete="off">
@@ -696,6 +700,39 @@
         </p>
         <p class="err" id="bk-e"></p>
         <div class="row"><button class="pri" id="bk-r">Restore</button><button id="bk-c">Close</button></div>
+      </div>
+    </dialog>
+    <dialog id="im">
+      <div class="dg">
+        <h2>Import from bank</h2>
+        <p class="mute" style="font-size: 14px">
+          On your bank’s website, download your transactions as a CSV file. It is read on this device and
+          never uploaded.
+        </p>
+        <label class="fil"
+          ><span>Bank file</span
+          ><input class="vh" id="im-f" type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" /><span
+            class="fb"
+            >Choose file</span
+          ><span class="fn" id="im-fn">No file chosen</span></label
+        >
+        <label>Account it is from<select id="im-a"></select></label>
+        <div id="im-r" hidden>
+          <div id="im-l"></div>
+          <p class="mute" id="im-o"></p>
+          <button class="sg" id="im-sw">Showing money in instead of out? Swap them</button>
+          <div id="im-b">
+            <p id="im-bq"></p>
+            <div class="flt">
+              <button id="im-by" aria-pressed="false"></button
+              ><button id="im-bn" aria-pressed="false"></button>
+            </div>
+          </div>
+        </div>
+        <p class="err" id="im-e" role="alert"></p>
+        <div class="row imf">
+          <button class="pri" id="im-go" disabled></button><button id="im-x">Cancel</button>
+        </div>
       </div>
     </dialog>
     <div id="toast" role="status" popover="manual"></div>

@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (627 checks, see Testing)
+- [x] App complete and tested (726 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -86,6 +86,11 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - `mkt/last` holds the newest prices; `mkt/d{yyyymmdd}` one record per day (`v` value, `g` gain, `a` per-account effect), used for the line and for past months in Trends.
   - Selling is part of the edit window (`editHolding`). A new share count is a typing fix on the day it was added, and real (dividends, split) after that.
   - Prices: `remote.prices()` → Supabase function `prices` → Finnhub. At most every 15 minutes, only while unlocked and visible. A typed price works when there is none.
+- **Import from bank** (`#im`, `src/ui/importBank.ts`): reads a CSV on the device, shows every line for review, saves only what is ticked.
+  - `readBankFile` finds the columns by name (or by their contents) and works out which sign means spending; "Swap them" is the way out if that is wrong. Only money going out is imported.
+  - `findLogged` spots lines already logged: same amount, same or no account, up to 4 days apart, each entry used once. Those start unticked.
+  - Buckets: past entries at the same shop (`shopKey`), own sort words, `BANK_TRANSFER`, shop names, then the bank's category. Card payments must be transfers, or they count twice.
+  - The person says whether the balance already counts the expenses; if so, `open` takes the change.
 - **Transfers:** bucket `xfer` moves money between accounts without counting as spending (card payments).
 - **Expenses and paychecks tables:** filter, search, tap a row to edit, × to delete, Undo toast.
 - **Owed to me:** outstanding total, "Mark repaid" into an account, items older than 30 days flagged.
@@ -160,6 +165,8 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - erase then restore
 - `features_test.py` (180): a scripted month where every balance, KPI, bucket, target and recurring result is checked against hand-computed numbers.
 - `arithmetic_test.js` (52): the sum parser.
+- `bank_test.js` (58): bank file layouts (made up after common banks), shop names, duplicates.
+- `import_test.py` (41): importing by hand: review, balances, undo, lock, phone sizes, 1000 rows.
 - `numbers_test.py` (45): sums in boxes by mouse, keyboard and touch, the paycheck form, deductions, emptied targets.
 - `onboarding_test.py` (45): setup, tour and checklist at phone size, including locking halfway through.
 - `security_test.py` (56): forged, swapped and malformed records, missing key record, passphrase change across devices, password rules.
@@ -174,7 +181,7 @@ Run the whole suite before every push. When you add a feature, add checks to the
 
 ## Ideas not built yet (from Edwin's list)
 
-Bank CSV import with auto-sorting · upcoming bills (next 7–14 days vs checking balance) · savings goals with ETA · categories inside buckets (groceries, dining…) · IOU reminder text to copy · spending alerts ("80% of Wants used, 12 days left") · Face ID unlock via passkey (WebAuthn PRF) · CSV export.
+upcoming bills (next 7–14 days vs checking balance) · savings goals with ETA · categories inside buckets (groceries, dining…) · IOU reminder text to copy · spending alerts ("80% of Wants used, 12 days left") · Face ID unlock via passkey (WebAuthn PRF) · CSV export.
 
 ## Edwin's preferences
 

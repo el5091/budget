@@ -47,46 +47,55 @@ function putInList<C extends Collection>(collection: C, record: RecordOf<C>) {
   }
 }
 
-async function store<C extends Collection>(collection: C, record: RecordOf<C>) {
+interface Entry {
+  collection: Collection;
+  record: RecordOf<Collection>;
+}
+async function store(entries: Entry[]) {
   const { key, store: syncStore } = session;
   if (!key || !syncStore) {
     return;
   }
-  const name = nameOf(collection, record.id);
-  const sealed = await seal(toStored(record), name, key);
-  if (session.key === key) {
-    opened.set(name, { sealed: sealed.iv + sealed.ct, record });
+  const changes = await Promise.all(
+    entries.map(async ({ collection, record }) => {
+      const name = nameOf(collection, record.id);
+      const data = await seal(toStored(record), name, key);
+      if (session.key === key) {
+        opened.set(name, { sealed: data.iv + data.ct, record });
+      }
+      return { coll: collection, id: record.id, data };
+    }),
+  );
+  syncStore.save(changes);
+}
+
+/** Adds entries, or replaces the ones with the same id, redrawing once. */
+export async function saveRecords(entries: Entry[]) {
+  if (!entries.length) {
+    return;
   }
-  syncStore.save(collection, record.id, sealed);
-}
-
-/** Adds an entry, or replaces the one with the same id. */
-export async function saveRecord<C extends Collection>(collection: C, record: RecordOf<C>) {
-  putInList(collection, record);
-  onChange();
-  await store(collection, record);
-}
-
-/** The same for many entries, redrawing once. */
-export async function saveRecords(entries: { collection: Collection; record: RecordOf<Collection> }[]) {
   for (const { collection, record } of entries) {
     putInList(collection, record);
   }
   onChange();
-  for (const { collection, record } of entries) {
-    await store(collection, record);
-  }
+  await store(entries);
 }
+export const saveRecord = <C extends Collection>(collection: C, record: RecordOf<C>) =>
+  saveRecords([{ collection, record }]);
 
+export function deleteRecords(collection: Collection, ids: string[]) {
+  const gone = new Set(ids);
+  setList(
+    collection,
+    listOf(collection).filter((r) => !gone.has(r.id)),
+  );
+  onChange();
+  session.store?.remove(collection, ids);
+}
 /** Removes an entry and returns it, so it can be put back. */
 export function deleteRecord<C extends Collection>(collection: C, id: string): RecordOf<C> | undefined {
   const old = findRecord(collection, id);
-  setList(
-    collection,
-    listOf(collection).filter((r) => r.id !== id),
-  );
-  onChange();
-  session.store?.remove(collection, id);
+  deleteRecords(collection, [id]);
   return old;
 }
 
@@ -167,8 +176,9 @@ export function clearRecords() {
 /** Every entry on the server and this device, readable or not. */
 export function deleteAllSealed() {
   for (const [collection, list] of sealedRecords) {
-    for (const { id } of list) {
-      session.store?.remove(collection, id);
-    }
+    session.store?.remove(
+      collection,
+      list.map(({ id }) => id),
+    );
   }
 }
