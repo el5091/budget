@@ -1,9 +1,9 @@
-/** Offers a JSON file: the share sheet on phones, a download elsewhere. */
-export async function saveFile(name: string, text: string) {
-  const file = new File([text], name, { type: 'application/json' });
+/** Offers a file: the share sheet on phones, a download elsewhere. */
+export async function saveFile(name: string, text: string, { type, title }: { type: string; title: string }) {
+  const file = new File([text], name, { type });
   const isPhone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
   if (isPhone && navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ files: [file], title: 'Budget backup' });
+    await navigator.share({ files: [file], title });
     return;
   }
   const link = document.createElement('a');

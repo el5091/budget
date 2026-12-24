@@ -34,7 +34,7 @@ const FIELDS: NewPasswordField[] = [
   {
     id: 'lk-p1',
     repeatId: 'lk-p2',
-    isActive: () => lockMode() === 'create',
+    isActive: () => lockMode() === 'create' || lockMode() === 'recover',
     personal: () => emailParts(),
     reminder: UNRECOVERABLE,
   },

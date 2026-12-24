@@ -454,6 +454,15 @@
                 </div>
                 <button id="pk-on" hidden>Turn on</button><button id="pk-off" hidden>Turn off</button>
               </div>
+              <div class="set">
+                <div>
+                  <b>Recovery key</b>
+                  <p class="mute" id="rk-m"></p>
+                </div>
+                <div class="row">
+                  <button id="rk-on">Make a recovery key</button><button id="rk-off" hidden>Remove</button>
+                </div>
+              </div>
             </div>
             <div>
               <h3>Your data</h3>
@@ -668,7 +677,19 @@
           <input type="text" autocomplete="username" value="Budget tracker" hidden aria-hidden="true" />
           <button type="button" class="pri" id="lk-pk" hidden></button>
           <p id="lk-or" hidden>or type your passphrase</p>
-          <label>Passphrase<input id="lk-p1" type="password" autocomplete="current-password" /></label>
+          <label id="lk-lr" hidden
+            >Recovery key<input
+              id="lk-r"
+              autocomplete="off"
+              autocapitalize="characters"
+              autocorrect="off"
+              spellcheck="false"
+              placeholder="XXXX-XXXX-XXXX-…"
+          /></label>
+          <label
+            ><span id="lk-ln">Passphrase</span
+            ><input id="lk-p1" type="password" autocomplete="current-password"
+          /></label>
           <label id="lk-l2" hidden
             >Type it again<input id="lk-p2" type="password" autocomplete="new-password"
           /></label>
@@ -680,6 +701,8 @@
           <p id="lk-err" role="alert"></p>
           <button class="pri" id="lk-go">Unlock</button>
         </form>
+        <button type="button" id="lk-rec" class="lnk" hidden>Forgot it? Use your recovery key</button>
+        <button type="button" id="lk-back" class="lnk" hidden>Back to my passphrase</button>
         <button id="lk-reset" hidden>Forgot it? Erase everything and start over</button>
         <p id="lk-acct" hidden class="lka">
           Signed in as <span id="who"></span> · <button type="button" id="lk-so" class="lnk">Sign out</button>
@@ -756,6 +779,36 @@
         </div>
       </form>
     </dialog>
+    <dialog id="rk">
+      <form class="dg" id="rk-f">
+        <h2>Recovery key</h2>
+        <p class="mute" id="rk-t" style="font-size: 14px" aria-live="polite"></p>
+        <div id="rk-1">
+          <input type="text" autocomplete="username" value="Budget tracker" hidden aria-hidden="true" />
+          <label>Passphrase<input id="rk-p" type="password" autocomplete="current-password" /></label>
+        </div>
+        <div id="rk-2" hidden>
+          <p id="rk-k"></p>
+          <div class="row">
+            <button type="button" id="rk-cp">Copy</button
+            ><button type="button" id="rk-sv">Save as a file</button>
+          </div>
+          <label
+            >To be sure you have it, type its last 4 characters<input
+              id="rk-c"
+              autocomplete="off"
+              autocapitalize="characters"
+              autocorrect="off"
+              spellcheck="false"
+              maxlength="8"
+          /></label>
+        </div>
+        <p class="err" role="alert" id="rk-e"></p>
+        <div class="row">
+          <button class="pri" id="rk-go">Continue</button><button type="button" id="rk-x">Cancel</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="bk">
       <div class="dg">
         <h2>Backup &amp; restore</h2>
@@ -778,7 +831,10 @@
         >
         <label>…or paste backup text<textarea id="bk-t" spellcheck="false"></textarea></label>
         <label
-          >Passphrase used for that backup<input id="bk-p" type="password" autocomplete="current-password"
+          >Passphrase used for that backup, or your recovery key<input
+            id="bk-p"
+            type="password"
+            autocomplete="current-password"
         /></label>
         <p class="mute" style="font-size: 14px">
           Restoring adds back anything missing and overwrites entries that exist in both. Nothing else is

@@ -4,7 +4,7 @@ import { openDatabase, requestResult } from '../lib/indexedDb.ts';
 import { readLocalJson, removeLocal, writeLocal } from '../lib/deviceStorage.ts';
 import { session, userId } from '../state/session.ts';
 import { keyIdOf } from './crypto.ts';
-import type { KeyRecord, Sealed } from './crypto.ts';
+import type { KeyRecord, RecoveryRecord, Sealed } from './crypto.ts';
 
 const DATABASE = 'bt-keys';
 const STORE = 'k';
@@ -33,6 +33,12 @@ export function saveKeyRecord(record: KeyRecord) {
   session.keyRecord = record;
   keepKeyRecordCopy(record);
   session.store?.save([{ coll: KEY_RECORD.collection, id: KEY_RECORD.id, data: record }]);
+}
+
+export const RECOVERY_RECORD = { collection: 'vault', id: 'recovery' } as const;
+export function saveRecoveryRecord(record: RecoveryRecord) {
+  session.recovery = record;
+  session.store?.save([{ coll: RECOVERY_RECORD.collection, id: RECOVERY_RECORD.id, data: record }]);
 }
 
 const devicePrefix = () => `bt:${userId()}:`;

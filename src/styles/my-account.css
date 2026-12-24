@@ -36,6 +36,11 @@
 .set button {
   min-width: 150px;
 }
+.set .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .dz {
   border: 2px solid var(--v);
   border-radius: 14px;

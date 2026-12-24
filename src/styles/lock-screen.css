@@ -168,3 +168,25 @@ body.locked {
   padding: 0;
   text-align: left;
 }
+/* The recovery key, when it is shown to be saved */
+#rk-1,
+#rk-2 {
+  display: grid;
+  gap: 14px;
+}
+#rk [hidden] {
+  display: none;
+}
+#rk-k {
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--soft);
+  font:
+    600 20px/1.6 ui-monospace,
+    'Cascadia Mono',
+    Menlo,
+    monospace;
+  letter-spacing: 0.04em;
+  text-align: center;
+  user-select: all;
+}

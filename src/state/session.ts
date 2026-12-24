@@ -1,4 +1,4 @@
-import type { KeyRecord } from '../security/crypto.ts';
+import type { KeyRecord, RecoveryRecord } from '../security/crypto.ts';
 import type { SyncStore } from '../sync/syncStore.ts';
 import type { Remote, User } from '../sync/remote.ts';
 
@@ -11,6 +11,8 @@ export const session = {
   key: null as CryptoKey | null,
   /** The account's wrapped key; undefined until the server or this device has answered. */
   keyRecord: undefined as KeyRecord | null | undefined,
+  /** The data key wrapped by the recovery key, if there is one. */
+  recovery: null as RecoveryRecord | null,
 };
 export const userId = () => session.user?.uid ?? 'local';
 /** The signed-in email and the name in it, which a password must not contain. */

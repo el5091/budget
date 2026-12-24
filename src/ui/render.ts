@@ -23,6 +23,7 @@ import { drawPaydayCard } from './paydayCard.ts';
 import { drawPlan } from './plan.ts';
 import { drawRepeating } from './repeatingList.ts';
 import { drawSortWords } from './sortWordSettings.ts';
+import { drawRecovery } from './recovery.ts';
 import { drawSubcategorySettings } from './subcategorySettings.ts';
 import { drawTrends } from './trends.ts';
 import { drawUpcoming } from './upcoming.ts';
@@ -65,6 +66,7 @@ export function render() {
   drawSortWords();
   drawSubcategorySettings();
   drawDeviceUnlock();
+  drawRecovery();
   if (session.key && isLoaded()) {
     setTimeout(catchUp, 0);
   }

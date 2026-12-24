@@ -59,8 +59,8 @@ with sync_playwright() as pw:
     ck(f'pointer {i+1} on screen, not covering its target',r,{'in':True,'clear':True});page.click('#tour-go')
   ck('five different pointers',len(set(seen)),5);ck('tour ends',is_open('#tour'),False);W(600)
   # checklist
-  ck('checklist counts',V('#chk-n'),'3 of 5 done');page.click('[data-chk=exp]');fr.fill('#e-desc','Rent');fr.fill('#e-amt','100');T('#f-exp .pri');until("document.querySelector('#chk-n').textContent==='4 of 5 done'")
-  ck('expense ticks off',V('#chk-n'),'4 of 5 done');page.click('[data-chk=bk]');T('#bk-cp');W(2200);T('#bk-c');ck('checklist leaves when finished',until("document.querySelector('#chk').hidden"),True)
+  ck('checklist counts',V('#chk-n'),'3 of 6 done');page.click('[data-chk=exp]');fr.fill('#e-desc','Rent');fr.fill('#e-amt','100');T('#f-exp .pri');until("document.querySelector('#chk-n').textContent==='4 of 6 done'")
+  ck('expense ticks off',V('#chk-n'),'4 of 6 done');page.click('[data-chk=rk]');fr.fill('#rk-p','maple tugboat crimson fern');page.click('#rk-go');until("document.querySelector('#rk-k').textContent");fr.fill('#rk-c',V('#rk-k')[-4:]);page.click('#rk-go');until("!document.querySelector('#rk').open");page.click('[data-chk=bk]');T('#bk-cp');W(2200);T('#bk-c');ck('checklist leaves when finished',until("document.querySelector('#chk').hidden"),True)
   W(800);fr=go();until("document.querySelector('#lock').hidden");W(1000);ck('nothing pops up next time',[is_open('#su'),is_open('#tour')],[False,False])
   page.click('[data-go=me]');page.set_viewport_size({'width':320,'height':568});page.click('#me-tour');ck('tour can be replayed',is_open('#tour'),True)
   ck('first target in view on a small phone',J("(()=>{const s=document.querySelector('#tour-s').getBoundingClientRect(),c=document.querySelector('#tour-c').getBoundingClientRect();return s.top>=0&&s.bottom<=innerHeight&&c.top>=0&&c.bottom<=innerHeight&&(c.bottom<=s.top||c.top>=s.bottom)})()"),True);page.click('#tour-x')

@@ -80,7 +80,8 @@ export async function unseal(sealed: Sealed, label: string, key: CryptoKey): Pro
 
 export const sealCheck = (key: CryptoKey) => seal({ ok: 1 }, CHECK_LABEL, key);
 /** Throws if this is not the key the record belongs to. */
-export const verifyKey = (record: KeyRecord, key: CryptoKey) => unseal(record.check, CHECK_LABEL, key);
+export const verifyKey = (record: Pick<KeyRecord, 'check'>, key: CryptoKey) =>
+  unseal(record.check, CHECK_LABEL, key);
 
 export async function unwrapDataKey(passphrase: string, record: KeyRecord): Promise<Bytes> {
   if (record.v === 2 && record.wk) {
@@ -106,26 +107,32 @@ export async function wrapDataKey(
   const wk = await seal({ k: toBase64(dataKey) }, KEY_LABEL, wrappingKey);
   return { ...extra, v: 2, salt, it: PBKDF2_ITERATIONS, wk };
 }
-/* The same data key, wrapped by a secret from this device's passkey. `owner` ties it to one account. */
-const DEVICE_LABEL = 'dek-device';
-const deriveDeviceKey = async (secret: Bytes, salt: string, owner: string) =>
+/** The data key, wrapped by the recovery key. */
+export interface RecoveryRecord {
+  v: 1;
+  salt: string;
+  wk: Sealed;
+  check: Sealed;
+  /** The day it was made. */
+  at: string;
+}
+
+/* The same data key, wrapped by a random secret: one from this device's passkey, or the recovery key. `label` says
+   which, and for whom, so one cannot be passed off as another. */
+const deriveFromSecret = async (secret: Bytes, salt: string, label: string) =>
   crypto.subtle.deriveKey(
-    {
-      name: 'HKDF',
-      hash: 'SHA-256',
-      salt: fromBase64(salt),
-      info: encoder.encode(`${DEVICE_LABEL}/${owner}`),
-    },
+    { name: 'HKDF', hash: 'SHA-256', salt: fromBase64(salt), info: encoder.encode(label) },
     await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']),
     { name: AES, length: 256 },
     false,
     ['encrypt', 'decrypt'],
   );
-export const wrapWithSecret = async (secret: Bytes, dataKey: Bytes, salt: string, owner: string) =>
-  seal({ k: toBase64(dataKey) }, DEVICE_LABEL, await deriveDeviceKey(secret, salt, owner));
-export async function unwrapWithSecret(secret: Bytes, wrapped: { salt: string; wk: Sealed }, owner: string) {
-  const key = await deriveDeviceKey(secret, wrapped.salt, owner);
-  return fromBase64(((await unseal(wrapped.wk, DEVICE_LABEL, key)) as { k: string }).k);
+export const newSalt = () => toBase64(randomBytes(32));
+export const wrapWithSecret = async (secret: Bytes, dataKey: Bytes, salt: string, label: string) =>
+  seal({ k: toBase64(dataKey) }, label.split('/')[0]!, await deriveFromSecret(secret, salt, label));
+export async function unwrapWithSecret(secret: Bytes, wrapped: { salt: string; wk: Sealed }, label: string) {
+  const key = await deriveFromSecret(secret, wrapped.salt, label);
+  return fromBase64(((await unseal(wrapped.wk, label.split('/')[0]!, key)) as { k: string }).k);
 }
 
 export const keyIdOf = (record: KeyRecord | null | undefined) => record && (record.kid || record.salt);

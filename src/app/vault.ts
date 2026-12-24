@@ -10,9 +10,10 @@ import {
   verifyKey,
   wrapDataKey,
 } from '../security/crypto.ts';
-import type { KeyRecord } from '../security/crypto.ts';
+import type { Bytes, KeyRecord } from '../security/crypto.ts';
 import {
   KEY_RECORD,
+  RECOVERY_RECORD,
   keepDeviceUnlock,
   keepKeyRecordCopy,
   readDeviceKey,
@@ -30,6 +31,10 @@ import { hideLockScreen, showLockScreen } from '../ui/lockScreen.ts';
 
 /** This device's copy of the key record, used while the server's is missing. */
 let repairCopy: KeyRecord | null = null;
+interface OpenedKey {
+  dataKey: Bytes;
+  key: CryptoKey;
+}
 let unlockedKeyId: string | null | undefined;
 
 function storeKeyRecord(record: KeyRecord) {
@@ -39,7 +44,7 @@ function storeKeyRecord(record: KeyRecord) {
 
 /** Shows the right question. With no key record, a brand-new account may pick a passphrase; but if encrypted
     entries exist, a new one would make them unreadable for good. */
-function askForPassphrase(message?: string) {
+export function askForPassphrase(message?: string) {
   repairCopy = null;
   if (session.keyRecord) {
     return showLockScreen('unlock', message);
@@ -123,7 +128,10 @@ export function lockIfIdle() {
 
 export async function createVault(passphrase: string, remember: boolean) {
   const dataKey = newDataKey();
-  const key = await importDataKey(dataKey);
+  await setPassphrase(passphrase, { dataKey, key: await importDataKey(dataKey) }, remember);
+}
+/** A passphrase for a data key at hand: a new one, or one opened with the recovery key. */
+export async function setPassphrase(passphrase: string, { dataKey, key }: OpenedKey, remember: boolean) {
   storeKeyRecord(await wrapDataKey(passphrase, dataKey, { kid: newId(), check: await sealCheck(key) }));
   await rememberAndUnlock(key, remember);
 }
@@ -187,8 +195,8 @@ export async function changePassphrase(current: string, next: string) {
 
 export function eraseEverything() {
   deleteAllSealed();
-  session.store?.remove(KEY_RECORD.collection, [KEY_RECORD.id]);
-  session.keyRecord = null;
+  session.store?.remove(KEY_RECORD.collection, [KEY_RECORD.id, RECOVERY_RECORD.id]);
+  session.keyRecord = session.recovery = null;
   repairCopy = null;
   removeKeyRecordCopy();
   removeDeviceUnlock();

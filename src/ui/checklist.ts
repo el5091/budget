@@ -6,6 +6,7 @@ import { session } from '../state/session.ts';
 import { hasNoData, saveSetupProgress, setupProgress } from '../state/setupProgress.ts';
 import { openAddDialog } from './addDialog.ts';
 import { openBackup } from './backup.ts';
+import { openRecovery } from './recovery.ts';
 import { goTo } from './router.ts';
 import { closeSetupIfOpen, offerSetup, openSetup } from './setup.ts';
 import { toast } from './toast.ts';
@@ -41,6 +42,12 @@ const ITEMS: Item[] = [
     text: 'Log your first expense',
     isDone: () => records.exp.length > 0,
     open: () => openAddDialog('exp'),
+  },
+  {
+    key: 'rk',
+    text: 'Save a recovery key',
+    isDone: () => !!session.recovery,
+    open: openRecovery,
   },
   { key: 'bk', text: 'Save a backup', isDone: () => !!setupProgress().backup, open: openBackup },
 ];

@@ -1,4 +1,4 @@
-import type { KeyRecord, Sealed } from '../security/crypto.ts';
+import type { KeyRecord, RecoveryRecord, Sealed } from '../security/crypto.ts';
 import type { Quotes } from '../model/types.ts';
 
 export interface User {
@@ -9,7 +9,7 @@ export interface User {
 export interface SealedRow {
   coll: string;
   id: string;
-  data: Sealed | KeyRecord | null;
+  data: Sealed | KeyRecord | RecoveryRecord | null;
   deleted: boolean;
 }
 export interface StoredRow extends SealedRow {

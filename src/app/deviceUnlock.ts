@@ -12,6 +12,7 @@ import type { Passkey } from '../security/passkey.ts';
 import { session, userId } from '../state/session.ts';
 import { openWith, rememberAndUnlock } from './vault.ts';
 
+const label = () => `dek-device/${userId()}`;
 const isSetUpFor = (kid: string | null | undefined) => !!kid && readDeviceUnlock()?.kid === kid;
 export const isDeviceUnlockOn = () => isSetUpFor(keyIdOf(session.keyRecord));
 
@@ -33,7 +34,7 @@ export async function unlockWithDevice(remember: boolean) {
     return false;
   }
   try {
-    const key = await importDataKey(await unwrapWithSecret(secret, saved, userId()));
+    const key = await importDataKey(await unwrapWithSecret(secret, saved, label()));
     await verifyKey(session.keyRecord!, key);
     if (!isStillWanted()) {
       return false;
@@ -64,7 +65,7 @@ export async function startDeviceSetup(passphrase: string): Promise<DeviceSetup 
   const cancelled = new AbortController();
   const finish = async (secret: Bytes) => {
     const { id, salt } = passkey!;
-    const wk = await wrapWithSecret(secret, opened.dataKey, salt, userId());
+    const wk = await wrapWithSecret(secret, opened.dataKey, salt, label());
     // nothing may wait between this check and saving
     if (cancelled.signal.aborted || !session.key || keyIdOf(session.keyRecord) !== kid) {
       void forgetPasskey(id);

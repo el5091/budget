@@ -2,14 +2,16 @@ import { withTimeout } from '../lib/async.ts';
 import { readLocalJson, writeLocal } from '../lib/deviceStorage.ts';
 import { $ } from '../lib/dom.ts';
 import { COLLECTIONS } from '../model/validate.ts';
-import type { KeyRecord, Sealed } from '../security/crypto.ts';
-import { KEY_RECORD } from '../security/keyStore.ts';
+import type { KeyRecord, RecoveryRecord, Sealed } from '../security/crypto.ts';
+import { KEY_RECORD, RECOVERY_RECORD } from '../security/keyStore.ts';
 import { receiveSealed } from '../state/records.ts';
 import { session } from '../state/session.ts';
 import type { User } from '../sync/remote.ts';
 import { createSupabaseRemote } from '../sync/supabaseRemote.ts';
 import { openSyncStore } from '../sync/syncStore.ts';
+import { drawChecklist } from '../ui/checklist.ts';
 import { showLockScreen } from '../ui/lockScreen.ts';
+import { drawRecovery } from '../ui/recovery.ts';
 import { showSyncStatus } from '../ui/syncStatus.ts';
 import { onKeyRecordChange } from './vault.ts';
 
@@ -76,6 +78,13 @@ export async function openAccount(user: User) {
     if (JSON.stringify(record) !== JSON.stringify(session.keyRecord)) {
       session.keyRecord = record;
       void onKeyRecordChange();
+    }
+  });
+  store.onRow(RECOVERY_RECORD.collection, RECOVERY_RECORD.id, (data) => {
+    if (JSON.stringify(data) !== JSON.stringify(session.recovery)) {
+      session.recovery = data as RecoveryRecord | null;
+      drawRecovery();
+      drawChecklist();
     }
   });
   store.start();

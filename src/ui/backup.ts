@@ -1,4 +1,5 @@
 /* One encrypted file with everything in it. It opens with the passphrase used when it was made. */
+import { openWithRecoveryKey } from '../app/recovery.ts';
 import { openWith } from '../app/vault.ts';
 import { withTimeout } from '../lib/async.ts';
 import { $, $button, $dialog, $input } from '../lib/dom.ts';
@@ -8,7 +9,7 @@ import { saveFile } from '../lib/saveFile.ts';
 import type { Collection, RecordOf } from '../model/types.ts';
 import { COLLECTIONS, readRecord, toStored } from '../model/validate.ts';
 import { seal, unseal } from '../security/crypto.ts';
-import type { KeyRecord, Sealed } from '../security/crypto.ts';
+import type { KeyRecord, RecoveryRecord, Sealed } from '../security/crypto.ts';
 import { clock } from '../state/clock.ts';
 import { records, saveRecords } from '../state/records.ts';
 import { session } from '../state/session.ts';
@@ -24,6 +25,8 @@ interface Backup {
   v: 1;
   created: string;
   vault: KeyRecord;
+  /** Opens it with the recovery key of that day. */
+  recovery?: RecoveryRecord;
   data: Sealed;
 }
 
@@ -37,6 +40,7 @@ async function buildBackup() {
     v: 1,
     created: new Date().toISOString(),
     vault: { v, salt, it, wk, check, kid },
+    ...(session.recovery ? { recovery: session.recovery } : {}),
     data: await seal(everything, LABEL, session.key!),
   };
   return JSON.stringify(backup);
@@ -55,7 +59,9 @@ function parseBackup(text: string): Backup | null {
 async function restore(backup: Backup, passphrase: string) {
   let contents: Record<string, unknown>;
   try {
-    const opened = await openWith(passphrase, backup.vault);
+    const opened =
+      (await openWith(passphrase, backup.vault)) ??
+      (backup.recovery && (await openWithRecoveryKey(passphrase, backup.recovery)));
     contents = (await unseal(backup.data, LABEL, opened!.key)) as Record<string, unknown>;
   } catch {
     return null;
@@ -94,7 +100,10 @@ function showFileName() {
 
 async function download() {
   try {
-    await saveFile(`budget-backup-${clock.today}.json`, await buildBackup());
+    await saveFile(`budget-backup-${clock.today}.json`, await buildBackup(), {
+      type: 'application/json',
+      title: 'Budget backup',
+    });
     void saveSetupProgress({ backup: clock.today });
     toast('Backup ready — keep the file somewhere safe');
   } catch {
