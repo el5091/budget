@@ -17,7 +17,9 @@ export interface QuickEntry {
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 /** Dates further ahead than this are taken to be last year's. */
 const FARTHEST_AHEAD = 31;
-const MONTH = `(${MONTHS.join('|')})[a-z]*\\.?`;
+const MONTH =
+  '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?';
+const YEAR = ',?\\s+(20\\d\\d)';
 const DAY = '(\\d{1,2})(?:st|nd|rd|th)?';
 /** Short day names and 12/20 are also words and sums, so they need "on", or an end or the amount beside them. */
 const ALONE = '(?=\\s*$|\\s+\\$?\\d)';
@@ -39,12 +41,39 @@ function lastWeekday(name: string, isLast: boolean, today: IsoDate): IsoDate {
 const monthNumber = (name: string) =>
   MONTHS.findIndex((m) => m.toLowerCase() === name.toLowerCase().slice(0, 3)) + 1;
 
-type DateReader = [pattern: RegExp, read: (match: string[], today: IsoDate) => IsoDate | null];
+/** A date with its year, if the year can be meant. */
+function dateIn(year: string, month: number, day: string, today: IsoDate): IsoDate | null {
+  const full = year.length === 2 ? `20${year}` : year;
+  const date = isoOf(Number(full), month, Number(day));
+  return isIsoDate(date) && Math.abs(Number(full) - Number(yearOf(today))) <= 5 ? date : null;
+}
+
+type DateReader = [
+  pattern: RegExp,
+  read: (match: string[], today: IsoDate) => IsoDate | null,
+  /** The year could also be the price, so there has to be another number. */
+  needsPrice?: true,
+];
 const dateWords = (pattern: string) => new RegExp(`(?:^|\\s)(?:on\\s+)?${pattern}(?=\\s|,|$)`, 'i');
 const DATES: DateReader[] = [
   [dateWords('today'), (_, today) => today],
   [dateWords('yesterday'), (_, today) => addDays(today, -1)],
   [dateWords('(\\d{1,2}) days? ago'), ([, n], today) => addDays(today, -Number(n))],
+  [dateWords('(20\\d\\d)-(\\d{1,2})-(\\d{1,2})'), ([, y, m, d], today) => dateIn(y!, Number(m), d!, today)],
+  [
+    dateWords('(\\d{1,2})/(\\d{1,2})/(\\d{4}|\\d{2})'),
+    ([, m, d, y], today) => dateIn(y!, Number(m), d!, today),
+  ],
+  [
+    dateWords(`${MONTH}\\s+${DAY}${YEAR}`),
+    ([, m, d, y], today) => dateIn(y!, monthNumber(m!), d!, today),
+    true,
+  ],
+  [
+    dateWords(`${DAY}\\s+${MONTH}${YEAR}`),
+    ([, d, m, y], today) => dateIn(y!, monthNumber(m!), d!, today),
+    true,
+  ],
   [dateWords(`${MONTH}\\s+${DAY}`), ([, m, d], today) => nearestDate(monthNumber(m!), Number(d), today)],
   [dateWords(`${DAY}\\s+${MONTH}`), ([, d, m], today) => nearestDate(monthNumber(m!), Number(d), today)],
   [
@@ -97,7 +126,7 @@ function takeAccount(text: string, accounts: Account[]) {
 /** A price: one with $ or cents if there is any, else the last number. */
 function takeAmount(text: string) {
   const found = [...text.matchAll(/(?:^|(?<=\s))[$=]?[\d.(][\d.,+*/()$-]*(?=\s|$)/g)]
-    .filter((match) => !/^\d{1,2}\/\d{1,2}$/.test(match[0])) // a date that does not exist, or a half
+    .filter((match) => !/^\d+(\/\d+|(-\d+){2,}|(\/\d+){2,})$/.test(match[0])) // a date that does not exist, or a half
     .map((match) => ({ match, amount: calculate(match[0].replace(/,$/, '')) }))
     .filter(({ amount }) => amount !== null && amount > 0);
   const best = found.findLast(({ match }) => /[$=]|\.\d{2}\b/.test(match[0])) ?? found.at(-1);
@@ -112,9 +141,10 @@ const LOOSE_ENDS = /^(?:(?:for|at|on|-|,)\s+)+|(?:\s+(?:for|at|on|-)|\s*,)+$/gi;
 export function readQuickEntry(text: string, today: IsoDate, accounts: Account[]): QuickEntry {
   let rest = text.replace(/\s+/g, ' ').trim();
   let date: IsoDate | null = null;
-  for (const [pattern, read] of DATES) {
+  for (const [pattern, read, needsPrice] of DATES) {
     const match = rest.match(pattern);
-    date = match && read(match, today);
+    const isDate = match && (!needsPrice || takeAmount(without(rest, match)).amount !== null);
+    date = isDate ? read(match, today) : null;
     if (date) {
       rest = without(rest, match!);
       break;

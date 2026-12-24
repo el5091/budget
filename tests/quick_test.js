@@ -42,6 +42,12 @@ eq('date in the middle', read('coffee dec 3 4.50'), ['Coffee', 4.5, '12-03', '']
 eq('date first', read('yesterday pizza 20'), ['Pizza', 20, '12-23', '']);
 eq('short day before the amount', read('coffee sat 4'), ['Coffee', 4, '12-19', '']);
 
+eq('shops are not months', ['farmers market 20', 'marshalls 25', 'decathlon 30', 'juniper 12', 'novel 15', 'mayo 4'].map((l) => read(l)), [['Farmers market', 20, '', ''], ['Marshalls', 25, '', ''], ['Decathlon', 30, '', ''], ['Juniper', 12, '', ''], ['Novel', 15, '', ''], ['Mayo', 4, '', '']]);
+eq('with a year', ['dentist 90 on Dec 20 2026', 'dentist 90 20 december, 2026', 'dentist 90 2026-12-20', 'dentist 90 12/20/2026', '12/20/26 dentist 90'].map((l) => read(l)), Array(5).fill(['Dentist', 90, '12-20', '']));
+eq('last year on purpose', day('tea 2 dec 20 2025'), '2025-12-20');
+eq('a price that looks like a year', read('rent dec 1 2026'), ['Rent', 2026, '12-01', '']);
+eq('a date that does not exist is no price', read('pizza 15 2026-13-40'), ['Pizza 2026-13-40', 15, '', '']);
+
 // accounts
 eq('by name', read('shoes 60 with visa'), ['Shoes', 60, '', 'Visa']);
 eq('several words, then a date', read('shoes 60 on rewards card yesterday'), ['Shoes', 60, '12-23', 'Rewards card']);

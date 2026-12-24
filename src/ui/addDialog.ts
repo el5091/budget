@@ -1,5 +1,5 @@
 /* The Add window and its tabs. */
-import { $, $$, $dialog, $select, closest } from '../lib/dom.ts';
+import { $, $$, $dialog, $input, $select, closest } from '../lib/dom.ts';
 import type { Frequency } from '../model/types.ts';
 import { onLockScreen } from './lockScreen.ts';
 
@@ -33,6 +33,9 @@ let isRepeatPreset = false;
 function presetRepeat(freq: Frequency | undefined) {
   if (freq || isRepeatPreset) {
     $select('#e-rep').value = freq ?? '';
+    if ($input('#e-back').checked) {
+      $input('#e-back').click(); // a refund cannot repeat
+    }
   }
   isRepeatPreset = !!freq;
 }

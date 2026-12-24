@@ -27,6 +27,7 @@ import { clock } from '../state/clock.ts';
 import { records, saveRecord } from '../state/records.ts';
 import { fillAccountSelect, keepChoice } from './accounts.ts';
 import { closeAddDialog, showAddError } from './addDialog.ts';
+import { onLockScreen } from './lockScreen.ts';
 import { fillPlanSelect, pickedPlan } from './paycheckPlans.ts';
 import { SplitEditor } from './splitEditor.ts';
 import { fillSubcategorySelect } from './subcategorySelect.ts';
@@ -141,7 +142,7 @@ function sortIntoBucket() {
   const guess = past ? null : guessCategory(description);
   if (past) {
     $input('#e-amt').value ||= String(past.amt);
-    if (past.from) {
+    if (past.from && !byHand.has('e-from')) {
       $select('#e-from').value = past.from;
     }
   }
@@ -164,24 +165,32 @@ function sortIntoBucket() {
 
 /** The account chosen before the line named another one. */
 let fromBefore: string | null = null;
+/** Boxes filled in by hand, which the line then leaves alone. */
+const byHand = new Set<string>();
 /** Fills in the form from the line at the top. What the line does not say goes back to how it starts. */
 function readLine() {
   const line = textOf('#e-quick');
   const { desc, amount, date, from, isRefund: isBack } = readQuickEntry(line, clock.today, records.acct);
   const past = records.exp.findLast((e) => e.desc.toLowerCase() === desc.toLowerCase());
   const account = $select('#e-from');
-  account.value = fromBefore ??= account.value;
-  $input('#e-desc').value = past?.desc ?? desc;
-  $input('#e-amt').value = amount ? String(amount) : '';
-  $input('#e-date').value = date ?? clock.today;
-  $input('#e-back').checked = isBack;
+  if (!byHand.has('e-from')) {
+    account.value = fromBefore ??= account.value;
+  }
+  const fill = (id: string, value: string) => {
+    if (!byHand.has(id)) {
+      $input(`#${id}`).value = value;
+    }
+  };
+  fill('e-desc', past?.desc ?? desc);
+  fill('e-amt', amount ? String(amount) : '');
+  fill('e-date', date ?? clock.today);
+  if (!byHand.has('e-back')) {
+    $input('#e-back').checked = isBack;
+  }
   drawRefund();
   sortByDescription();
-  if (from) {
+  if (from && !byHand.has('e-from')) {
     account.value = from;
-  }
-  if (!line) {
-    fromBefore = null;
   }
   drawLine();
 }
@@ -204,6 +213,38 @@ function drawLine() {
     : '';
 }
 
+function onFormChange({ target }: Event) {
+  const box = target as HTMLInputElement;
+  if (box.id === 'e-quick') {
+    return;
+  }
+  if (box.value || box.tagName === 'SELECT') {
+    byHand.add(box.id);
+  } else {
+    byHand.delete(box.id);
+  }
+  drawLine();
+}
+/** Back to an empty form. A date chosen by hand can stay, for logging several from one day. */
+function resetExpenseForm({ keepsDate }: { keepsDate: boolean }) {
+  if (!keepsDate) {
+    $input('#e-date').value = clock.today;
+  }
+  clearInputs('#e-quick', '#e-desc', '#e-amt', '#e-rep');
+  $('#e-hint').textContent = '';
+  if (fromBefore !== null) {
+    $select('#e-from').value = fromBefore;
+  }
+  fromBefore = null;
+  byHand.clear();
+  hasChosenBucket = hasChosenSubcategory = false;
+  destinationFor = '';
+  $input('#e-back').checked = false;
+  drawRefund();
+  drawSubcategory();
+  drawLine();
+}
+
 async function addExpense() {
   const isBack = isRefundTicked();
   const size = numberOf('#e-amt');
@@ -221,19 +262,8 @@ async function addExpense() {
   const date = $input('#e-date').value || clock.today;
   const repeats = isBack ? '' : ($select('#e-rep').value as Frequency | '');
   closeAddDialog();
-  if (textOf('#e-quick')) {
-    $input('#e-date').value = clock.today;
-  }
-  clearInputs('#e-quick', '#e-desc', '#e-amt', '#e-rep');
-  fromBefore = null;
-  drawLine();
   showAddError('');
-  $('#e-hint').textContent = '';
-  hasChosenBucket = hasChosenSubcategory = false;
-  destinationFor = '';
-  $input('#e-back').checked = false;
-  drawRefund();
-  drawSubcategory();
+  resetExpenseForm({ keepsDate: !textOf('#e-quick') });
   if (repeats) {
     const next = await addRepeating(repeats, date, { kind: 'exp', t: template });
     toast(`${template.desc} ${repeatNote(repeats, next)}`);
@@ -413,14 +443,11 @@ export function initAddForms() {
   });
   $('#e-back').addEventListener('change', drawRefund);
   $('#e-quick').addEventListener('input', readLine);
-  for (const type of ['input', 'change']) {
-    $('#f-exp').addEventListener(type, (event) => {
-      if (event.target !== $('#e-quick')) {
-        drawLine();
-      }
-    });
-  }
   $('#e-desc').addEventListener('input', sortByDescription);
+  for (const type of ['input', 'change']) {
+    $('#f-exp').addEventListener(type, onFormChange);
+  }
+  onLockScreen(() => resetExpenseForm({ keepsDate: false }));
   onSubmit('#f-exp', addExpense, showAddError);
 
   for (const name of Object.keys(PAY_BOXES) as (keyof PayAmounts)[]) {
