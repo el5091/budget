@@ -8,8 +8,9 @@ serve()
 CARD = '''Date,Description,Type,Amount
 12/20/2026,TARGET 0042,Return,25.00
 12/18/2026,BLUE LANTERN,Sale,-60.00
+12/15/2026,OLD MILL,Adjustment,5.00
 12/17/2026,Payment Thank You,Payment,300.00
-12/16/2026,ZEBRA OUTFITTERS,Adjustment,8.00
+12/16/2026,BLUE LANTERN,Adjustment,8.00
 '''
 BANK = '''Date,Description,Amount
 12/21/2026,ACME PAYROLL,900.00
@@ -101,7 +102,8 @@ def steps(t):
     page.click('#expenses [data-import]')
     page.set_input_files('#im-f', csv('visa.csv', CARD))
     page.wait_for_selector('#im-l .imr')
-    check('groups', t.texts('#im-l h3'), ['Check these 1', 'Money back 2'])
+    check('groups', t.texts('#im-l h3'), ['Check these 1', 'Money back 3'])
+    check('an unknown shop has to be ticked', page.evaluate("[...document.querySelectorAll('#im-l .imr')].filter(r=>!r.querySelector('input').checked).map(r=>r.querySelector('b').textContent)"), ['Old Mill'])
     check('only the payment is left out', text('#im-o'), '1 deposit or payment received left out. Log paychecks with + Add.')
     check('total is what it cost', text('#im-go'), 'Import 3 · $27.00')
     if t.shots:
@@ -115,7 +117,7 @@ def steps(t):
     page.click('#expenses [data-import]')
     page.set_input_files('#im-f', csv('visa.csv', CARD))
     page.wait_for_selector('#im-l .imr')
-    check('nothing twice', [t.texts('#im-l h3'), page.is_disabled('#im-go')], [['Already logged 3'], True])
+    check('nothing twice', [t.texts('#im-l h3'), page.is_disabled('#im-go')], [['Money back 1', 'Already logged 3'], True])
     # from a bank account
     page.select_option('#im-a', label='Checking')
     page.set_input_files('#im-f', csv('checking.csv', BANK))
@@ -131,6 +133,20 @@ def steps(t):
     tap('#nv-add', 50)
     page.check('#e-back')
     t.fits('#add label,#add button', 'refund')
+    # one bucket far below zero does not push the others out of the spending chart
+    page.fill('#e-desc', 'Returned laptop')
+    page.fill('#e-amt', '900')
+    page.select_option('#e-cat', 'wants')
+    tap('#e-go', 500)
+    tap('#nv-add', 50)
+    page.fill('#e-desc', 'Rent')
+    page.fill('#e-amt', '1000')
+    page.select_option('#e-cat', 'needs')
+    tap('#e-go', 500)
+    t.view('plan')
+    tap('#pv [data-s=trends]', 400)
+    outside = page.evaluate("(()=>{const s=document.querySelector('#tr-sp').getBoundingClientRect();return [...document.querySelectorAll('#tr-sp *')].filter(e=>{const r=e.getBoundingClientRect();return r.height&&(r.top<s.top-1||r.bottom>s.bottom+1)}).length})()")
+    check('chart stays in its frame', [page.is_visible('#tr-sp'), outside], [True, 0])
 
 
 with sync_playwright() as pw:

@@ -72,7 +72,18 @@ function drawNetWorth(months: TrendPoint[], last: TrendPoint) {
 
 function drawSpending(months: TrendPoint[]) {
   const chart = openChart(SPENDING, SIZE);
-  const scale = chartScale(0, Math.max(1, ...months.map((m) => Math.max(m.spent, m.net))) * 1.05);
+  const scale = chartScale(
+    0,
+    Math.max(
+      1,
+      ...months.map((m) =>
+        Math.max(
+          sumBy(BUCKETS, (b) => Math.max(0, m.byBucket[b.key])),
+          m.net,
+        ),
+      ),
+    ) * 1.05,
+  );
   const step = (chart.width - SIZE.left) / months.length;
   const barWidth = Math.min(40, step * 0.6);
   const bars = months.map((m, i) => {
