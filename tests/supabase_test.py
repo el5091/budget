@@ -22,7 +22,7 @@ def session(email='ann@example.com'):
 
 def steps(t):
     page, check, tap, text = t.page, t.check, t.tap, t.text
-    sent, gone = [], []
+    sent, gone, writes = [], [], []
 
     def answer(route):
         request = route.request
@@ -34,12 +34,14 @@ def steps(t):
             return reply({})
         if path.startswith('/auth') or '/rpc/' in path:
             sent.append((request.method, path, {k: v for k, v in (body or {}).items() if v is not None and k != 'gotrue_meta_security'}))
+        if path == '/rest/v1/records' and request.method == 'POST':
+            writes.extend(body)
         if gone and path == '/auth/v1/logout':
             return reply({'code': 'user_not_found', 'message': 'User from sub claim in JWT does not exist'}, 500)
         if path == '/auth/v1/verify':
-            if body['type'] == 'email_change' and body['email'] == 'ann@example.com':
+            if body['type'] == 'email_change' and body['email'] == 'new@example.com':
                 return reply({'msg': 'Confirmation link accepted. Please proceed to confirm link sent to the other email', 'code': '200'})
-            return reply(session(body['email']))
+            return reply(session('new@example.com' if body['type'] == 'email_change' else body['email']))
         if path == '/auth/v1/token':
             return reply(session())
         if path == '/auth/v1/user':
@@ -87,11 +89,31 @@ def steps(t):
     page.fill('#my-c2', '222222')
     tap('#my-go', 800)
     check('one code each', last(2), [
-        ('POST', '/auth/v1/verify', {'email': 'ann@example.com', 'token': '111111', 'type': 'email_change'}),
         ('POST', '/auth/v1/verify', {'email': 'new@example.com', 'token': '222222', 'type': 'email_change'}),
+        ('POST', '/auth/v1/verify', {'email': 'ann@example.com', 'token': '111111', 'type': 'email_change'}),
     ])
     check('new address', text('#me-em'), 'new@example.com')
 
+    # someone else signs in from another tab
+    stored = page.evaluate("localStorage.getItem('bt-auth')")
+    theirs = json.loads(stored)
+    theirs['user'] = {**theirs['user'], 'id': '00000000-0000-0000-0000-00000000000b', 'email': 'bob@example.com'}
+    writes.clear()
+    page.evaluate("s=>localStorage.setItem('bt-auth',s)", json.dumps(theirs))
+    tap('#nv-add', 50)
+    tap('.tabs button[data-t=acct]', 50)
+    page.fill('#a-name', 'Hers')
+    page.fill('#a-bal', '5')
+    tap('#f-acct .pri', 1500)
+    check('her entries do not go to them', [w for w in writes if w['coll'] == 'acct'], [])
+    page.wait_for_timeout(500)
+    check('and her budget closes', text('#who'), 'bob@example.com')
+    page.evaluate("s=>localStorage.setItem('bt-auth',s)", stored)
+    page.reload()
+    page.wait_for_selector('#lock', state='hidden')
+    page.wait_for_timeout(600)
+    page.evaluate("document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
+    t.view('me')
     tap('#me-del')
     page.fill('#my-p', PASSWORD)
     tap('#my-go', 1500)

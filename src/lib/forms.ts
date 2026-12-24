@@ -10,6 +10,16 @@ export function clearInputs(...selectors: string[]) {
   }
 }
 
+const LONGEST_TEXT = 2000;
+/** Far more than a name or note needs, and little enough that every entry fits what the server takes. */
+export function limitTextLength() {
+  document.addEventListener('focusin', ({ target }) => {
+    if (target instanceof HTMLInputElement && target.maxLength < 0) {
+      target.maxLength = LONGEST_TEXT;
+    }
+  });
+}
+
 /** Runs `action` instead of sending the form anywhere. Our own messages replace the browser's. */
 export function onSubmit(
   selector: string,

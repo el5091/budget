@@ -20,6 +20,7 @@ type AuthReply = Promise<Reply<{ user: AuthUser | null; session: { user: AuthUse
 interface Query extends PromiseLike<Reply<unknown[] | null>> {
   order(column: string, options: { ascending: boolean }): Query;
   limit(count: number): Query;
+  eq(column: string, value: string): Query;
   gte(column: string, value: string): Query;
 }
 interface Channel {
@@ -30,6 +31,7 @@ interface Channel {
 interface SupabaseClient {
   auth: {
     getSession(): AuthReply;
+    refreshSession(): AuthReply;
     signInWithPassword(credentials: { email: string; password: string }): AuthReply;
     signUp(credentials: { email: string; password: string }): AuthReply;
     resetPasswordForEmail(email: string): Promise<Reply<unknown>>;

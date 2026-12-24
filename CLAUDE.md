@@ -4,10 +4,10 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (1622 checks, see Testing)
+- [x] App complete and tested (1760 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
-- [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
+- [x] **Confirm email** is off (it must be on before inviting anyone, README step 9), and new sign-ups are off (checked Dec 22, 2026). People join by invitation (README step 9); sign-ups stay off, and `inviteOnly` in `config.js` hides the form.
 - Never turn on GitHub Pages for another project under `el5091`: every page on `el5091.github.io` shares browser storage with this app. New projects go on Cloudflare.
 - [ ] First run, install on iPhone and PC, then move data from the old Claude artifact version via Backup & restore (README step 8)
 - [ ] After that, all development happens here
@@ -143,9 +143,19 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - **Auto-lock:** default 1 hour unused, per device (`localStorage` `bt-lock:{uid}`, `bt-seen:{uid}`). Checked on every tap and key, on return to the app, every 10s, and before a remembered key is used.
 - **The lock screen's boxes are emptied** on every lock and unlock, whichever way it was opened.
 - **Locking closes every dialog and empties it** (`onLockScreen` in `src/ui/lockScreen.ts`). Dialogs sit above `#lock`, so any new dialog that shows data must register there.
+- **Accounts** (`src/app/account.ts`, `src/ui/signIn.ts`, `src/ui/accountSettings.ts`): the account password only signs in; it never opens the budget, and must differ from the passphrase because the server sees it.
+  - Reset and invitations use a typed code, never a link: a link opens Safari, not the installed app. `detectSessionInUrl` is off, so no link can sign anyone in.
+  - Where a code went (`bt-code-sent`, `bt-email-change`) is kept on the device for an hour, since phones close apps in the background.
+  - Changing the password, the email or deleting the account signs in again first (`confirmPassword`). `delete_account()` in SQL takes no arguments and wants a password sign-in under 10 minutes old.
+  - Tabs share one session, so `upsert` and `pull` name the budget's own user and refuse if someone else is signed in by now.
+  - A session that ends (`onSession`, `endSession`) drops the remembered key and reloads to the sign-in screen, also when offline later. The encrypted copy stays, with its unsent changes. A session that merely can't be checked opens the copy.
+  - A code signs someone in before their password is set: `bt-password-due` makes sure they are asked for it next time.
+  - Answers can get lost on the way: `isNoAnswer` errors mean it may have happened. Steps that cannot be repeated check with `currentUser` first. "Remove it" there wipes it.
+  - Storage limits are in `supabase-setup.sql`: 64 KB a record, 50,000 records and 25 MB a person. Going over shows "your online storage is full".
+  - Keep `public/privacy.html` true: change it with anything that sends or stores something new.
 - **Prices:** only ticker symbols leave, through `supabase/functions/prices/index.ts`, which checks for a real signed-in user itself (Supabase's own check accepts the public key). `FINNHUB_KEY` lives only in Supabase secrets.
 - The app refuses to run inside a frame.
-- `supabase-separation-test.sql` checks on the live database that accounts are kept apart (11 checks, always undoes itself; success is reported as an intentional error). Rerun after any change to `supabase-setup.sql`. Passed on the live project Dec 22, 2026.
+- `supabase-separation-test.sql` checks on the live database that accounts are kept apart, limited and deletable (17 checks, always undoes itself; success is reported as an intentional error). Rerun after any change to `supabase-setup.sql`. The earlier 11 passed on the live project Dec 22, 2026; the new ones only in a scratch Postgres so far.
 
 ## Data and crypto (do not weaken)
 
@@ -217,7 +227,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `bank_test.js` (70): bank file layouts (made up after common banks), shop names, duplicates.
 - `import_test.py` (41): importing by hand: review, balances, undo, lock, phone sizes, 1000 rows.
 - `numbers_test.py` (48): sums in boxes by mouse, keyboard and touch, the paycheck form, deductions, emptied targets.
-- `onboarding_test.py` (45): setup, tour and checklist at phone size, including locking halfway through.
+- `onboarding_test.py` (46): setup, tour and checklist at phone size, including locking halfway through.
 - `security_test.py` (56): forged, swapped and malformed records, missing key record, passphrase change across devices, password rules.
 - `paycheck_test.py` (40): splits, varying amounts, the payday card and early paydays, on a pretend clock.
 - `invest_test.py` (55): holdings, balances, buying, selling, price failures, past months, privacy and sizes.
@@ -238,6 +248,9 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `safe_test.js` (42) / `safe_test.py` (37): what counts and until when; the number, its explanation, hiding and locking.
 - `quick_test.js` (33) / `quick_test.py` (32): reading a line; filling in the form.
 - `search_test.py` (45): every month, long results, the parts of Plan.
+- `accounts_test.py` (106): codes, invitations, password and email changes, deleting, storage limits, the privacy page.
+- `sessions_test.py` (20): two people in one browser, a device signed out from elsewhere, lost answers, interrupted steps, entries that are too long.
+- `supabase_test.py` (11): what the real library sends to Supabase for all of that.
 - `prices_test.js` (23): the Supabase price function, run in Node with stand-ins.
 - `layout_test.py` (25): Owed to me, account bars and small-phone forms do not overlap or get crushed.
 
@@ -250,8 +263,12 @@ Run the whole suite before every push. When you add a feature, add checks to the
 Each phase, and each release, waits for Edwin's go-ahead.
 
 1. **Better every day** (live since Dec 24, 2026): recovery key, refunds, safe to spend, quick add, search over every month.
-2. Bills that vary, alerts and a weekly check-in (built on `phase-2`). Later: phone reminders that name no amounts.
-3. Before other people: own web address first, password reset with an own email sender, account deletion, privacy page, currency choice, paid hosting with backups. Then about five people for a month.
+2. **Bills that vary, alerts and a weekly check-in** (live since Dec 24, 2026). Later: phone reminders that name no amounts.
+3. Before other people, invite-only:
+   1. Accounts: codes, invitations, changing and deleting, limits, privacy page (built on `phase-3-accounts`; goes live after part 2, since codes need the email service).
+   2. Own web address on Cloudflare, and the email service. The old address shows "we've moved" once Edwin's devices have synced.
+   3. Paid Supabase with backups, a separate test project, one practised restore, a security review.
+   4. A month with about five people, starting with one. Other currencies only if someone needs them.
 4. Decide on sharing with a partner and an opt-in bank connection.
 
 ## Ideas not built yet (from Edwin's list)

@@ -44,6 +44,10 @@ export async function openSyncStore(remote: Remote, uid: string, showStatus: (st
   const rowListeners = new Map<string, RowListener>();
   let failed = false;
   let isFull = false;
+  /** Entries the server finds too long. They wait here until they are changed, without holding up the others. */
+  const tooLong = new Map<string, SealedRow>();
+  const toSend = () => [...outbox].filter(([key, change]) => tooLong.get(key) !== change);
+  let retry: ReturnType<typeof setTimeout> | undefined;
   let flushing = false;
   let flushAgain = false;
   let pulling = false;
@@ -62,7 +66,8 @@ export async function openSyncStore(remote: Remote, uid: string, showStatus: (st
   }
 
   function updateStatus() {
-    const waiting = outbox.size;
+    const waiting = toSend().length;
+    const stuck = outbox.size - waiting;
     if (!navigator.onLine) {
       const text = waiting
         ? `Offline · ${waiting} ${plural(waiting, 'change')} waiting`
@@ -77,6 +82,10 @@ export async function openSyncStore(remote: Remote, uid: string, showStatus: (st
     }
     if (!settled || waiting) {
       return showStatus({ text: 'Syncing…', tone: failed ? 'err' : waiting ? '' : 'on' });
+    }
+    if (stuck) {
+      const text = `${stuck} ${plural(stuck, 'entry is', 'entries are')} too long to sync. Shorten the text.`;
+      return showStatus({ text, tone: 'err' });
     }
     showStatus({ text: 'Encrypted · synced', tone: 'on' });
   }
@@ -127,14 +136,33 @@ export async function openSyncStore(remote: Remote, uid: string, showStatus: (st
       flushAgain = true;
       return;
     }
-    if (!outbox.size || !navigator.onLine) {
+    if (!toSend().length || !navigator.onLine) {
       return updateStatus();
     }
     flushing = true;
+    clearTimeout(retry);
+    let size = BATCH_SIZE;
     try {
-      while (outbox.size && navigator.onLine) {
-        const batch = [...outbox].slice(0, BATCH_SIZE);
-        await withTimeout(remote.upsert(batch.map(([, change]) => change)), REQUEST_TIMEOUT_MS);
+      for (let batch = toSend(); batch.length && navigator.onLine; batch = toSend()) {
+        batch = batch.slice(0, size);
+        try {
+          await withTimeout(
+            remote.upsert(
+              uid,
+              batch.map(([, change]) => change),
+            ),
+            REQUEST_TIMEOUT_MS,
+          );
+        } catch (e) {
+          if (!/records_size/.test((e as Error).message)) {
+            throw e;
+          }
+          if (batch.length === 1) {
+            tooLong.set(...batch[0]!);
+          }
+          size = 1; // one by one, to find it
+          continue;
+        }
         for (const [key, sent] of batch) {
           // changed again while it was being sent: keep it for the next round
           if (outbox.get(key) === sent) {
@@ -148,7 +176,7 @@ export async function openSyncStore(remote: Remote, uid: string, showStatus: (st
     } catch (e) {
       failed = true;
       isFull = /storage_full/.test((e as Error).message);
-      setTimeout(() => void flush(), RETRY_MS);
+      retry = setTimeout(() => void flush(), RETRY_MS);
     } finally {
       flushing = false;
       updateStatus();
@@ -193,7 +221,7 @@ export async function openSyncStore(remote: Remote, uid: string, showStatus: (st
     pulling = true;
     try {
       for (let page = 0; page < MAX_PAGES; page++) {
-        const received = await withTimeout(remote.pull(lastPull), REQUEST_TIMEOUT_MS);
+        const received = await withTimeout(remote.pull(uid, lastPull), REQUEST_TIMEOUT_MS);
         const changed = receive(received);
         const isLast = received.length < PAGE_SIZE || page === MAX_PAGES - 1;
         failed = false;
@@ -246,7 +274,7 @@ export async function openSyncStore(remote: Remote, uid: string, showStatus: (st
       updateStatus();
       syncNow();
       try {
-        unsubscribe = remote.subscribe(() => void pull());
+        unsubscribe = remote.subscribe(uid, () => void pull());
       } catch {
         // no live updates: polling still catches everything
       }
@@ -261,6 +289,7 @@ export async function openSyncStore(remote: Remote, uid: string, showStatus: (st
     /** Removes this account's copy from the device. */
     async wipe() {
       clearInterval(poll);
+      clearTimeout(retry);
       try {
         unsubscribe();
       } catch {

@@ -2,19 +2,20 @@
 import { leftBehind, removeLeftBehind, signOut } from '../app/account.ts';
 import { openAccount } from '../app/start.ts';
 import { lock } from '../app/vault.ts';
-import { readLocalJson, removeLocal, writeLocal } from '../lib/deviceStorage.ts';
+import { isNoAnswer } from '../lib/async.ts';
+import { readLocal, readLocalJson, removeLocal, writeLocal } from '../lib/deviceStorage.ts';
 import { $, $button, $input, confirmTwice } from '../lib/dom.ts';
 import { clearInputs, onSubmit, textOf } from '../lib/forms.ts';
 import { plural } from '../lib/format.ts';
 import { passwordProblem } from '../security/passwordRules.ts';
 import { emailParts, session } from '../state/session.ts';
 import type { User } from '../sync/remote.ts';
-import { accountProblem, tidyCode } from './accountErrors.ts';
+import { accountProblem, isAlreadyThePassword, tidyCode } from './accountErrors.ts';
 import { lockMode } from './lockScreen.ts';
 import { updateStrength } from './passwordStrength.ts';
 import { toast } from './toast.ts';
 
-type Mode = 'in' | 'up' | 'forgot' | 'reset' | 'invite';
+type Mode = 'in' | 'up' | 'forgot' | 'reset' | 'invite' | 'choose';
 interface ModeText {
   message: string;
   button: string;
@@ -54,7 +55,7 @@ const TEXT: Record<Mode, ModeText> = {
   },
   reset: {
     message:
-      'If that email has an account, a code is on its way. It works for an hour. Setting a new password signs out your other devices.',
+      'If that email has an account, a code is on its way. It works for an hour. A new password also signs out your other devices, within about an hour.',
     button: 'Set password and sign in',
     progress: 'Checking…',
     password: 'New account password',
@@ -70,11 +71,18 @@ const TEXT: Record<Mode, ModeText> = {
     hasCode: true,
     links: [['My code does not work', 'forgot'], BACK],
   },
+  choose: {
+    message: 'Your code worked. Choose your account password to finish.',
+    button: 'Set password and continue',
+    progress: 'Saving…',
+    password: 'New account password',
+    links: [['Start over', 'in']],
+  },
 };
 
 let mode: Mode = 'in';
 /** Whether the password box is for a new one. */
-export const isChoosingPassword = () => mode === 'up' || !!TEXT[mode].hasCode;
+export const isChoosingPassword = () => mode === 'up' || mode === 'choose' || !!TEXT[mode].hasCode;
 
 /** Kept only until the first unlock, so the passphrase cannot be the same. */
 let newAccountPassword = '';
@@ -83,8 +91,21 @@ export function forgetAccountPassword() {
   newAccountPassword = '';
 }
 
-/** Someone a used-up code already signed in, but whose new password was not accepted yet. */
-let codeAccepted: { email: string; user: User } | null = null;
+/** Someone their code already signed in, but whose new password is not set yet. */
+let codeAccepted: User | null = null;
+/** The same, kept on the device: without the password they could never sign in again. */
+const PASSWORD_DUE = 'bt-password-due';
+/** A password that may have been saved, although no answer came. */
+let maybeSaved = '';
+/** Whether this person still has to choose a password. */
+export function resumePassword(user: User) {
+  if (!user.email || readLocal(PASSWORD_DUE) !== user.email.toLowerCase()) {
+    return false;
+  }
+  codeAccepted = user;
+  mode = 'choose';
+  return true;
+}
 
 /** Where a code was sent. A phone may close the app while the person reads the email. */
 const CODE_SENT = 'bt-code-sent';
@@ -104,6 +125,7 @@ export function drawSignIn(message?: string) {
   updateStrength();
   $('#lk-msg').textContent = message || text.message;
   $('#au-go').textContent = text.button;
+  $('#au-el').hidden = mode === 'choose';
   $('#au-cl').hidden = !text.hasCode;
   $('#au-pl').hidden = !text.password;
   $('#au-pn').textContent = text.password ?? '';
@@ -125,6 +147,11 @@ export function drawSignIn(message?: string) {
 }
 
 function goTo(next: Mode) {
+  if (codeAccepted) {
+    codeAccepted = null;
+    removeLocal(PASSWORD_DUE);
+    void session.remote!.signOut();
+  }
   if (next === 'in') {
     removeLocal(CODE_SENT);
   }
@@ -169,16 +196,27 @@ async function send(email: string, password: string, code: string): Promise<User
     mode = 'reset';
     return '';
   }
-  if (codeAccepted?.email !== email) {
-    const user = await remote.useCode(email, code, mode === 'invite' ? 'invite' : 'reset');
-    codeAccepted = { email, user };
+  if (!codeAccepted) {
+    writeLocal(PASSWORD_DUE, email.toLowerCase());
+    codeAccepted = await remote.useCode(email, code, mode === 'invite' ? 'invite' : 'reset');
+    removeLocal(CODE_SENT);
+    mode = 'choose';
   }
-  await remote.setPassword(password);
-  return codeAccepted.user;
+  try {
+    await remote.setPassword(password);
+  } catch (e) {
+    if (isNoAnswer(e)) {
+      maybeSaved = password;
+    }
+    if (maybeSaved !== password || !isAlreadyThePassword(e)) {
+      throw e;
+    }
+  }
+  return codeAccepted;
 }
 
 async function submit() {
-  const email = textOf('#au-e');
+  const email = codeAccepted?.email ?? textOf('#au-e');
   const password = $input('#au-p').value;
   const code = tidyCode($input('#au-c').value);
   const error = $('#au-err');
@@ -200,6 +238,8 @@ async function submit() {
     }
     newAccountPassword = isNew ? password : '';
     codeAccepted = null;
+    maybeSaved = '';
+    removeLocal(PASSWORD_DUE);
     mode = 'in';
     removeLocal(CODE_SENT);
     clearInputs('#au-c', '#au-p');

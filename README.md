@@ -58,7 +58,7 @@ Both values are meant to be public. They only work together with the privacy rul
 
 In Supabase, open **Authentication → Sign In / Providers**:
 
-1. Under **Email**, turn **Confirm email** off and save. (It's only you, so there's no need for a confirmation email. If you leave it on, also set **Authentication → URL Configuration → Site URL** to your app's address from step 5, so the email link comes back to the app.)
+1. Under **Email**, turn **Confirm email** off and save, or leave it on if you go on to step 9. (It's only you, so there's no need for a confirmation email. If you leave it on, also set **Authentication → URL Configuration → Site URL** to your app's address from step 5, so the email link comes back to the app.)
 2. You'll come back after step 6 to turn off new sign-ups.
 
 ## Step 5 — Put the app online with GitHub Pages (10 min)
@@ -107,6 +107,7 @@ Each person gets their own account and their own encrypted budget. Nobody can se
 3. **Send codes, not links.** In **Authentication → Emails → Templates**, replace three templates with the files in `supabase/emails/`: *Invite user* (`invite.html`), *Reset password* (`reset-password.html`) and *Change email address* (`change-email.html`). A link would open in Safari instead of the installed app.
 4. **Set your address** in **Authentication → URL Configuration → Site URL**. The invitation links to it.
 5. In **Authentication → Sign In / Providers → Email**, check:
+   - **Confirm email** is on, unlike in step 4. With it off, Supabase changes an email after only one of the two codes.
    - **Secure email change** is on, so a change needs a code from both addresses.
    - **Secure password change** is on.
    - **Require current password when updating** is off. The app checks the password itself, and with this on, invited people could not choose their first one.

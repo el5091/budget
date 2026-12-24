@@ -30,23 +30,26 @@ export interface Remote {
   /** `confirm` means the person has to follow a link in an email first. */
   signUp(email: string, password: string): Promise<User | { confirm: true }>;
   signOut(): Promise<void>;
-  /** Runs when the server ended the session: the password changed elsewhere, or another tab signed out. */
-  onSignedOut(listener: () => void): void;
+  /** Runs when the session changes, also from another tab: it ended, its email changed, or it is someone else's. */
+  onSession(listener: (user: User | null) => void): void;
+  /** Asks the server who this is now. Fails if the session or the account is gone. */
+  currentUser(): Promise<User>;
   /** Emails a code. Says nothing about whether the address has an account. */
   sendResetCode(email: string): Promise<void>;
   /** Signs in with an emailed code, which works once. */
   useCode(email: string, code: string, purpose: CodePurpose): Promise<User>;
   /** Signs out every other device. */
   setPassword(password: string): Promise<void>;
-  /** Emails one code to the old address and one to the new. */
+  /** Emails one code to the new address and one to the old. */
   requestEmailChange(email: string): Promise<void>;
   /** The user with the new address once both codes are in; null after the first. */
   confirmEmailChange(address: string, code: string): Promise<User | null>;
   /** Removes the account and everything stored with it. The password must have been given just before. */
   deleteAccount(): Promise<void>;
-  upsert(rows: SealedRow[]): Promise<void>;
+  /** Refuses if someone else is signed in by now, as `pull` does. */
+  upsert(uid: string, rows: SealedRow[]): Promise<void>;
   /** Rows changed at or after `since`, oldest first. */
-  pull(since: string): Promise<StoredRow[]>;
+  pull(uid: string, since: string): Promise<StoredRow[]>;
   prices?(symbols: string[]): Promise<{ q: Quotes }>;
-  subscribe(onChange: () => void): () => void;
+  subscribe(uid: string, onChange: () => void): () => void;
 }

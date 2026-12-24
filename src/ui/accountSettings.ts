@@ -3,6 +3,7 @@ import {
   confirmEmailChange,
   confirmPassword,
   deleteAccount,
+  finishDeleting,
   forgetEmailChange,
   isPassphrase,
   pendingEmailChange,
@@ -17,6 +18,12 @@ import { accountProblem, tidyCode } from './accountErrors.ts';
 import { updateStrength } from './passwordStrength.ts';
 import { toast } from './toast.ts';
 
+/** One press of the button. Closing the dialog or locking the app calls it off, until the last call is sent. */
+interface Attempt {
+  isOff: () => boolean;
+  /** From here on it can't be called off. */
+  commit: () => void;
+}
 type Step = 'password' | 'email' | 'codes' | 'delete';
 interface StepText {
   title: string;
@@ -26,7 +33,7 @@ interface StepText {
   /** The parts of the dialog this step uses. */
   shows: string[];
   /** Returns what is wrong, or nothing when done. */
-  run: () => Promise<string | void>;
+  run: (attempt: Attempt) => Promise<string | void>;
 }
 const WRONG_PASSWORD = 'That account password is not right.';
 const PARTS = ['#my-pl', '#my-nl', '#my-ml', '#my-c1l', '#my-c2l', '#my-re'];
@@ -36,11 +43,11 @@ const STEPS: Record<Step, StepText> = {
   password: {
     title: 'Change account password',
     text: () =>
-      'This is what you sign in with. Your passphrase stays the same. Your other devices will be signed out.',
+      'This is what you sign in with. Your passphrase stays the same. Your other devices will be signed out within about an hour.',
     button: 'Change password',
     progress: 'Changing…',
     shows: ['#my-pl', '#my-nl'],
-    async run() {
+    async run(attempt) {
       const next = $input('#my-n').value;
       const problem = passwordProblem(next, emailParts());
       if (problem) {
@@ -52,9 +59,14 @@ const STEPS: Record<Step, StepText> = {
       if (!(await confirmPassword($input('#my-p').value))) {
         return WRONG_PASSWORD;
       }
+      if (attempt.isOff()) {
+        return;
+      }
+      attempt.commit();
       await session.remote!.setPassword(next);
+      forgetEmailChange(); // the server drops those codes
       close();
-      toast('Password changed. Your other devices will ask for it');
+      toast('Password changed. Your other devices will ask for it within an hour');
     },
   },
   email: {
@@ -64,7 +76,7 @@ const STEPS: Record<Step, StepText> = {
     button: 'Email me the codes',
     progress: 'Sending…',
     shows: ['#my-pl', '#my-ml'],
-    async run() {
+    async run(attempt) {
       const to = textOf('#my-m');
       if (!/^\S+@\S+\.\S+$/.test(to)) {
         return 'Enter the new email.';
@@ -75,8 +87,13 @@ const STEPS: Record<Step, StepText> = {
       if (!(await confirmPassword($input('#my-p').value))) {
         return WRONG_PASSWORD;
       }
+      if (attempt.isOff()) {
+        return;
+      }
       await requestEmailChange(to);
-      show('codes');
+      if (!attempt.isOff()) {
+        show('codes');
+      }
     },
   },
   codes: {
@@ -85,19 +102,20 @@ const STEPS: Record<Step, StepText> = {
     button: 'Change email',
     progress: 'Checking…',
     shows: ['#my-c1l', '#my-c2l', '#my-re'],
-    async run() {
+    async run(attempt) {
       const change = pendingEmailChange();
       if (!change) {
         return 'Those codes have expired. Start over to get new ones.';
       }
       const [oldCode, newCode] = [tidyCode($input('#my-c1').value), tidyCode($input('#my-c2').value)];
-      if (!newCode || (!oldCode && !change.oldDone)) {
+      if ((!newCode && !change.newDone) || (!oldCode && !change.oldDone)) {
         return 'Enter both codes.';
       }
       try {
-        setUser(await confirmEmailChange(change, oldCode, newCode));
+        attempt.commit();
+        setUser(await confirmEmailChange(oldCode, newCode));
       } finally {
-        $('#my-c1l').hidden = !!pendingEmailChange()?.oldDone;
+        hideAcceptedCodes();
       }
       close();
       toast('Email changed');
@@ -106,27 +124,46 @@ const STEPS: Record<Step, StepText> = {
   delete: {
     title: 'Delete your account',
     text: () =>
-      'This removes your sign-in and your whole budget from the server and this device, for good. Nobody can bring it back. If you may want it later, save a backup first.',
+      'This removes your sign-in and your whole budget from the server and this device, for good. Nobody can bring it back. If you may want it later, save a backup first. Sign out on your other devices before you do this, so no copy stays there.',
     button: 'Delete my account',
     progress: 'Deleting…',
     shows: ['#my-pl'],
-    async run() {
+    async run(attempt) {
+      if (await finishDeleting()) {
+        return;
+      }
       if (!(await confirmPassword($input('#my-p').value))) {
         return WRONG_PASSWORD;
       }
+      if (attempt.isOff()) {
+        return;
+      }
+      attempt.commit();
       await deleteAccount();
     },
   },
 };
 
 let step: Step = 'password';
+/** Counts openings, so an attempt can tell that the dialog is no longer its own. */
+let visit = 0;
+let isCommitted = false;
 const close = () => $dialog('#my').close();
 
+function hideAcceptedCodes() {
+  const change = pendingEmailChange();
+  $('#my-c1l').hidden = !!change?.oldDone;
+  $('#my-c2l').hidden = !!change?.newDone;
+}
+function setCommitted(committed: boolean) {
+  isCommitted = $button('#my-x').disabled = $button('#my-re').disabled = committed;
+}
+
 function show(next: Step) {
+  visit++;
   step = next;
   const { title, text, button, shows } = STEPS[step];
   clearInputs(...INPUTS);
-  updateStrength();
   $('#my-h').textContent = title;
   $('#my-t').textContent = text();
   $('#my-er').textContent = '';
@@ -134,10 +171,11 @@ function show(next: Step) {
   for (const part of PARTS) {
     $(part).hidden = !shows.includes(part);
   }
+  updateStrength();
   if (step === 'codes') {
     const change = pendingEmailChange()!;
-    $('#my-c1l').hidden = !!change.oldDone;
-    $('#my-c1n').textContent = `Code sent to ${session.user?.email}`;
+    hideAcceptedCodes();
+    $('#my-c1n').textContent = `Code sent to ${change.from}`;
     $('#my-c2n').textContent = `Code sent to ${change.to}`;
   }
   if (!$dialog('#my').open) {
@@ -154,10 +192,17 @@ async function submit() {
   }
   const { progress, run } = STEPS[step];
   await whileBusy($button('#my-go'), progress, async () => {
+    const mine = visit;
+    const attempt = { isOff: () => visit !== mine || !$dialog('#my').open, commit: () => setCommitted(true) };
+    let problem: string;
     try {
-      error.textContent = (await run()) ?? '';
+      problem = (await run(attempt)) ?? '';
     } catch (e) {
-      error.textContent = accountProblem(e);
+      problem = accountProblem(e);
+    }
+    setCommitted(false);
+    if (!attempt.isOff()) {
+      error.textContent = problem;
     }
   });
 }
@@ -172,7 +217,15 @@ export function initAccountSettings() {
     show('email');
   });
   onSubmit('#my-f', submit);
+  $('#my').addEventListener('cancel', (event) => {
+    if (isCommitted) {
+      event.preventDefault();
+    }
+  });
   $dialog('#my').addEventListener('close', () => {
+    if ($dialog('#my').open) {
+      return; // the event can come late, after it was opened again
+    }
     clearInputs(...INPUTS);
     updateStrength();
     for (const part of ['#my-t', '#my-er', '#my-c1n', '#my-c2n']) {

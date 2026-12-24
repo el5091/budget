@@ -131,6 +131,13 @@ class Suite:
         self.page.evaluate('n=>{location.hash="#/"+n}', name)
         self.page.wait_for_timeout(200)
 
+    def lose_answer(self, path):
+        """The next call reaches the server, but its answer never arrives."""
+        def lose(route):
+            route.fetch()
+            route.abort()
+        self.page.route(f'**{path}', lose, times=1)
+
     def add_account(self, name, kind, balance):
         self.tap('#nv-add', 50)
         self.tap('.tabs button[data-t=acct]', 50)

@@ -11,12 +11,12 @@ import { createSupabaseRemote } from '../sync/supabaseRemote.ts';
 import { openSyncStore } from '../sync/syncStore.ts';
 import { showLockScreen } from '../ui/lockScreen.ts';
 import { drawRecovery } from '../ui/recovery.ts';
+import { resumePassword } from '../ui/signIn.ts';
 import { showSyncStatus } from '../ui/syncStatus.ts';
-import { LAST_USER } from './account.ts';
+import { LAST_USER, WAS_SIGNED_OUT, endSession, isLeaving } from './account.ts';
 import { readRecoveryRecord } from './recovery.ts';
 import { onKeyRecordChange } from './vault.ts';
 
-const WAS_SIGNED_OUT = 'bt-signed-out';
 const SESSION_TIMEOUT_MS = 6000;
 
 /** The server to use, or null if config.js still holds the example values. */
@@ -42,28 +42,53 @@ export async function startApp() {
   if (!session.remote) {
     return showLockScreen('config');
   }
-  session.remote.onSignedOut(() => {
-    writeLocal(WAS_SIGNED_OUT, 1);
-    location.reload();
-  });
-  const user = (await signedInUser()) ?? (navigator.onLine ? null : readLocalJson<User>(LAST_USER));
-  if (user) {
-    removeLocal(WAS_SIGNED_OUT);
-    return openAccount(user);
+  session.remote.onSession((user) => void onSessionChange(user));
+  const last = readLocalJson<User>(LAST_USER);
+  const wasSignedOut = () => !!readLocal(WAS_SIGNED_OUT);
+  const user = await signedInUser();
+  if (user && user !== 'unknown') {
+    return resumePassword(user) ? showLockScreen('auth') : openAccount(user);
   }
-  const message = readLocal(WAS_SIGNED_OUT)
-    ? 'You were signed out, usually because your password was changed. Sign in again to carry on.'
-    : undefined;
-  removeLocal(WAS_SIGNED_OUT);
-  showLockScreen('auth', message);
+  if (last && !wasSignedOut()) {
+    if (user === 'unknown' || !navigator.onLine) {
+      return openAccount(last); // the copy on this device works without a server
+    }
+    await endSession(last);
+    session.user = null;
+  }
+  showLockScreen(
+    'auth',
+    last && wasSignedOut()
+      ? 'You were signed out, usually because your password was changed. Sign in again to carry on.'
+      : undefined,
+  );
 }
 
+/** Who is signed in; 'unknown' if that could not be found out in time. */
 async function signedInUser() {
   try {
     return await withTimeout(session.remote!.session(), SESSION_TIMEOUT_MS);
   } catch {
-    return null;
+    return 'unknown';
   }
+}
+
+/** The session changed while a budget is open, here or in another tab. */
+async function onSessionChange(user: User | null) {
+  const open = session.user;
+  if (!open || isLeaving()) {
+    return;
+  }
+  if (user?.uid === open.uid) {
+    if (user.email !== open.email) {
+      setUser(user);
+    }
+    return;
+  }
+  if (!user && readLocal(LAST_USER)) {
+    await endSession(open);
+  }
+  location.reload(); // someone else, or nobody: this budget must not stay open
 }
 
 /** Shows and remembers who is signed in. */
@@ -74,6 +99,7 @@ export function setUser(user: User) {
 }
 
 export async function openAccount(user: User) {
+  removeLocal(WAS_SIGNED_OUT);
   setUser(user);
   showLockScreen('wait', 'Opening your budget…');
 

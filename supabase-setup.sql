@@ -42,6 +42,9 @@ create policy "Own records only" on public.records
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
+-- Nobody needs these, and row rules do not cover them.
+revoke truncate, references, trigger on public.records from anon, authenticated;
+
 -- Live updates between your devices.
 do $$
 begin
@@ -52,6 +55,9 @@ begin
     alter publication supabase_realtime add table public.records;
   end if;
 end $$;
+
+-- Rows are really deleted only when an account is. Row rules do not cover such messages, so do not send them.
+alter publication supabase_realtime set (publish = 'insert, update');
 
 -- Limits, so that one account cannot fill up the database. Far above what a budget needs: a busy month is
 -- about 100 records of half a kilobyte. Going over refuses the new change; what is stored stays as it is.
@@ -68,9 +74,10 @@ begin
   if auth.uid() is null then
     return null; -- the SQL editor
   end if;
-  select count(*) as items, coalesce(sum(pg_column_size(data)), 0) as bytes into used
+  -- deleted ones leave a small marker behind, which must not keep people from making room
+  select count(*) filter (where not deleted) as items, count(*) as rows, coalesce(sum(pg_column_size(data)), 0) as bytes into used
     from public.records where user_id = auth.uid();
-  if used.items > 50000 or used.bytes > 25 * 1024 * 1024 then
+  if used.items > 50000 or used.rows > 200000 or used.bytes > 25 * 1024 * 1024 then
     raise exception 'storage_full';
   end if;
   return null;

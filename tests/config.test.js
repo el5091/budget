@@ -2,7 +2,7 @@
 (function () {
   const API = '%API%';
   let s = null;
-  let onSignedOut = () => {};
+  let onSession = () => {};
   try {
     s = JSON.parse(localStorage.getItem('mock-session') || 'null');
   } catch (e) {}
@@ -19,13 +19,25 @@
     const j = await r.json();
     if (r.status === 401 && s) {
       drop();
-      onSignedOut();
+      onSession(null);
     }
     if (!r.ok) throw new Error(j.error);
     return j;
   };
   const call = async (p, body) =>
     answer(await fetch(API + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }));
+  addEventListener('storage', (e) => {
+    if (e.key === 'mock-session') {
+      s = JSON.parse(e.newValue || 'null');
+      onSession(s);
+    }
+  });
+  const mustBe = (uid) => {
+    if (s?.uid !== uid) {
+      onSession(s);
+      throw new Error('Signed out');
+    }
+  };
   const mine = (more) => ({ uid: s.uid, sid: s.sid, how: s.how, ...more });
   window.BT_REMOTE = {
     async session() {
@@ -36,9 +48,10 @@
     async signOut() {
       drop();
     },
-    onSignedOut(listener) {
-      onSignedOut = listener;
+    onSession(listener) {
+      onSession = listener;
     },
+    currentUser: async () => keep({ ...s, ...(await call('/me', mine())) }),
     sendResetCode: (email) => call('/recover', { email }),
     useCode: async (email, code, type) => keep(await call('/verify', { email, code, type })),
     setPassword: (pw) => call('/password', mine({ pw })),
@@ -48,7 +61,10 @@
       return j.waiting ? null : keep(j);
     },
     deleteAccount: () => call('/delete', mine()),
-    upsert: (rows) => call('/upsert', mine({ rows })),
+    async upsert(uid, rows) {
+      mustBe(uid);
+      await call('/upsert', mine({ rows }));
+    },
     async prices(symbols) {
       try {
         return await call('/prices', { symbols });
@@ -57,8 +73,8 @@
         throw e;
       }
     },
-    pull: async (since) => answer(await fetch(`${API}/pull?${new URLSearchParams({ uid: s.uid, sid: s.sid, since: since || '' })}`)),
-    subscribe(cb) {
+    pull: async (uid, since) => mustBe(uid) || answer(await fetch(`${API}/pull?${new URLSearchParams({ uid: s.uid, sid: s.sid, since: since || '' })}`)),
+    subscribe(uid, cb) {
       const t = setInterval(cb, 1500);
       return () => clearInterval(t);
     },
