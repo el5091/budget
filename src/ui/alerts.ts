@@ -1,0 +1,49 @@
+/* Warnings on Overview, each a tap away from where to do something about it. */
+import { shortDate } from '../lib/dates.ts';
+import { $, closest, esc, setHtml } from '../lib/dom.ts';
+import { money, moneyWhole, plural } from '../lib/format.ts';
+import { alerts } from '../model/alerts.ts';
+import type { Alert } from '../model/alerts.ts';
+import { categoryInfo } from '../model/buckets.ts';
+import { isThisMonth } from '../state/clock.ts';
+import { goTo, showPart } from './router.ts';
+
+export function alertText(alert: Alert) {
+  if (alert.kind === 'short') {
+    return `${alert.account} runs short on ${shortDate(alert.on)}. It needs ${money(alert.needs)} more.`;
+  }
+  const { name } = categoryInfo(alert.bucket);
+  if (alert.kind === 'over') {
+    const by = moneyWhole(alert.by);
+    return alert.later
+      ? `${name} will go ${by} over plan once this month’s bills are paid.`
+      : `${name} is ${by} over plan this month.`;
+  }
+  return `${moneyWhole(Math.floor(alert.left))} left in ${name} for ${alert.days} more ${plural(alert.days, 'day')}.`;
+}
+
+export function drawAlerts() {
+  const list = isThisMonth() ? alerts() : [];
+  $('#al-l').hidden = !list.length;
+  setHtml(
+    $('#al-l'),
+    list
+      .map(
+        (alert) =>
+          `<button type="button" data-al="${alert.kind}"><span>${esc(alertText(alert))}</span><span class="lk">${alert.kind === 'short' ? 'See bills' : 'See plan'}</span></button>`,
+      )
+      .join(''),
+  );
+}
+
+export function initAlerts() {
+  $('#al-l').addEventListener('click', (event) => {
+    const button = closest(event, '[data-al]');
+    if (button?.dataset.al === 'short') {
+      $('#up').scrollIntoView({ block: 'start' });
+    } else if (button) {
+      showPart('month');
+      goTo('plan');
+    }
+  });
+}

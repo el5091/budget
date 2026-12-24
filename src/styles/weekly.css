@@ -1,0 +1,81 @@
+#wkc:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  background: var(--soft);
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 28px;
+}
+#wkc h2 {
+  font-size: 28px;
+}
+#wkc .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#wkc-x {
+  background: var(--bg);
+}
+#wk .big {
+  font-size: 48px;
+  line-height: 1;
+  margin-right: 4px;
+}
+#wk h3 {
+  font-size: 16px;
+  margin: 20px 0 4px;
+}
+#wk p,
+#wk li {
+  overflow-wrap: anywhere;
+}
+#wk ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+#wk dl {
+  margin: 0;
+}
+#wk dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+#wk dt {
+  overflow-wrap: anywhere;
+}
+#wk dd {
+  flex: none;
+  margin: 0;
+  font-size: 20px;
+}
+.wkb {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.wkb button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  min-height: 48px;
+  text-align: left;
+  white-space: normal;
+}
+.wkb button span:first-child {
+  overflow-wrap: anywhere;
+}
+.wkb .num {
+  flex: none;
+  font-size: 20px;
+}

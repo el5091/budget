@@ -9,6 +9,7 @@ import { initActivity } from './ui/activity.ts';
 import { initAddDialog } from './ui/addDialog.ts';
 import { initAddForms } from './ui/addForms.ts';
 import { initAddStock } from './ui/addStock.ts';
+import { initAlerts } from './ui/alerts.ts';
 import { initAutoLock } from './ui/autoLock.ts';
 import { initBackup } from './ui/backup.ts';
 import { initBillCard } from './ui/billCard.ts';
@@ -47,6 +48,7 @@ import { initTooltip } from './ui/tooltip.ts';
 import { initTour } from './ui/tour.ts';
 import { drawTrends, initTrends } from './ui/trends.ts';
 import { initUpcoming } from './ui/upcoming.ts';
+import { initWeekly } from './ui/weekly.ts';
 
 const MINUTE_MS = 60_000;
 
@@ -74,6 +76,8 @@ initBreakdown();
 initGoals();
 initTrends();
 initUpcoming();
+initAlerts();
+initWeekly();
 initSafeToSpend();
 initInvestments();
 initAddForms();

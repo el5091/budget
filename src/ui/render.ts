@@ -10,6 +10,7 @@ import { drawAccounts } from './accounts.ts';
 import { drawExpenses, drawPaychecks } from './activity.ts';
 import { drawAddForms, followNewDay } from './addForms.ts';
 import { drawStockForm } from './addStock.ts';
+import { drawAlerts } from './alerts.ts';
 import { drawBackupStatus } from './backup.ts';
 import { drawBillCard } from './billCard.ts';
 import { drawBreakdown } from './breakdown.ts';
@@ -29,6 +30,7 @@ import { drawSafeToSpend } from './safeToSpend.ts';
 import { drawSubcategorySettings } from './subcategorySettings.ts';
 import { drawTrends } from './trends.ts';
 import { drawUpcoming } from './upcoming.ts';
+import { drawWeekly } from './weekly.ts';
 
 function drawUnreadableNotice() {
   const count = session.key ? unreadableCount() : 0;
@@ -65,6 +67,8 @@ export function render() {
   drawOverview(month);
   drawUpcoming();
   drawSafeToSpend();
+  drawAlerts();
+  drawWeekly();
   drawChecklist();
   drawBackupStatus();
   drawSortWords();

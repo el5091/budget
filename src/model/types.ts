@@ -161,6 +161,12 @@ export interface SetupProgress {
   hide?: boolean;
 }
 
+/** The weekly check-in: the last day of the newest week that was looked at or skipped. */
+export interface CheckIn extends Saved {
+  done?: IsoDate;
+  off?: boolean;
+}
+
 /** Your own words for sorting expenses into buckets. */
 export interface SortWords extends Saved {
   words: Partial<Record<Category, string[]>>;
@@ -191,8 +197,8 @@ export interface Records {
   pay: Paycheck[];
   exp: Expense[];
   owed: Iou[];
-  /** Settings, told apart by id: targets, setup progress, sort words, categories, saved plans. */
-  cfg: (Saved | Targets | SortWords | Subcategories | SavedPlan | (Saved & SetupProgress))[];
+  /** Settings, told apart by id: targets, setup progress, check-in, sort words, categories, saved plans. */
+  cfg: (Saved | CheckIn | Targets | SortWords | Subcategories | SavedPlan | (Saved & SetupProgress))[];
   rec: Repeating[];
   hold: Holding[];
   mkt: MarketRecord[];

@@ -84,6 +84,17 @@
           <div class="wrap">
             <div class="ask" id="pdc" hidden></div>
             <div class="ask" id="blc" hidden></div>
+            <div id="wkc" hidden>
+              <div>
+                <h2>Weekly check-in</h2>
+                <p class="mute" id="wkc-n"></p>
+              </div>
+              <div class="row">
+                <button type="button" class="pri" data-week>Look at your week</button
+                ><button type="button" id="wkc-x">Not this week</button>
+              </div>
+            </div>
+            <div id="al-l" role="group" aria-label="Alerts" hidden></div>
             <div id="chk" hidden>
               <div class="hd">
                 <div>
@@ -504,6 +515,15 @@
               </div>
               <div class="set">
                 <div>
+                  <b>Weekly check-in</b>
+                  <p class="mute" id="me-wk"></p>
+                </div>
+                <div class="row">
+                  <button data-week>Look at last week</button><button id="me-wkt"></button>
+                </div>
+              </div>
+              <div class="set">
+                <div>
                   <b>Backup &amp; restore</b>
                   <p class="mute" id="me-bk"></p>
                 </div>
@@ -793,6 +813,15 @@
         <div class="row">
           <button type="button" class="pri" id="sf-x">Got it</button
           ><button type="button" id="sf-add" hidden></button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="wk" aria-labelledby="wk-t">
+      <div class="dg">
+        <h2 id="wk-t"></h2>
+        <div id="wk-l"></div>
+        <div class="row">
+          <button type="button" class="pri" id="wk-ok">Done</button>
         </div>
       </div>
     </dialog>

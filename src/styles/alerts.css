@@ -1,0 +1,27 @@
+#al-l:not([hidden]) {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 28px;
+}
+#al-l button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 18px;
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 16px;
+  text-align: left;
+  white-space: normal;
+  background: var(--soft);
+  box-shadow: inset 4px 0 0 var(--v);
+}
+#al-l button > span:first-child {
+  overflow-wrap: anywhere;
+}
+#al-l .lk {
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
