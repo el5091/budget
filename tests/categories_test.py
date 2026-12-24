@@ -65,7 +65,7 @@ def steps(t):
     t.view('activity')
     check('shown in Activity', past(), ['Wants', 'Needs Groceries', 'Needs Groceries', 'Needs Groceries'])
     page.fill('#xq', 'grocer')
-    check('search finds a category', len(past()), 3)
+    check('search finds a category, in every month', len(past()), 4)
     page.fill('#xq', '')
 
     # where it went

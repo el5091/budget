@@ -75,8 +75,10 @@ export function monthStats(month: IsoMonth): MonthStats {
   };
 }
 export const viewedMonthStats = () => monthStats(clock.month);
-export const viewedMonthExpenses = (): Expense[] =>
-  records.exp.filter((e) => monthOf(e.date) === clock.month).sort((a, b) => b.date.localeCompare(a.date));
+const newestFirst = (a: Expense, b: Expense) => b.date.localeCompare(a.date);
+export const viewedMonthExpenses = () =>
+  records.exp.filter((e) => monthOf(e.date) === clock.month).sort(newestFirst);
+export const allExpenses = () => [...records.exp].sort(newestFirst);
 
 /** Take-home to plan with: this month's, or the last month that had a paycheck. */
 export function planningIncome() {

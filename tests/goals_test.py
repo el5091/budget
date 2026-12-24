@@ -36,6 +36,7 @@ def steps(t):
     t.visit('2026-12-24')
     t.sign_up('goals@example.com')
     t.view('plan')
+    tap('#pv [data-s=goals]')
     page.click('#gl-add')
     check('needs an account first', [page.is_visible('#f-acct'), 'First add the account' in text('#toast')], [True, True])
     tap('#add-x')
@@ -77,6 +78,7 @@ def steps(t):
     for amount, date in (('100', '2026-10-24'), ('50', '2026-11-24'), ('150', '2026-12-20')):
         move(amount, date)
     t.view('plan')
+    tap('#pv [data-s=goals]')
     check('first fills, the rest spills over', goals(), [['Emergency fund', '100%', '$6,000.00'], ['Trip', '10%', '$100.00']])
     check('reached', says(0), 'Reached.')
     check('when, at this pace', says(1), 'It grows about $150 a month, so you get there around Jun 2027.')
@@ -122,6 +124,7 @@ def steps(t):
 
     move('10', '2026-12-30')
     t.view('plan')
+    tap('#pv [data-s=goals]')
     check('a transfer dated ahead changes nothing yet', ['$500.00' in text('#gl-l'), '$6,000.00 of' in text('#gl-l')], [True, True])
 
     t.fits('#goals .gl,#goals .glh,#goals .hd', 'goals')
@@ -141,6 +144,7 @@ def steps(t):
     page.click('#ed-d')
     page.click('#ed-d')
     t.view('plan')
+    tap('#pv [data-s=goals]')
     check('its account is gone', 'Its account was deleted' in text('#gl-l'))
     t.view('me')
     page.click('#clear')

@@ -177,7 +177,7 @@
 
       <div data-v="activity" hidden>
         <div class="band" style="padding-bottom: 0">
-          <div class="wrap flt" id="av" role="group" aria-label="Show" style="margin-bottom: 0">
+          <div class="wrap flt parts" id="av" role="group" aria-label="Show" style="margin-bottom: 0">
             <button aria-pressed="true" data-s="expenses">Expenses</button
             ><button aria-pressed="false" data-s="paychecks">Paychecks</button
             ><button aria-pressed="false" data-s="repeats">Repeating</button>
@@ -190,11 +190,11 @@
               <p class="mute"><span id="x-tot"></span> Tap a row to edit.</p>
               <button class="sg" data-import>Import from bank</button>
             </div>
+            <input id="xq" type="search" placeholder="Search every month" aria-label="Search every month" />
             <div class="flt" id="xf">
-              <button type="button" id="x-sub" aria-pressed="true" hidden></button
-              ><input id="xq" type="search" placeholder="Search this month" aria-label="Search this month" />
+              <button type="button" id="x-sub" aria-pressed="true" hidden></button>
             </div>
-            <table class="lst">
+            <table class="lst" id="x-tb">
               <thead>
                 <tr>
                   <th>Date</th>
@@ -207,6 +207,7 @@
               </thead>
               <tbody id="xt"></tbody>
             </table>
+            <button type="button" class="sg" id="x-more" hidden></button>
           </div>
         </section>
 
@@ -246,50 +247,59 @@
       </div>
 
       <div data-v="plan" hidden>
-        <section class="band" id="buckets">
-          <div class="wrap">
-            <div class="hd">
-              <h2>Buckets vs. targets</h2>
-              <p class="mute" id="b-sum"></p>
-            </div>
-            <div class="bk">
-              <svg id="donut" viewBox="0 0 200 200" role="img" aria-label="Spending by bucket"></svg>
-              <div id="bars"></div>
-            </div>
-            <div id="bd" hidden>
+        <div class="band" style="padding-bottom: 0">
+          <div class="wrap flt parts" id="pv" role="group" aria-label="Show" style="margin-bottom: 0">
+            <button aria-pressed="true" data-s="month">This month</button
+            ><button aria-pressed="false" data-s="goals">Goals</button
+            ><button aria-pressed="false" data-s="trends">Trends</button>
+          </div>
+        </div>
+        <div id="month">
+          <section class="band" id="buckets">
+            <div class="wrap">
               <div class="hd">
-                <h3>Where it went</h3>
-                <button type="button" class="sg" id="bd-s">Sort expenses without a category</button>
+                <h2>Buckets vs. targets</h2>
+                <p class="mute" id="b-sum"></p>
               </div>
-              <div id="bd-l"></div>
-            </div>
-          </div>
-        </section>
-
-        <section class="band" id="plans">
-          <div class="wrap">
-            <div class="hd">
-              <div class="hsw">
-                <h2>Usual plan</h2>
-                <div class="seg" role="group" aria-label="Set every target in">
-                  <button type="button" data-m="pct" aria-label="Percent of take-home">%</button
-                  ><button type="button" data-m="amt" aria-label="Dollars a month">$</button>
+              <div class="bk">
+                <svg id="donut" viewBox="0 0 200 200" role="img" aria-label="Spending by bucket"></svg>
+                <div id="bars"></div>
+              </div>
+              <div id="bd" hidden>
+                <div class="hd">
+                  <h3>Where it went</h3>
+                  <button type="button" class="sg" id="bd-s">Sort expenses without a category</button>
                 </div>
+                <div id="bd-l"></div>
               </div>
-              <p class="mute">Changes save by themselves.</p>
             </div>
-            <p class="mute" id="pl-u"></p>
-            <div id="usual"></div>
-            <h3>Paychecks this month</h3>
-            <div id="pl-c"></div>
-            <div id="pl-sw" hidden>
-              <h3>Saved plans</h3>
-              <div id="pl-s"></div>
-            </div>
-          </div>
-        </section>
+          </section>
 
-        <section class="band" id="goals">
+          <section class="band" id="plans">
+            <div class="wrap">
+              <div class="hd">
+                <div class="hsw">
+                  <h2>Usual plan</h2>
+                  <div class="seg" role="group" aria-label="Set every target in">
+                    <button type="button" data-m="pct" aria-label="Percent of take-home">%</button
+                    ><button type="button" data-m="amt" aria-label="Dollars a month">$</button>
+                  </div>
+                </div>
+                <p class="mute">Changes save by themselves.</p>
+              </div>
+              <p class="mute" id="pl-u"></p>
+              <div id="usual"></div>
+              <h3>Paychecks this month</h3>
+              <div id="pl-c"></div>
+              <div id="pl-sw" hidden>
+                <h3>Saved plans</h3>
+                <div id="pl-s"></div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <section class="band" id="goals" hidden>
           <div class="wrap">
             <div class="hd">
               <h2>Savings goals</h2>
@@ -299,7 +309,7 @@
           </div>
         </section>
 
-        <section class="band" id="trends" style="border-top: 1px solid var(--line)">
+        <section class="band" id="trends" hidden>
           <div class="wrap">
             <div class="hd">
               <h2 id="tr-h">Trends</h2>

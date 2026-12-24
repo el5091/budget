@@ -7,7 +7,7 @@ import { hasNoData, saveSetupProgress, setupProgress } from '../state/setupProgr
 import { openAddDialog } from './addDialog.ts';
 import { openBackup } from './backup.ts';
 import { openRecovery } from './recovery.ts';
-import { goTo } from './router.ts';
+import { goTo, showPart } from './router.ts';
 import { closeSetupIfOpen, offerSetup, openSetup } from './setup.ts';
 import { toast } from './toast.ts';
 import { startTour } from './tour.ts';
@@ -35,7 +35,10 @@ const ITEMS: Item[] = [
     key: 'plan',
     text: 'Choose your targets',
     isDone: () => records.cfg.some((c) => c.id === TARGETS_ID),
-    open: () => goTo('plan'),
+    open: () => {
+      showPart('month');
+      goTo('plan');
+    },
   },
   {
     key: 'exp',

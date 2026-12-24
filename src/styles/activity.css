@@ -9,8 +9,13 @@
   background: var(--ink);
   color: var(--bg);
 }
-.flt input {
-  max-width: 260px;
+#xq {
+  width: 100%;
+  max-width: 420px;
+  margin-bottom: 12px;
+}
+#x-more {
+  margin-top: 14px;
 }
 @media (max-width: 600px) {
   .flt {
@@ -25,12 +30,19 @@
   .flt button {
     flex: none;
   }
-  .flt input {
-    flex: none;
-    width: 180px;
+  #xq {
+    max-width: none;
   }
 }
 .tot {
   font-size: 14px;
   margin-top: 10px;
+}
+@media (max-width: 360px) {
+  .parts {
+    gap: 6px;
+  }
+  .parts button {
+    padding-inline: 12px;
+  }
 }

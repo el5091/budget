@@ -1,9 +1,15 @@
 /* Activity: this month's expenses and paychecks. */
 import { shortDate, yearOf } from '../lib/dates.ts';
 import { $, $$, $input, esc, pressOnly, setHtml } from '../lib/dom.ts';
-import { money, moneyWhole, spentMoney } from '../lib/format.ts';
+import { money, moneyWhole, plural, spentMoney } from '../lib/format.ts';
 import { sumBy } from '../lib/numbers.ts';
-import { accountName, isRefund, paycheckAccountNames, viewedMonthExpenses } from '../model/balances.ts';
+import {
+  accountName,
+  allExpenses,
+  isRefund,
+  paycheckAccountNames,
+  viewedMonthExpenses,
+} from '../model/balances.ts';
 import type { MonthStats } from '../model/balances.ts';
 import { BUCKETS, categoryChip } from '../model/buckets.ts';
 import { subcategoryName } from '../model/subcategories.ts';
@@ -11,38 +17,56 @@ import type { Expense, Paycheck } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
 import { records } from '../state/records.ts';
 import { onLockScreen } from './lockScreen.ts';
-import { goTo } from './router.ts';
+import { goTo, showPart } from './router.ts';
 import { dateCell, deleteCell, emptyRow, refTo } from './entryRow.ts';
 
 const MAX_REMEMBERED = 60;
+/** Search results are shown this many at a time. */
+const RESULTS = 100;
+let resultsShown = RESULTS;
 let filter = 'all';
 /** Only this category; '' for expenses without one, null for all. */
 let subFilter: string | null = null;
 
-function expenseRow(expense: Expense) {
+function expenseRow(expense: Expense, showsYear: boolean) {
   const ref = refTo('exp', expense);
   const sub = subcategoryName(expense);
   const accounts = [accountName(expense.from), expense.to ? `→ ${accountName(expense.to)}` : ''];
-  return `<tr data-ed="${ref}">${dateCell(expense)}<td class="a"><b>${esc(expense.desc)}</b>${isRefund(expense) ? ' <span class="sbn">Refund</span>' : ''}</td><td class="m">${categoryChip(expense.cat)}${sub ? ` <span class="sbn">${esc(sub)}</span>` : ''}</td><td class="m mute">${esc(accounts.filter(Boolean).join(' '))}</td><td class="r b"><b${isRefund(expense) ? ' class="up"' : ''}>${spentMoney(expense.amt)}</b></td>${deleteCell(ref)}</tr>`;
+  return `<tr data-ed="${ref}">${dateCell(expense, showsYear)}<td class="a"><b>${esc(expense.desc)}</b>${isRefund(expense) ? ' <span class="sbn">Refund</span>' : ''}</td><td class="m">${categoryChip(expense.cat)}${sub ? ` <span class="sbn">${esc(sub)}</span>` : ''}</td><td class="m mute">${esc(accounts.filter(Boolean).join(' '))}</td><td class="r b"><b${isRefund(expense) ? ' class="up"' : ''}>${spentMoney(expense.amt)}</b></td>${deleteCell(ref)}</tr>`;
+}
+/** Every word has to be in the description, category, account or amount. */
+function matcher(search: string) {
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const names = new Map(records.acct.map((a) => [a.id, a.name]));
+  return (e: Expense) => {
+    const amount = money(Math.abs(e.amt));
+    const about = [e.desc, subcategoryName(e), names.get(e.from), names.get(e.to), amount].join(' ');
+    const text = `${about} ${amount.replaceAll(',', '')}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  };
 }
 export function drawExpenses() {
-  const search = $input('#xq').value.trim().toLowerCase();
-  const shown = viewedMonthExpenses().filter(
+  const search = $input('#xq').value.trim();
+  const isMatch = matcher(search);
+  const found = (search ? allExpenses() : viewedMonthExpenses()).filter(
     (e) =>
       (filter === 'all' || e.cat === filter) &&
       (subFilter === null || subcategoryName(e) === subFilter) &&
-      (e.desc.toLowerCase().includes(search) || subcategoryName(e).toLowerCase().includes(search)),
+      isMatch(e),
   );
-  const isFiltered = filter !== 'all' || search || subFilter !== null;
+  const shown = search ? found.slice(0, resultsShown) : found;
+  const isFiltered = filter !== 'all' || subFilter !== null;
+  const nothing = search
+    ? `Nothing matches${isFiltered ? ' in this bucket' : ''}, in any month.`
+    : `No expenses${isFiltered ? ' match' : ''} this month.`;
+  $('#x-more').hidden = shown.length === found.length;
+  $('#x-more').textContent = `Show more (${found.length - shown.length} left)`;
   $('#x-sub').hidden = subFilter === null;
   $('#x-sub').textContent = `${subFilter || 'No category'} ×`;
-  setHtml(
-    $('#xt'),
-    shown.map(expenseRow).join('') || emptyRow(6, `No expenses${isFiltered ? ' match' : ''} this month.`),
-  );
-  $('#x-tot').textContent = shown.length
-    ? `${shown.length} entries · ${money(sumBy(shown, (e) => e.amt))} ·`
-    : '';
+  setHtml($('#xt'), shown.map((e) => expenseRow(e, !!search)).join('') || emptyRow(6, nothing));
+  const total = money(sumBy(found, (e) => e.amt));
+  const what = search ? 'found' : plural(found.length, 'entry', 'entries');
+  $('#x-tot').textContent = found.length ? `${found.length} ${what} · ${total} ·` : '';
   const names = [...new Set(records.exp.map((e) => e.desc))].slice(-MAX_REMEMBERED);
   $('#e-hist').innerHTML = names.map((name) => `<option value="${esc(name)}">`).join('');
 }
@@ -87,12 +111,12 @@ export function showExpenses(bucket: string, sub: string) {
   $input('#xq').value = '';
   setFilter(bucket, sub);
   goTo('activity');
-  $('#av [data-s=expenses]').click();
+  showPart('expenses');
 }
 
 export function initActivity() {
   const choices = [{ key: 'all', name: 'All' }, ...BUCKETS, { key: 'xfer', name: 'Transfers' }];
-  $input('#xq').insertAdjacentHTML(
+  $('#x-sub').insertAdjacentHTML(
     'beforebegin',
     choices
       .map(({ key, name }) => `<button aria-pressed="${key === filter}" data-f="${key}">${name}</button>`)
@@ -104,8 +128,16 @@ export function initActivity() {
     });
   }
   $('#x-sub').addEventListener('click', () => setFilter(filter, null));
-  $('#xq').addEventListener('input', drawExpenses);
+  $('#xq').addEventListener('input', () => {
+    resultsShown = RESULTS;
+    drawExpenses();
+  });
+  $('#x-more').addEventListener('click', () => {
+    resultsShown += RESULTS;
+    drawExpenses();
+  });
   onLockScreen(() => {
+    $input('#xq').value = '';
     subFilter = null;
     $('#x-sub').textContent = '';
   });

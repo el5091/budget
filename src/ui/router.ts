@@ -10,6 +10,15 @@ export const goTo = (view: string) => {
   location.hash = `#/${view}`;
 };
 
+/** Shows one part of a tab, by the id of its section, and hides the others beside it. */
+export function showPart(id: string) {
+  const chosen = $(`.parts button[data-s=${id}]`);
+  for (const button of chosen.parentElement!.querySelectorAll<HTMLElement>('button')) {
+    button.setAttribute('aria-pressed', String(button === chosen));
+    $(`#${button.dataset.s}`).hidden = button !== chosen;
+  }
+}
+
 export function showCurrentView() {
   const views = $$('[data-v]');
   const wanted = location.hash.slice(2);
@@ -33,13 +42,7 @@ export function showCurrentView() {
 
 export function initRouter() {
   addEventListener('hashchange', showCurrentView);
-  const lists = $$('#av button');
-  for (const button of lists) {
-    button.addEventListener('click', () => {
-      for (const other of lists) {
-        other.setAttribute('aria-pressed', String(other === button));
-        $(`#${other.dataset.s}`).hidden = other !== button;
-      }
-    });
+  for (const button of $$('.parts button')) {
+    button.addEventListener('click', () => showPart(button.dataset.s!));
   }
 }

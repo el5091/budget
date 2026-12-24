@@ -1,5 +1,5 @@
 /* Buckets against their targets. */
-import { dayOf, monthEnd } from '../lib/dates.ts';
+import { dayOf, monthEnd, monthName, yearOf } from '../lib/dates.ts';
 import { calculate } from '../lib/arithmetic.ts';
 import { $, $$, $input, closest } from '../lib/dom.ts';
 import { moneyWhole } from '../lib/format.ts';
@@ -30,6 +30,9 @@ const usualHtml = ({ key, name, color }: BucketInfo) =>
 
 export function drawPlan(stats: MonthStats) {
   const targets = getTargets();
+  $('#pv [data-s=month]').textContent = isThisMonth()
+    ? 'This month'
+    : `${monthName(clock.month)} ${yearOf(clock.month)}`;
   drawRing(stats);
   const month = monthPlan(stats.paychecks, targets);
   for (const bucket of BUCKETS) {
