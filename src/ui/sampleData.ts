@@ -116,6 +116,8 @@ function buildSample() {
       t: { desc, amt, cat, ...withSubcategory(guess(desc, cat)), from: ids[from], to: to ? ids[to] : '' },
     });
   }
+  add('goal', { name: 'Emergency fund', amt: 10000, acct: ids.savings, rank: 1 });
+  add('goal', { name: 'Summer trip', amt: 1800, acct: ids.savings, rank: 2 });
   add('owed', { who: 'Marcus', amt: 60, date: on(clock.month, 5), note: 'Concert ticket', paid: false });
   add('owed', { who: 'Jess', amt: 35, date: on(last, 20), note: 'Dinner split', paid: false });
   add('owed', {

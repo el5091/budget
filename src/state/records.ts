@@ -5,7 +5,17 @@ import type { Collection, RecordOf, Records } from '../model/types.ts';
 import { COLLECTIONS, readRecord, toStored } from '../model/validate.ts';
 import { session } from './session.ts';
 
-export const records: Records = { acct: [], pay: [], exp: [], owed: [], cfg: [], rec: [], hold: [], mkt: [] };
+export const records: Records = {
+  acct: [],
+  pay: [],
+  exp: [],
+  owed: [],
+  cfg: [],
+  rec: [],
+  hold: [],
+  mkt: [],
+  goal: [],
+};
 
 export interface SealedRecord {
   id: string;

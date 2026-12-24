@@ -141,6 +141,18 @@ export type Targets = Saved &
     was?: { pct: TargetValues; amt: TargetValues };
   };
 
+/** Something to save for, counted from the money in one account. See goals.ts. */
+export interface Goal extends Saved {
+  name: string;
+  amt: number;
+  acct: string;
+  /** Place in line among the goals of its account. */
+  rank: number;
+  /** Money in the account that is not for this goal. */
+  out?: number;
+  by?: IsoDate;
+}
+
 export interface SetupProgress {
   done?: IsoDate;
   backup?: IsoDate;
@@ -178,6 +190,7 @@ export interface Records {
   rec: Repeating[];
   hold: Holding[];
   mkt: MarketRecord[];
+  goal: Goal[];
 }
 export type Collection = keyof Records;
 export type RecordOf<C extends Collection> = Records[C][number];

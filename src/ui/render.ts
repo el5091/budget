@@ -13,6 +13,7 @@ import { drawStockForm } from './addStock.ts';
 import { drawBackupStatus } from './backup.ts';
 import { drawBreakdown } from './breakdown.ts';
 import { drawChecklist } from './checklist.ts';
+import { drawGoals } from './goals.ts';
 import { drawInvestments } from './investments.ts';
 import { drawIous } from './iouList.ts';
 import { drawMoneyFlow } from './moneyFlow.ts';
@@ -48,6 +49,7 @@ export function render() {
   drawMoneyFlow();
   drawPlan(month);
   drawBreakdown();
+  drawGoals();
   drawTrends();
   drawExpenses();
   drawPaychecks(month);

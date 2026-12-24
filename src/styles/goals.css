@@ -1,0 +1,50 @@
+#goals {
+  border-top: 1px solid var(--line);
+}
+#gl-l {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: 12px;
+}
+.gl {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  background: var(--soft);
+  border-radius: 16px;
+  padding: 16px;
+  cursor: pointer;
+}
+.glh {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.glh b,
+.gla {
+  overflow-wrap: anywhere;
+}
+.glh .num {
+  font-size: 26px;
+}
+.gl .trk {
+  height: 10px;
+  background: var(--bg);
+}
+.gl .f {
+  background: var(--savings);
+}
+.gl .mute,
+.gl .late {
+  font-size: 14px;
+}
+.gl .late {
+  font-weight: 600;
+}
+.gl .sg {
+  justify-self: start;
+}
+.gl.done .num {
+  color: var(--savings);
+}

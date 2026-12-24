@@ -4,7 +4,7 @@ import { deleteRecord, records } from '../state/records.ts';
 import { toast } from './toast.ts';
 
 /** Everything but the settings. Accounts go last, so entries never point at a missing one for long. */
-const CLEARED: Collection[] = ['rec', 'exp', 'pay', 'owed', 'hold', 'mkt', 'acct'];
+const CLEARED: Collection[] = ['rec', 'exp', 'pay', 'owed', 'hold', 'mkt', 'goal', 'acct'];
 
 export function initClearData() {
   confirmTwice($button('#clear'), { ask: () => 'Tap again to erase everything' }, () => {

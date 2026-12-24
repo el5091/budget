@@ -593,6 +593,8 @@ textarea {
   cursor: default;
 }
 .cf {
+  display: flex;
+  gap: 8px;
   margin-top: 8px;
 }
 .cf button {

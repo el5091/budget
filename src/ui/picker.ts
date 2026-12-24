@@ -164,7 +164,7 @@ function calendarHtml(field: HTMLInputElement, current: IsoDate, month: IsoMonth
   const weekdays = [...'SMTWTFS'].map((d) => `<span aria-hidden="true">${d}</span>`).join('');
   return `<div class="ch">${arrow(-1, 'Previous month', '‹')}<b aria-live="polite">${MONTHS[number - 1]} ${year}</b>${arrow(1, 'Next month', '›')}</div>
     <div class="cg">${weekdays}${cells.map(dayButton).join('')}</div>
-    <div class="cf"><button type="button" tabindex="-1" data-d="${clock.today}"${disabled(clock.today)}>Today</button></div>`;
+    <div class="cf"><button type="button" tabindex="-1" data-d="${clock.today}"${disabled(clock.today)}>Today</button>${'optional' in field.dataset ? '<button type="button" tabindex="-1" data-d="">No date</button>' : ''}</div>`;
 }
 
 function highlight(index: number) {

@@ -31,6 +31,13 @@ export function balanceOf(account: Account, upTo?: IsoDate) {
   return isLiability(account) ? account.open - net : account.open + net + marketChange(account.id, upTo);
 }
 
+/** The balance without entries dated ahead. */
+export function balanceToday(account: Account) {
+  const ahead = accountFlow(account.id, (date) => !!date && date > clock.today);
+  const net = ahead.in - ahead.out;
+  return balanceOf(account) + (isLiability(account) ? net : -net);
+}
+
 export const netWorth = (upTo?: IsoDate) =>
   sumBy(records.acct, (a) => (isLiability(a) ? -1 : 1) * balanceOf(a, upTo));
 

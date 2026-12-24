@@ -3,7 +3,7 @@ import { shortDate } from '../lib/dates.ts';
 import { $, $$, esc, pressOnly, setHtml } from '../lib/dom.ts';
 import { money, plural } from '../lib/format.ts';
 import { sumBy } from '../lib/numbers.ts';
-import { accountFlow, accountName, assetAccounts, balanceOf } from '../model/balances.ts';
+import { accountName, assetAccounts, balanceToday } from '../model/balances.ts';
 import { categoryInfo } from '../model/buckets.ts';
 import type { Account } from '../model/types.ts';
 import { comingUp, outlookFor } from '../model/upcoming.ts';
@@ -13,12 +13,6 @@ import { records } from '../state/records.ts';
 import { refTo } from './entryRow.ts';
 
 const range = { days: 14 };
-
-/** The balance without entries dated ahead, which are listed as coming instead. */
-function balanceToday(account: Account) {
-  const ahead = accountFlow(account.id, (date) => !!date && date > clock.today);
-  return balanceOf(account) - (ahead.in - ahead.out);
-}
 
 const isBill = (item: Coming) => item.kind === 'needs' || item.kind === 'wants';
 function summaryOf(coming: Coming[]) {

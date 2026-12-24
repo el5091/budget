@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (974 checks, see Testing)
+- [x] App complete and tested (1046 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -85,6 +85,10 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - The list is `cfg/cats`, saved only once changed. `key` ties a built-in one to its keywords, so guesses survive renaming.
   - `subcategoryGuesser`: your last choice for the same shop, then keywords, then the bank's own label. Make one per batch.
   - Plan shows where each bucket went (`breakdown`) against the average of up to three earlier months.
+- **Savings goals** (`src/model/goals.ts`): a goal counts real money in one account, never a debt; it is not a pot of its own.
+  - Goals in the same account fill in `rank` order, so no dollar counts twice.
+  - `out` is what the account held for other things when the goal was made. It can be negative after a correction.
+  - The pace is the account's logged flows over up to 90 days; no estimate before 14 days of history.
 - **Paycheck plans** (`src/model/plans.ts`, `src/ui/paycheckPlans.ts`): any paycheck can have its own `plan`, in dollars per bucket. Without one it follows the usual plan, and nothing is saved on it.
   - The month's targets are its paychecks' plans added up (`monthPlan`). Use that, not `targetAmount`, for anything shown as a month's target.
   - Flat $ targets are for the whole month: checks without a plan share what the planned ones leave over.
@@ -194,6 +198,8 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `plans_test.py` (49): plan cards, saving and applying by name, logging and payday, every width, light and dark.
 - `subcategories_test.js` (41): guesses, your own list, the breakdown, renaming.
 - `categories_test.py` (55): choosing, sorting the past, the breakdown, your list, bank import, repeating entries.
+- `goals_test.js` (32): filling in order, what to leave out, pace and dates.
+- `goals_test.py` (40): adding, order, dates, correcting, a deleted account.
 - `prices_test.js` (23): the Supabase price function, run in Node with stand-ins.
 - `layout_test.py` (25): Owed to me, account bars and small-phone forms do not overlap or get crushed.
 

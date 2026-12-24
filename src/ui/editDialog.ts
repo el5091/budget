@@ -5,12 +5,13 @@ import { guessSubcategory } from '../app/sortWords.ts';
 import { addDays, dayOf } from '../lib/dates.ts';
 import { $, $button, $dialog, $input, $select, accountOptions, confirmTwice, esc } from '../lib/dom.ts';
 import { numberOf } from '../lib/forms.ts';
-import { formatShares } from '../lib/format.ts';
+import { formatShares, money } from '../lib/format.ts';
 import { PRECISE_DIGITS, numberBox, settleAll } from '../lib/numberBox.ts';
 import { roundCents, roundShares } from '../lib/numbers.ts';
 import { accountTypeOptions, isLiability, isOwedType } from '../model/accountTypes.ts';
-import { accountName, balanceOf } from '../model/balances.ts';
+import { accountName, assetAccounts, balanceOf } from '../model/balances.ts';
 import { categoryOptions } from '../model/buckets.ts';
+import { countToward, goalProgress, lastRank } from '../model/goals.ts';
 import { costPerShare, editHolding, quoteFor } from '../model/holdings.ts';
 import { planFor, sharesOf, withPlan } from '../model/plans.ts';
 import { fillPaycheck, splitAmounts, withSplit } from '../model/paychecks.ts';
@@ -23,6 +24,7 @@ import type {
   Collection,
   Expense,
   Frequency,
+  Goal,
   Holding,
   Iou,
   Paycheck,
@@ -31,7 +33,7 @@ import type {
   SplitPart,
 } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
-import { findRecord, records, saveRecord } from '../state/records.ts';
+import { deleteRecord, findRecord, records, saveRecord } from '../state/records.ts';
 import { deleteWithUndo } from './entryRow.ts';
 import { onLockScreen } from './lockScreen.ts';
 import { SplitEditor } from './splitEditor.ts';
@@ -40,6 +42,7 @@ import { toast } from './toast.ts';
 
 type Control =
   | 'date'
+  | 'optionalDate'
   | 'text'
   | 'money'
   | 'precise' // more than two decimals, like a share count
@@ -47,11 +50,16 @@ type Control =
   | 'category'
   | 'subcategory'
   | 'account'
+  | 'asset' // an account that is not a debt
   | 'accountType'
   | 'frequency'
   | 'split';
 const FIELDS = {
   date: { label: 'Date', control: 'date' },
+  goal: { label: 'Goal amount', control: 'money' },
+  acct: { label: 'Kept in', control: 'asset' },
+  has: { label: 'Saved toward it so far', control: 'money' },
+  by: { label: 'By (optional)', control: 'optionalDate' },
   desc: { label: 'Description', control: 'text', wide: true },
   amt: { label: 'Amount', control: 'money' },
   cat: { label: 'Bucket', control: 'category' },
@@ -252,6 +260,37 @@ const holding: Editor<Holding> = {
   },
 };
 
+const savingGoal: Editor<Goal> = {
+  title: (g) => (findRecord('goal', g.id) ? 'Edit goal' : 'New goal'),
+  fields: ['name', 'goal', 'acct', 'has', 'by'],
+  values(g) {
+    const isNew = !findRecord('goal', g.id);
+    return { ...g, goal: g.amt || '', has: isNew ? '' : goalProgress(g).saved };
+  },
+  note: () =>
+    'Whatever is added to this account from now on counts toward the goal. Goals in the same account fill one after another.',
+  read(old) {
+    const [name, amt, acct, has] = [text('name'), amount('goal'), text('acct'), amount('has')];
+    if (!name || !(amt > 0)) {
+      return { error: 'Add a name and an amount.' };
+    }
+    const isMoved = acct !== old.acct;
+    const { by: _by, ...rest } = old;
+    const changed: Goal = { ...rest, name, amt, acct, rank: isMoved ? lastRank(acct) + 1 : old.rank };
+    if (text('by')) {
+      changed.by = text('by');
+    }
+    const isNew = !findRecord('goal', old.id);
+    if (!isNew && !isMoved && has === goalProgress(old).saved) {
+      return changed; // left alone, so money that came in since still counts
+    }
+    const result = countToward(changed, has);
+    return 'most' in result
+      ? { error: `${accountName(acct)} has ${money(result.most)} at most for this goal.` }
+      : { ...changed, ...result };
+  },
+};
+
 const RULE_NOTE =
   'Changes apply from the next date on; entries already logged stay as they are. A next date in the past logs the missed ones.';
 /** The rule with its schedule fields as typed; a new date or rhythm restarts it from there. */
@@ -311,6 +350,7 @@ function editorFor(collection: Collection, entry: RecordOf<Collection>) {
     owed: iou,
     acct: account,
     hold: holding,
+    goal: savingGoal,
     rec: (entry as Repeating).kind === 'pay' ? repeatingPaycheck : repeatingExpense,
   };
   return editors[collection] as Editor<RecordOf<Collection>> | undefined;
@@ -326,6 +366,10 @@ function controlHtml(id: string, control: Control, value: string) {
       return select('');
     case 'account':
       return select(`<option value="">Not tracked</option>${accountOptions(records.acct, value)}`);
+    case 'asset':
+      return select(accountOptions(assetAccounts(), value));
+    case 'optionalDate':
+      return `<input id="${id}" type="date" value="${esc(value)}" data-optional>`;
     case 'accountType':
       return select(accountTypeOptions(value));
     case 'frequency':
@@ -351,16 +395,26 @@ function fieldHtml(name: FieldName, values: Values) {
   return `<label${wide ? ' class="full"' : ''}>${label}${controlHtml(id, control, String(value ?? ''))}</label>`;
 }
 
-let editing: { collection: Collection; entry: RecordOf<Collection> } | null = null;
+let editing: { collection: Collection; entry: RecordOf<Collection>; isNew: boolean } | null = null;
 let resetDelete = () => {};
 
 export function openEditDialog(collection: Collection, id: string) {
   const entry = findRecord(collection, id);
-  const editor = entry && editorFor(collection, entry);
-  if (!entry || !editor) {
+  if (entry) {
+    show(collection, entry, false);
+  }
+}
+/** The same window, for something that is not saved yet. */
+export const openNewEntry = <C extends Collection>(collection: C, entry: RecordOf<C>) =>
+  show(collection, entry, true);
+
+function show(collection: Collection, entry: RecordOf<Collection>, isNew: boolean) {
+  const editor = editorFor(collection, entry);
+  if (!editor) {
     return;
   }
-  editing = { collection, entry };
+  editing = { collection, entry, isNew };
+  $('#ed-d').hidden = isNew;
   const values = editor.values(entry);
   resetDelete();
   $('#ed-t').textContent = editor.title(entry);
@@ -379,7 +433,7 @@ function save() {
   if (!editing) {
     return;
   }
-  const { collection, entry } = editing;
+  const { collection, entry, isNew } = editing;
   const error = settleAll($('#ed-f'));
   const result = error ? { error } : editorFor(collection, entry)!.read(entry);
   if ('error' in result) {
@@ -388,7 +442,9 @@ function save() {
   }
   void saveRecord(collection, result);
   close();
-  toast('Saved', () => saveRecord(collection, entry));
+  toast(isNew ? 'Added' : 'Saved', () =>
+    isNew ? deleteRecord(collection, entry.id) : saveRecord(collection, entry),
+  );
 }
 
 export function initEditDialog() {
