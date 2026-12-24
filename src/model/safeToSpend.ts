@@ -125,7 +125,8 @@ export function safeToSpend(): SafeToSpend | null {
   }
   const { today } = clock;
   const endOfMonth = monthEnd(monthOf(today));
-  const coming = comingUp(records, today, LOOK_AHEAD_DAYS);
+  // a paycheck waiting for its amount is neither at hand nor the next payday
+  const coming = comingUp(records, today, LOOK_AHEAD_DAYS).filter((c) => !(c.kind === 'pay' && c.due));
   const payday = findPayday(coming);
   const until = payday ? addDays(payday, -1) : endOfMonth;
   const before = coming.filter((item) => item.date <= until);

@@ -13,7 +13,10 @@ const expense = { date: '2026-12-01', desc: 'Rent', amt: 1200, cat: 'needs', fro
 eq(toStored({ id: 'x', ...expense }), { ...expense, _v: 1 }, 'saved without the id, with a version');
 eq(readRecord('exp', { ...expense, _v: 1 }), expense, 'version 1 reads back');
 eq(readRecord('exp', expense), expense, 'entries from before versions still open');
-eq(readRecord('exp', { ...expense, _v: 2 }), null, 'a newer version is refused, not guessed at');
+eq(readRecord('exp', { ...expense, _v: 3 }), null, 'a newer version is refused, not guessed at');
+const rule = { kind: 'exp', freq: 'monthly', start: '2026-12-01', day: 1, active: true, t: { desc: 'Power', amt: 0, cat: 'needs', from: '', to: '' } };
+eq([toStored({ id: 'r', ...rule })._v, toStored({ id: 'r', ...rule, vary: true })._v, toStored({ id: 'r', ...rule, kind: 'pay', vary: true })._v], [1, 2, 1], 'only a bill that varies is out of reach of older apps');
+eq(readRecord('rec', { ...rule, vary: true, _v: 2 }), { ...rule, vary: true }, 'and reads back');
 eq(readRecord('exp', { ...expense, _v: '1' }), null, 'a version that is not a number is refused');
 eq(readRecord('exp', { ...expense, amt: '12.5' })?.amt, 12.5, 'number saved as text');
 eq(readRecord('exp', { ...expense, amt: 'lots' }), null, 'amount that is no number');

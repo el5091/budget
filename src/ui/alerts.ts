@@ -9,17 +9,19 @@ import { isThisMonth } from '../state/clock.ts';
 import { goTo, showPart } from './router.ts';
 
 export function alertText(alert: Alert) {
+  const about = alert.isGuess ? 'about ' : '';
   if (alert.kind === 'short') {
-    return `${alert.account} runs short on ${shortDate(alert.on)}. It needs ${money(alert.needs)} more.`;
+    return `${alert.account} runs short on ${shortDate(alert.on)}. It needs ${about}${money(alert.needs)} more.`;
   }
   const { name } = categoryInfo(alert.bucket);
   if (alert.kind === 'over') {
     const by = moneyWhole(alert.by);
     return alert.later
-      ? `${name} will go ${by} over plan once this month’s bills are paid.`
+      ? `${name} will go ${about}${by} over plan once this month’s bills are paid.`
       : `${name} is ${by} over plan this month.`;
   }
-  return `${moneyWhole(Math.floor(alert.left))} left in ${name} for ${alert.days} more ${plural(alert.days, 'day')}.`;
+  const left = moneyWhole(Math.floor(alert.left));
+  return `${about ? `About ${left}` : left} left in ${name} for ${alert.days} more ${plural(alert.days, 'day')}.`;
 }
 
 export function drawAlerts() {

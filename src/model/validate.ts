@@ -6,10 +6,14 @@ import type { Collection, RecordOf } from './types.ts';
 
 type Fields = Record<string, unknown>;
 
-/** Raise this and add a migration when a saved field changes meaning. Entries without a version are 1. */
-const SCHEMA_VERSION = 1;
+/** Raise this and add a migration when a saved field changes meaning. Entries without a version are 1.
+    2: repeating bills may vary. Version 1 of the app would log those by itself, so only they are marked 2. */
+const SCHEMA_VERSION = 2;
+const versionFor = ({ kind, vary }: Fields) => (kind === 'exp' && vary === true ? 2 : 1);
 /** MIGRATIONS[n] turns a version n entry into version n + 1. */
-const MIGRATIONS: Record<number, (collection: Collection, fields: Fields) => Fields> = {};
+const MIGRATIONS: Record<number, (collection: Collection, fields: Fields) => Fields> = {
+  1: (_collection, fields) => fields,
+};
 
 export const TICKER_PATTERN = /^[A-Z][A-Z0-9.-]{0,11}$/;
 
@@ -153,5 +157,5 @@ export function readRecord<C extends Collection>(
 /** What gets sealed and stored: the entry without its id, stamped with the version of its shape. */
 export function toStored<C extends Collection>(record: RecordOf<C>): Fields {
   const { id: _id, ...fields } = record as unknown as Fields;
-  return { ...fields, _v: SCHEMA_VERSION };
+  return { ...fields, _v: versionFor(fields) };
 }

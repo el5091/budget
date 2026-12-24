@@ -2,27 +2,30 @@
 import { shortDate } from '../lib/dates.ts';
 import { $, $$, esc, pressOnly, setHtml } from '../lib/dom.ts';
 import { money, plural } from '../lib/format.ts';
-import { sumBy } from '../lib/numbers.ts';
 import { accountName, assetAccounts, balanceToday } from '../model/balances.ts';
 import { categoryInfo } from '../model/buckets.ts';
 import type { Account } from '../model/types.ts';
-import { comingUp, outlookFor } from '../model/upcoming.ts';
-import type { Coming, Outlook } from '../model/upcoming.ts';
+import { comingUp, outlookFor, totalBills } from '../model/upcoming.ts';
+import type { BillTotal, Coming, Outlook } from '../model/upcoming.ts';
 import { clock, isThisMonth } from '../state/clock.ts';
 import { records } from '../state/records.ts';
 import { refTo } from './entryRow.ts';
 
 const range = { days: 14 };
 
-const isBill = (item: Coming) => item.kind === 'needs' || item.kind === 'wants';
-function summaryOf(coming: Coming[]) {
-  const bills = coming.filter(isBill);
-  if (!bills.length) {
-    return `No bills in the next ${range.days} days.`;
+/** "$120.00 in all", or what can be said when amounts vary. */
+export function totalText({ count, amount, isGuess, unknown }: BillTotal) {
+  if (unknown === count) {
+    return `${plural(count, 'its amount is', 'their amounts are')} not known yet`;
   }
-  const about = bills.some((b) => b.estimated) ? 'about ' : '';
-  const total = about + money(sumBy(bills, (b) => b.amount ?? 0));
-  return `${bills.length} ${plural(bills.length, 'bill')} in the next ${range.days} days, ${total} in all.`;
+  const rest = unknown ? `, plus ${unknown} whose amount is not known yet` : '';
+  return `${isGuess ? 'about ' : ''}${money(amount)} in all${rest}`;
+}
+function summaryOf(coming: Coming[]) {
+  const bills = totalBills(coming);
+  return bills.count
+    ? `${bills.count} ${plural(bills.count, 'bill')} in the next ${range.days} days, ${totalText(bills)}.`
+    : `No bills in the next ${range.days} days.`;
 }
 
 function verdictOf({ lowest, lowestOn, shortOn, needsPay }: Outlook) {

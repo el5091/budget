@@ -41,6 +41,15 @@ export function setHtml(element: Element, html: string) {
   }
 }
 
+const PAUSE_MS = 400;
+/** Keeps the second tap of a double tap from answering what just took the place of the first. */
+export function pauseButtons(area: Element) {
+  const buttons = [...area.querySelectorAll('button')].filter((b) => !b.disabled);
+  const set = (disabled: boolean) => buttons.forEach((b) => (b.disabled = disabled));
+  set(true);
+  setTimeout(set, PAUSE_MS, false);
+}
+
 export interface Named {
   id: string;
   name: string;

@@ -65,6 +65,7 @@ def steps(t):
     page.click('#ed-s')
     page.wait_for_timeout(600)
     check('corrected in place', [page.is_visible('#wk'), '$1,500.00' in text('.wkb'), 'runs short' in text('#wk-l') and text('#wk-l')], [True, True, False])
+    check('keyboard back where it was', page.evaluate('document.activeElement.textContent').startswith('Checking'))
     t.fits('#wk,#wk p,#wk li,#wk button,#wk dl', 'week')
     page.click('#wk-ok')
     page.wait_for_timeout(500)
@@ -83,9 +84,10 @@ def steps(t):
     check('and taken back', shown())
     page.click('#wkc [data-week]')
     check('bills apart from the rest', ['$0 on everyday' in text('#wk-l'), 'Plus $900.00 in repeating bills.' in text('#wk-l')], [True, True])
+    page.click('.wkb button:has-text("Checking")')
     page.evaluate("document.querySelector('#lockb').click()")
     page.wait_for_timeout(400)
-    check('locking empties it', [page.is_visible('#wk'), text('#wk-l'), text('#wkc-n'), text('#al-l')], [False, '', '', ''])
+    check('locking empties it', [page.is_visible('#wk'), text('#wk-l'), text('#wkc-n'), text('#al-l'), text('#ed-n') + text('#ed-t')], [False, '', '', '', ''])
     t.unlock()
 
     # my account

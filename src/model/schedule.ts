@@ -1,4 +1,4 @@
-import { DAY_MS, addDays, parseDate, toIsoDate } from '../lib/dates.ts';
+import { DAY_MS, addDays, compactDate, parseDate, toIsoDate } from '../lib/dates.ts';
 import { optionHtml } from '../lib/dom.ts';
 import type { Frequency, IsoDate, Repeating } from './types.ts';
 
@@ -40,6 +40,10 @@ export function nextDateAfter(rule: Schedule, after: IsoDate): IsoDate | null {
   }
   return null;
 }
+
+/** The same on every device, so logging one twice cannot count it twice. */
+export const entryIdFor = (rule: Pick<Repeating, 'id'>, scheduled: IsoDate) =>
+  `r${rule.id}_${compactDate(scheduled)}`;
 
 /** The last date already dealt with, or the day before the start. */
 export const lastHandled = (rule: Schedule) => rule.last || addDays(rule.start, -1);

@@ -1,7 +1,7 @@
 /* The weekly check-in: how last week went, what needs an answer, and whether the balances are still right. */
 import { countWaiting } from '../app/repeating.ts';
 import { shortDate } from '../lib/dates.ts';
-import { $, $dialog, closest, esc, setHtml } from '../lib/dom.ts';
+import { $, $$, $dialog, closest, esc, setHtml } from '../lib/dom.ts';
 import { money, moneyWhole, plural } from '../lib/format.ts';
 import { isLiability } from '../model/accountTypes.ts';
 import { alerts } from '../model/alerts.ts';
@@ -15,6 +15,7 @@ import { alertText } from './alerts.ts';
 import { refTo } from './entryRow.ts';
 import { onLockScreen } from './lockScreen.ts';
 import { toast } from './toast.ts';
+import { totalText } from './upcoming.ts';
 
 const CHECK_IN_ID = 'checkin';
 const checkIn = () => (records.cfg.find((c) => c.id === CHECK_IN_ID) ?? { id: CHECK_IN_ID }) as CheckIn;
@@ -57,11 +58,8 @@ function noticesOf({ higher }: WeekReview) {
     ...higher.map((b) => `${b.name} was ${money(b.amount)}. It is usually about ${moneyWhole(b.usual)}.`),
   ];
 }
-function nextText({ next }: WeekReview) {
-  return next.count
-    ? `${next.count} ${plural(next.count, 'bill')}, ${next.isGuess ? 'about ' : ''}${money(next.amount)} in all.`
-    : 'No bills.';
-}
+const nextText = ({ next }: WeekReview) =>
+  next.count ? `${next.count} ${plural(next.count, 'bill')}, ${totalText(next)}.` : 'No bills.';
 
 function reviewHtml(week: Week) {
   const review = reviewWeek(week);
@@ -138,6 +136,16 @@ export function initWeekly() {
     const off = !checkIn().off;
     void saveCheckIn({ off });
     toast(off ? 'Weekly check-in is off' : 'Weekly check-in is on');
+  });
+  // the list is drawn again after a correction, so put the keyboard back where it was
+  let corrected: string | undefined;
+  $('#wk-l').addEventListener('click', (event) => {
+    corrected = closest(event, '[data-ed]')?.dataset.ed;
+  });
+  $dialog('#ed').addEventListener('close', () => {
+    if ($dialog('#wk').open) {
+      [...$$('#wk-l [data-ed]')].find((b) => b.dataset.ed === corrected)?.focus();
+    }
   });
   $dialog('#wk').addEventListener('close', () => setHtml($('#wk-l'), ''));
   onLockScreen(clear);

@@ -1,6 +1,6 @@
 // Unit tests for upcoming bills: what is on the way, and how low each account gets.
 process.env.TZ = 'America/New_York';
-const { comingUp, outlookFor } = await import('../src/model/upcoming.ts');
+const { alreadyLogged, comingUp, outlookFor } = await import('../src/model/upcoming.ts');
 let failed = 0;
 let count = 0;
 const eq = (name, got, want) => {
@@ -63,6 +63,17 @@ eq('bill varies: nothing known', only({ rec: [bill('Power', '2027-01-01', 0, { v
 const late = bill('Power', '2026-11-20', 80, { vary: true });
 eq('unanswered bills count as leaving today', list({ rec: [late] }).map((c) => [c.date, c.due]), [[TODAY, '2026-11-20'], [TODAY, '2026-12-20']]);
 eq('answered ones do not', list({ rec: [{ ...late, last: '2026-12-20' }] }), []);
+const by = (date, amt, more = {}) => ({ ...paid(date, amt), id: `x${date}${amt}`, rec: undefined, ...more });
+const waits = (exp) => list({ rec: [{ ...late, last: '2026-11-30' }], exp }).map((c) => c.due);
+eq('waits', waits([]), ['2026-12-20']);
+eq('not once it was logged by hand', waits([by('2026-12-18', 70)]), []);
+eq('ten days either way', [waits([by('2026-12-10', 70)]), waits([by('2026-12-09', 70)])], [[], ['2026-12-20']]);
+eq('a refund does not settle it', waits([by('2026-12-18', -70)]), ['2026-12-20']);
+eq('nor another shop', waits([by('2026-12-18', 70, { desc: 'Bakery' })]), ['2026-12-20']);
+eq('one expense settles one bill', list({ rec: [{ ...late, freq: 'weekly', start: '2026-12-14', last: undefined }], exp: [by('2026-12-18', 70)] }).flatMap((c) => c.due ?? []), ['2026-12-21']);
+eq('answered on another device', waits([by('2026-12-20', 70, { id: 'rPower_20261220', rec: 'Power' })]), []);
+eq('the nearest by date', alreadyLogged(late, '2026-12-20', [by('2026-12-19', 7), by('2026-12-12', 8)]).amt, 7);
+eq('a paycheck waiting for its amount', list({ rec: [pay('Job', '2026-12-23', 900, { vary: true })] }).map((c) => [c.date, c.due]), [[TODAY, '2026-12-23'], ['2027-01-06', undefined]]);
 eq('paused ones do not', list({ rec: [{ ...late, active: false }] }), []);
 
 // how low an account gets

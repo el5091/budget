@@ -1,7 +1,7 @@
 /* Asks how much came in when a paycheck that varies is due. */
-import { countWaiting, entryIdFor, waitingFor } from '../app/repeating.ts';
+import { countWaiting, waitingFor } from '../app/repeating.ts';
 import { shortDate } from '../lib/dates.ts';
-import { $, $button, $input, $select, esc } from '../lib/dom.ts';
+import { $, $button, $input, $select, esc, pauseButtons } from '../lib/dom.ts';
 import { numberOf } from '../lib/forms.ts';
 import { money } from '../lib/format.ts';
 import { numberBox, settleAll } from '../lib/numberBox.ts';
@@ -9,7 +9,7 @@ import { roundCents } from '../lib/numbers.ts';
 import { assetAccounts } from '../model/balances.ts';
 import { splitAmounts, withSplit } from '../model/paychecks.ts';
 import { matchingPlan, savedPlans } from '../model/plans.ts';
-import { isWeekend, paydayFor } from '../model/schedule.ts';
+import { entryIdFor, isWeekend, paydayFor } from '../model/schedule.ts';
 import type { IsoDate, RepeatingPaycheck } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
 import { deleteRecord, isLoaded, saveRecord } from '../state/records.ts';
@@ -44,6 +44,7 @@ export function drawPaydayCard() {
   if (key === drawnFor) {
     return;
   }
+  const isNext = !!drawnFor;
   drawnFor = key;
   const arrived = paydayFor(rule, scheduled);
   const more = countWaiting('pay') - 1;
@@ -57,6 +58,9 @@ export function drawPaydayCard() {
     <div class="pdf"><label>Take-home${amountInput('pd-net', rule.t.net ? `about ${rule.t.net}` : '0.00')}</label><label>Before taxes (optional)${amountInput('pd-gross', '0.00')}</label><label>Date it arrived<input id="pd-date" type="date" value="${arrived}"></label><label>Plan<select id="pd-plan"></select></label>${split.html(rule.t.to)}</div>
     <p class="neg" id="pd-e" role="alert"></p>
     <div class="row"><button type="button" class="pri" id="pd-go">Add paycheck</button><button type="button" id="pd-skip">Skip this one</button></div>`;
+  if (isNext) {
+    pauseButtons(card);
+  }
   split.load(rule.t.split);
   fillPlanSelect($select('#pd-plan'), matchingPlan(rule.t.plan, rule.t.net, savedPlans())?.id);
   $('#pd-go').addEventListener('click', () => void add(rule, scheduled));

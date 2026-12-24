@@ -1,10 +1,10 @@
 /* Bills and paychecks that repeat. Entries are logged once their date comes, with an id made from the rule and
    the date, so two devices logging the same one cannot count it twice. */
 import { sleep } from '../lib/async.ts';
-import { compactDate, dayOf } from '../lib/dates.ts';
+import { dayOf } from '../lib/dates.ts';
 import { newId } from '../lib/numbers.ts';
 import { splitAmounts, withSplit } from '../model/paychecks.ts';
-import { nextDate, nextDateAfter, paydayFor } from '../model/schedule.ts';
+import { entryIdFor, nextDate, nextDateAfter, paydayFor } from '../model/schedule.ts';
 import type {
   ExpenseTemplate,
   Frequency,
@@ -20,19 +20,19 @@ import { session } from '../state/session.ts';
 const MAX_CATCH_UP = 400;
 const MAX_COUNTED = 60;
 
-export const entryIdFor = (rule: Pick<Repeating, 'id'>, scheduled: IsoDate) =>
-  `r${rule.id}_${compactDate(scheduled)}`;
-
 const isAskedFor = (rule: Repeating) => rule.vary === true && rule.active;
 type RuleOf<K extends Repeating['kind']> = Extract<Repeating, { kind: K }>;
 const askedFor = <K extends Repeating['kind']>(kind: K) =>
   records.rec.filter((rule): rule is RuleOf<K> => rule.kind === kind && isAskedFor(rule));
 
-/** Dates that have come but are not handled yet, oldest first. */
+/** Dates that have come but are not handled yet, oldest first. One already logged under its own id was answered
+    on another device. */
 function* dueDates(rule: Repeating) {
   let date = nextDate(rule);
   while (date && paydayFor(rule, date) <= clock.today) {
-    yield date;
+    if (!isAskedFor(rule) || !findRecord(rule.kind, entryIdFor(rule, date))) {
+      yield date;
+    }
     date = nextDateAfter(rule, date);
   }
 }

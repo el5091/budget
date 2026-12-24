@@ -386,7 +386,8 @@ const repeatingPaycheck: Editor<Repeating> = {
       return { error };
     }
     // its plan keeps its shares when the amount changes
-    const plan = old.t.plan && planFor(sharesOf(old.t.plan, old.t.net), fields.net);
+    const hasShares = old.t.net > 0 && fields.net > 0;
+    const plan = old.t.plan && hasShares ? planFor(sharesOf(old.t.plan, old.t.net), fields.net) : undefined;
     const t = withPlan(replaceSplit({ ...old.t, ...fields }, split.read()), plan);
     return { ...readSchedule(old), t, vary, adj: checked('adj') };
   },
@@ -516,7 +517,9 @@ export function initEditDialog() {
     }
   });
   onLockScreen(() => {
-    $('#ed-f').innerHTML = '';
+    for (const selector of ['#ed-f', '#ed-n', '#ed-t', '#ed-e']) {
+      $(selector).textContent = '';
+    }
     editing = null;
   });
 }

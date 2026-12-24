@@ -335,6 +335,9 @@ textarea {
   font-size: 28px;
   margin-bottom: 4px;
 }
+.ask h2:focus {
+  outline: none;
+}
 .ask .row {
   display: flex;
   flex-wrap: wrap;

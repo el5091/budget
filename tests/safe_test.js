@@ -64,6 +64,9 @@ eq('a bill waiting for its amount is held back', at({ rec: [job, bill('Power', '
 eq('last month’s is not in this month’s plan', of({ cfg: [flat], rec: [job, bill('Power', '2026-11-28', 120, {}, { vary: true, last: undefined })] }).plan.bills, 120);
 eq('a guessed card payment is not more than what is owed', at({ acct: [acct('chk', 'checking', 2000), acct('visa', 'credit', 100)], rec: [job, bill('Pay Visa', '2026-12-15', 400, { cat: 'xfer', to: 'visa' }, { vary: true })] }).cards, 100);
 
+eq('nor one already logged by hand', (({ have, bills }) => [have, bills])(at({ rec: [job, bill('Power', '2026-12-08', 120, {}, { vary: true })], exp: [exp('2026-12-07', 118, { desc: 'Power', cat: 'needs' })] })), [1882, 0]);
+eq('pay waiting for its amount is not the next payday', of({ rec: [pay('Job', '2026-12-10', 900, {}, { vary: true })] }).payday, '2026-12-24');
+
 // the plan
 const check = (net, date = '2026-12-04') => ({ id: date, date, src: 'Job', gross: net, tax: 0, net, to: '' });
 eq('no paycheck yet, shares only', of({}).plan, null);

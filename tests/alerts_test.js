@@ -54,5 +54,12 @@ eq('not with another paycheck on the way', of({ ...spent, pay: [check(1000)], re
 eq('pay of an unknown size: nothing is said', of({ ...spent, pay: [check(1000)], rec: [pay('Job', '2026-12-18', 0, {}, { vary: true })] }), []);
 eq('the paycheck’s own plan', of({ ...spent, pay: [check(1000)], rec: [pay('Job', '2026-12-18', 1000, { plan: { needs: 1000, wants: 0, savings: 0, invest: 0 } })] }), [{ kind: 'over', bucket: 'wants', by: 100, later: false }]);
 
+eq('nor on payday, before it is entered', of({ ...spent, pay: [check(1000)], rec: [pay('Job', '2026-12-10', 1000, {}, { vary: true, freq: 'monthly' })] }), []);
+eq('an account does not run short then either', of({ acct: [acct('chk', 'checking', 200)], rec: [bill('Rent', '2026-12-15', 900), pay('Job', '2026-12-10', 1000, {}, { vary: true })] }), []);
+const own = { ...check(1000), plan: { needs: 900, wants: 100, savings: 0, invest: 0 } };
+eq('dollar targets with pay of an unknown size', of({ exp: [exp('2026-12-05', 300)], pay: [own], rec: [pay('Job', '2026-12-18', 0, {}, { vary: true })] }), []);
+eq('a plan without a usual amount is no plan', of({ ...spent, pay: [check(1000)], rec: [pay('Job', '2026-12-18', 0, { plan: { needs: 0, wants: 0, savings: 0, invest: 0 } }, { vary: true, last: '2026-12-04', start: '2026-12-04' })] }).length, 0);
+eq('says when it rests on a guess', of({ acct: [acct('chk', 'checking', 100)], rec: [bill('Power', '2026-12-20', 150, {}, { vary: true })] }), [{ kind: 'short', account: 'chk', on: '2026-12-20', needs: 50, isGuess: true }]);
+
 console.log(`${count - failed}/${count} alert checks passed`);
 process.exit(failed ? 1 : 0);

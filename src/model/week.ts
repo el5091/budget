@@ -6,7 +6,8 @@ import { records } from '../state/records.ts';
 import { categoryInfo } from './buckets.ts';
 import { subcategoryName } from './subcategories.ts';
 import type { Expense, IsoDate } from './types.ts';
-import { comingUp, lastLogged } from './upcoming.ts';
+import { comingUp, lastLogged, totalBills } from './upcoming.ts';
+import type { BillTotal } from './upcoming.ts';
 
 const DAYS = 7;
 /** How many earlier weeks make the usual one, and how few are too few to say. */
@@ -83,13 +84,12 @@ export interface WeekReview {
   top: { name: string; amount: number }[];
   higher: HigherBill[];
   /** Bills in the week from today. */
-  next: { count: number; amount: number; isGuess: boolean };
+  next: BillTotal;
 }
 export function reviewWeek(week: Week): WeekReview {
   const expenses = records.exp.filter(inWeek(week));
   const everyday = expenses.filter(isEveryday);
   const byCategory = groupBy(everyday, (e) => subcategoryName(e) || categoryInfo(e.cat).name);
-  const bills = comingUp(records, clock.today, DAYS).filter((c) => c.kind === 'needs' || c.kind === 'wants');
   return {
     everyday: total(everyday),
     usual: usualWeek(week),
@@ -101,10 +101,6 @@ export function reviewWeek(week: Week): WeekReview {
       .sort((a, b) => b.amount - a.amount)
       .slice(0, TOP),
     higher: higherBills(expenses.filter(isLiving)),
-    next: {
-      count: bills.length,
-      amount: roundCents(sumBy(bills, (b) => b.amount ?? 0)),
-      isGuess: bills.some((b) => b.estimated),
-    },
+    next: totalBills(comingUp(records, clock.today, DAYS)),
   };
 }

@@ -6,7 +6,7 @@ import { records } from '../state/records.ts';
 import { assetAccounts, balanceToday, monthStats } from './balances.ts';
 import { monthPlan, planFor, sharesOf, withPlan } from './plans.ts';
 import { getTargets, isAmountTarget } from './targets.ts';
-import type { IsoDate, Paycheck } from './types.ts';
+import type { IsoDate, IsoMonth, Paycheck } from './types.ts';
 import { comingUp, outlookFor } from './upcoming.ts';
 import type { Coming } from './upcoming.ts';
 
@@ -20,65 +20,78 @@ const LONGEST_MONTH = 31;
 const NOTICEABLE = 1;
 
 export type Alert =
-  | { kind: 'short'; account: string; on: IsoDate; needs: number }
+  | { kind: 'short'; account: string; on: IsoDate; needs: number; isGuess?: true }
   /** `later` means the bills still to come do it. */
-  | { kind: 'over'; bucket: 'needs' | 'wants'; by: number; later: boolean }
-  | { kind: 'near'; bucket: 'wants'; left: number; days: number };
+  | { kind: 'over'; bucket: 'needs' | 'wants'; by: number; later: boolean; isGuess?: true }
+  | { kind: 'near'; bucket: 'wants'; left: number; days: number; isGuess?: true };
+/** Marks an amount that rests on a bill that varies. */
+const ifGuess = (isGuess: boolean) => (isGuess ? { isGuess } : {});
 
 function shortAccounts(coming: Coming[]): Alert[] {
   return assetAccounts().flatMap((account) => {
     const outlook = outlookFor(coming, account.id, balanceToday(account));
-    return outlook?.shortOn
-      ? [{ kind: 'short', account: account.name, on: outlook.shortOn, needs: -outlook.lowest } as const]
-      : [];
+    if (!outlook?.shortOn) {
+      return [];
+    }
+    const { shortOn: on, lowest, lowestOn } = outlook;
+    const isGuess = coming.some(
+      (item) => item.estimated && item.date <= lowestOn && (item.moves[account.id] ?? 0) !== 0,
+    );
+    return [{ kind: 'short' as const, account: account.name, on, needs: -lowest, ...ifGuess(isGuess) }];
   });
 }
 
-/** Paychecks that repeat and are still to come this month; null when the size of one is not known. */
-function paychecksAhead(coming: Coming[]): Paycheck[] | null {
+/** Paychecks that repeat and are still to come this month, and whether the size of each is known. */
+function paychecksAhead(coming: Coming[], month: IsoMonth) {
   const ahead: Paycheck[] = [];
-  for (const { kind, ref, amount, date } of coming) {
+  let isKnown = true;
+  for (const { kind, ref, amount, date, due } of coming) {
     const rule = records.rec.find((r) => r.id === ref.id);
-    if (kind !== 'pay' || rule?.kind !== 'pay') {
+    if (kind !== 'pay' || rule?.kind !== 'pay' || monthOf(due ?? date) !== month) {
       continue; // one dated ahead is already among the month's paychecks
     }
-    if (amount === null) {
-      return null;
-    }
-    const plan = rule.t.plan && planFor(sharesOf(rule.t.plan, rule.t.net), amount);
-    ahead.push(withPlan({ ...rule.t, id: ref.id, date, net: amount }, plan));
+    isKnown &&= amount !== null;
+    const { plan, net } = rule.t;
+    // without a usual amount a plan has no shares to go by
+    const planned = plan && net > 0 && amount ? planFor(sharesOf(plan, net), amount) : undefined;
+    ahead.push(withPlan({ ...rule.t, id: ref.id, date, net: amount ?? 0 }, planned));
   }
-  return ahead;
+  return { ahead, isKnown };
 }
 
 function bucketAlerts(coming: Coming[]): Alert[] {
   const month = monthOf(clock.today);
   const targets = getTargets();
   const stats = monthStats(month);
-  const ahead = paychecksAhead(coming);
-  const { total } = monthPlan([...stats.paychecks, ...(ahead ?? [])], targets);
+  const { ahead, isKnown } = paychecksAhead(coming, month);
+  const { total } = monthPlan([...stats.paychecks, ...ahead], targets);
   const lastDay = dayOf(monthEnd(month));
   const days = lastDay - dayOf(clock.today) + 1;
 
   return (['needs', 'wants'] as const).flatMap((bucket): Alert[] => {
     const planned = total[bucket];
-    if (planned <= 0 || (!ahead && !isAmountTarget(targets, bucket))) {
+    if (planned <= 0 || (!isKnown && !isAmountTarget(targets, bucket))) {
       return [];
     }
     const spent = stats.byBucket[bucket];
-    const bills = sumBy(coming, (item) =>
-      item.kind === bucket && item.ref.collection === 'rec' && monthOf(item.due ?? item.date) === month
-        ? (item.amount ?? 0)
-        : 0,
+    const toCome = coming.filter(
+      (item) =>
+        item.kind === bucket && item.ref.collection === 'rec' && monthOf(item.due ?? item.date) === month,
     );
+    const bills = sumBy(toCome, (item) => item.amount ?? 0);
+    const guess = ifGuess(toCome.some((item) => item.estimated));
     const left = roundCents(planned - spent - bills);
     if (left <= -NOTICEABLE) {
       const over = roundCents(spent - planned);
-      return [{ kind: 'over', bucket, by: over >= NOTICEABLE ? over : -left, later: over < NOTICEABLE }];
+      return over >= NOTICEABLE
+        ? [{ kind: 'over', bucket, by: over, later: false }]
+        : [{ kind: 'over', bucket, by: -left, later: true, ...guess }];
     }
     const share = left / planned;
     const isNear = share < NEARLY_USED && share < days / lastDay && days >= FEWEST_DAYS;
-    return bucket === 'wants' && isNear ? [{ kind: 'near', bucket, left: Math.max(0, left), days }] : [];
+    return bucket === 'wants' && isNear
+      ? [{ kind: 'near', bucket, left: Math.max(0, left), days, ...guess }]
+      : [];
   });
 }
 
