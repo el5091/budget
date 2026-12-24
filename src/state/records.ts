@@ -87,8 +87,9 @@ export async function saveRecords(entries: Entry[]) {
   for (const { collection, record } of entries) {
     putInList(collection, record);
   }
+  const stored = store(entries); // first, so a problem on screen cannot lose it
   onChange();
-  await store(entries);
+  await stored;
 }
 export const saveRecord = <C extends Collection>(collection: C, record: RecordOf<C>) =>
   saveRecords([{ collection, record }]);
@@ -99,8 +100,8 @@ export function deleteRecords(collection: Collection, ids: string[]) {
     collection,
     listOf(collection).filter((r) => !gone.has(r.id)),
   );
-  onChange();
   session.store?.remove(collection, ids);
+  onChange();
 }
 /** Removes an entry and returns it, so it can be put back. */
 export function deleteRecord<C extends Collection>(collection: C, id: string): RecordOf<C> | undefined {
