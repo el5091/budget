@@ -41,7 +41,10 @@ function explanationHtml(safe: SafeToSpend) {
       ['Checking and cash', at.have],
       [safe.payday ? 'Bills before payday' : 'Bills this month', -at.bills],
       ['Owed on credit cards', -at.cards],
-      ...optional([['Set aside for goals', -at.goals]]),
+      ...optional([
+        ['Set aside for goals', -at.goals],
+        ['Kept for bills after payday', -at.later],
+      ]),
     ],
     ['Left in your accounts', at.left],
     isMoneyLower,
