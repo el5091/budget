@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (1425 checks, see Testing)
+- [x] App complete and tested (1622 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -72,6 +72,10 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - Payday is the first paycheck at least half as big as the biggest one on the way, so side income does not end the count.
   - Money: checking and cash, minus bills due before payday, all that is owed on credit cards, and goals kept in those accounts. A planned card payment is not counted again. If later paychecks do not cover the bills after them, that much is kept back too (`later`). Savings and investments never count.
   - Plan: what is left of Needs and Wants after bills still to come. Unknown until the month has a paycheck, unless both targets are in dollars.
+- **Alerts** (`#al-l`, current month only; `src/model/alerts.ts`): an account that runs short within 14 days, Needs or Wants over plan (or about to be, once the month's bills are paid), and Wants nearly used up. Nothing is saved; they go away when no longer true.
+  - Paychecks still to come this month count toward the plan here. When the size of one is not known, targets in percent are not judged.
+- **Weekly check-in** (`#wkc` on Overview, `#wk`; `src/model/week.ts`, `src/ui/weekly.ts`): looks back at the last full week, Sunday to Saturday. It is offered until done or skipped; `cfg/checkin` keeps `done` (that week's Saturday) and `off`.
+  - Everyday spending leaves out entries with a `rec`, so a week with the rent in it can be compared with others.
 - **KPIs:** net worth (assets − debts, with both shown under it when there are debts), take-home, spent, left to assign, saved+invested %.
 - **Log it** (dark panel, tabs):
   - Expense: auto-sorted by keyword rules and by past entries with the same description, which also fill in amount and account.
@@ -85,6 +89,10 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - `pay.split = [{to, amt}]` lists what goes elsewhere; `pay.to` gets the rest (`amountPaidTo`). `SplitEditor` draws both; an account picked twice trades places. A repeating rule's `t.split` may use `pct` instead of `amt`, turned into dollars by `splitAmounts` when logged.
   - A rule with `vary` is never logged by itself. The payday card (`#pdc`) on Overview asks for the amount, oldest first. Its record id is the usual `r{ruleId}_{yyyymmdd}`, so two devices can't both add it.
   - `adj` on a rule: paid the business day before a weekend or US bank holiday (`paydayFor`, `isBankClosed`). Ids and `last` keep the nominal date; the record's `date` is the real one.
+- **Bills that vary:** `vary` on a repeating expense works like on a paycheck: never logged alone, asked for on Overview (`#blc`, `src/ui/billCard.ts`), oldest first.
+  - Until answered it counts as leaving today in Coming up and safe to spend (`Coming.due` is its real date; a waiting paycheck has one too, which safe to spend leaves out), at the highest of its last three amounts.
+  - If the same shop was logged by hand or imported within 10 days, it stops waiting in the sums and the card offers that entry (`alreadyLogged`). Accepting saves it again under the bill's own id, so another device's answer replaces it instead of adding a second.
+  - These rules are saved as `_v: 2`, so an app from before them reports them as unreadable instead of logging a made-up amount.
 - **Buckets vs targets:** donut chart plus bars; a full bar is the target, and past it a tick marks the target.
 - **Usual plan** (`cfg/targets`, `src/ui/plan.ts`): each target is % of take-home or a flat $/month, with one % / $ switch for all four (`convertTargets`). `targets.was` remembers both sides, so switching there and back changes nothing.
 - **Categories** (`src/model/subcategories.ts`): Needs and Wants split into Groceries, Dining out and so on. Called *subcategory* in the code (`sub`), because `Category` there means the bucket.
@@ -196,7 +204,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 
 `npm test` runs `tests/run_all.py`, which runs the suites side by side, each with its own ports. It needs Python with `playwright` and Chromium. `tests/harness.py` serves a copy of `dist/` next to `mock-server.js`, and its `Suite` class does the counting, signing up and width checks for new browser tests. To run one suite: `npm run build && python tests/sync_test.py`.
 
-- `model_test.js` (17): entry versions, and what is refused or tidied on load.
+- `model_test.js` (19): entry versions, and what is refused or tidied on load.
 - `settings_test.py` (23): private sorting words, clearing data, the tour, and that one save does not reopen every entry.
 - `schedule_test.js` (29): bank-holiday paydays and repeat-date math across month ends, leap years, DST and year wraps.
 - `sync_test.py` (41): two devices plus a third account against `mock-server.js`:
@@ -213,7 +221,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `security_test.py` (56): forged, swapped and malformed records, missing key record, passphrase change across devices, password rules.
 - `paycheck_test.py` (40): splits, varying amounts, the payday card and early paydays, on a pretend clock.
 - `invest_test.py` (55): holdings, balances, buying, selling, price failures, past months, privacy and sizes.
-- `upcoming_test.js` (38): which dates count as coming, guesses for pay that varies, how low an account gets.
+- `upcoming_test.js` (56): which dates count as coming, guesses for pay that varies, how low an account gets.
 - `upcoming_test.py` (39): the Coming up section on a pretend clock, at every width, light and dark.
 - `plans_test.js` (19): month targets from paycheck plans, sharing what is left, saved plans on other amounts.
 - `plans_test.py` (49): plan cards, saving and applying by name, logging and payday, every width, light and dark.
@@ -222,9 +230,12 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `goals_test.js` (32): filling in order, money kept for other things, pace and dates.
 - `goals_test.py` (44): adding, order, dates, correcting, a deleted account.
 - `device_unlock_test.py` (45): Face ID with Chromium's pretend authenticator: setup, unlocking, tampering, and everything that must end it.
+- `bills_test.py` (60): bills that vary: adding, asking, matching one already logged, undo, every width.
+- `alerts_test.js` (23): when an account or bucket is worth a warning.
+- `week_test.js` (20) / `weekly_test.py` (67): the week, the usual one, higher bills; the check-in and alerts on screen.
 - `recovery_test.js` (14) / `recovery_test.py` (71): the key's shape and typing mistakes; making, using, replacing and removing it across devices, a missing key record, backups.
 - `refunds_test.py` (35): by hand, edited, imported, and what they do to every total.
-- `safe_test.js` (37) / `safe_test.py` (35): what counts and until when; the number, its explanation, hiding and locking.
+- `safe_test.js` (42) / `safe_test.py` (37): what counts and until when; the number, its explanation, hiding and locking.
 - `quick_test.js` (33) / `quick_test.py` (32): reading a line; filling in the form.
 - `search_test.py` (45): every month, long results, the parts of Plan.
 - `prices_test.js` (23): the Supabase price function, run in Node with stand-ins.
@@ -238,14 +249,14 @@ Run the whole suite before every push. When you add a feature, add checks to the
 
 Each phase, and each release, waits for Edwin's go-ahead.
 
-1. **Better every day** (built on `phase-1`): recovery key, refunds, safe to spend, quick add, search over every month.
-2. Bills that vary, a weekly check-in with alerts, later phone reminders that name no amounts.
+1. **Better every day** (live since Dec 24, 2026): recovery key, refunds, safe to spend, quick add, search over every month.
+2. Bills that vary, alerts and a weekly check-in (built on `phase-2`). Later: phone reminders that name no amounts.
 3. Before other people: own web address first, password reset with an own email sender, account deletion, privacy page, currency choice, paid hosting with backups. Then about five people for a month.
 4. Decide on sharing with a partner and an opt-in bank connection.
 
 ## Ideas not built yet (from Edwin's list)
 
-bills whose amount varies (ask when due, like paychecks) · IOU reminder text to copy · spending alerts ("80% of Wants used, 12 days left") · CSV export.
+IOU reminder text to copy · CSV export.
 
 ## Edwin's preferences
 
