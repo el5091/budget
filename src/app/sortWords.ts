@@ -2,7 +2,7 @@
    then from the general ones below. This file is public, so nothing personal belongs in it. */
 import { shopKey } from '../model/bankMatch.ts';
 import { CATEGORIES } from '../model/buckets.ts';
-import { subcategoriesOf } from '../model/subcategories.ts';
+import { subcategoriesOf, subcategoryName } from '../model/subcategories.ts';
 import type { Category, SortWords } from '../model/types.ts';
 import { records, saveRecord } from '../state/records.ts';
 
@@ -138,8 +138,10 @@ const SUBCATEGORY_WORDS: [key: string, pattern: RegExp][] = [
 export function subcategoryGuesser() {
   const chosen = new Map<string, { date: string; sub: string }>();
   const nameOf = (cat: string, desc: string) => `${cat}:${shopKey(desc) || desc.toLowerCase()}`;
-  for (const { cat, desc, sub, date } of records.exp) {
+  for (const expense of records.exp) {
+    const { cat, desc, date } = expense;
     const name = nameOf(cat, desc);
+    const sub = subcategoryName(expense);
     if (sub && date >= (chosen.get(name)?.date ?? '')) {
       chosen.set(name, { date, sub });
     }

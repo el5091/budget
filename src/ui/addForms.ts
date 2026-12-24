@@ -76,7 +76,8 @@ let destinationFor = '';
 function drawSubcategory() {
   const select = $select('#e-sub');
   const bucket = $select('#e-cat').value;
-  const isKept = hasChosenSubcategory && subcategoriesOf(bucket).some((s) => s.name === select.value);
+  const isKept =
+    hasChosenSubcategory && (!select.value || subcategoriesOf(bucket).some((s) => s.name === select.value));
   hasChosenSubcategory = isKept;
   const description = textOf('#e-desc');
   const guess = description ? guessSubcategory(description, bucket) : '';

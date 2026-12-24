@@ -20,6 +20,8 @@ export interface Account extends Saved {
   type: AccountType;
   /** Balance before any logged entry; for cards and loans, what was owed. */
   open: number;
+  /** Money in it that no savings goal may count. */
+  keep?: number;
 }
 
 /** Part of a paycheck that goes to another account: an amount, or a share of the check. */
@@ -148,8 +150,6 @@ export interface Goal extends Saved {
   acct: string;
   /** Place in line among the goals of its account. */
   rank: number;
-  /** Money in the account that is not for this goal. */
-  out?: number;
   by?: IsoDate;
 }
 
@@ -173,7 +173,12 @@ export interface SavedPlan extends Saved, Plan {
 /** `key` marks one of the app's own, so guesses still find it under another name. */
 export interface Subcategory {
   name: string;
+  /** Ties a built-in one to the words it is guessed from. */
   key?: string;
+  /** Names it had before. Entries keep the name they were saved with and are found by it. */
+  was?: string[];
+  /** Removed: no longer offered, but past entries keep its name. */
+  gone?: true;
 }
 /** The categories inside each bucket, once changed from the ones everyone starts with. */
 export interface Subcategories extends Saved {

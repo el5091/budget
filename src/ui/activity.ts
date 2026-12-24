@@ -6,6 +6,7 @@ import { sumBy } from '../lib/numbers.ts';
 import { accountName, paycheckAccountNames, viewedMonthExpenses } from '../model/balances.ts';
 import type { MonthStats } from '../model/balances.ts';
 import { BUCKETS, categoryChip } from '../model/buckets.ts';
+import { subcategoryName } from '../model/subcategories.ts';
 import type { Expense, Paycheck } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
 import { records } from '../state/records.ts';
@@ -20,16 +21,17 @@ let subFilter: string | null = null;
 
 function expenseRow(expense: Expense) {
   const ref = refTo('exp', expense);
+  const sub = subcategoryName(expense);
   const accounts = [accountName(expense.from), expense.to ? `→ ${accountName(expense.to)}` : ''];
-  return `<tr data-ed="${ref}">${dateCell(expense)}<td class="a"><b>${esc(expense.desc)}</b></td><td class="m">${categoryChip(expense.cat)}${expense.sub ? ` <span class="mute">${esc(expense.sub)}</span>` : ''}</td><td class="m mute">${esc(accounts.filter(Boolean).join(' '))}</td><td class="r b"><b>${money(expense.amt)}</b></td>${deleteCell(ref)}</tr>`;
+  return `<tr data-ed="${ref}">${dateCell(expense)}<td class="a"><b>${esc(expense.desc)}</b></td><td class="m">${categoryChip(expense.cat)}${sub ? ` <span class="sbn">${esc(sub)}</span>` : ''}</td><td class="m mute">${esc(accounts.filter(Boolean).join(' '))}</td><td class="r b"><b>${money(expense.amt)}</b></td>${deleteCell(ref)}</tr>`;
 }
 export function drawExpenses() {
   const search = $input('#xq').value.trim().toLowerCase();
   const shown = viewedMonthExpenses().filter(
     (e) =>
       (filter === 'all' || e.cat === filter) &&
-      (subFilter === null || (e.sub ?? '') === subFilter) &&
-      (e.desc.toLowerCase().includes(search) || !!e.sub?.toLowerCase().includes(search)),
+      (subFilter === null || subcategoryName(e) === subFilter) &&
+      (e.desc.toLowerCase().includes(search) || subcategoryName(e).toLowerCase().includes(search)),
   );
   const isFiltered = filter !== 'all' || search || subFilter !== null;
   $('#x-sub').hidden = subFilter === null;
@@ -105,6 +107,7 @@ export function initActivity() {
   $('#xq').addEventListener('input', drawExpenses);
   onLockScreen(() => {
     subFilter = null;
+    $('#x-sub').textContent = '';
   });
 }
 

@@ -23,7 +23,7 @@ import { isSpendingPositive, readBankFile } from '../model/bankFile.ts';
 import type { BankFile } from '../model/bankFile.ts';
 import { findLogged, pastExpense, shopKey, tidyDescription } from '../model/bankMatch.ts';
 import { bucketInfo, categoryOptions } from '../model/buckets.ts';
-import { subcategoriesOf, withSubcategory } from '../model/subcategories.ts';
+import { subcategoriesOf, subcategoryName, withSubcategory } from '../model/subcategories.ts';
 import type { Account, Category, Expense } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
 import { deleteRecords, records, saveRecords } from '../state/records.ts';
@@ -88,6 +88,12 @@ function guessDestination(category: Category, desc: string, from: string) {
   return likely.length === 1 ? likely[0]!.id : '';
 }
 
+/** What you filed the same shop under, unless you removed that category since. */
+function pastSubcategory(past: Expense | undefined) {
+  const name = past ? subcategoryName(past) : '';
+  return subcategoriesOf(past?.cat ?? '').some((s) => s.name === name) ? name : '';
+}
+
 function buildItems() {
   if (!file) {
     return;
@@ -113,7 +119,7 @@ function buildItems() {
         desc: match?.name ?? tidyDescription(row.desc),
         amt: Math.abs(row.amount),
         cat,
-        ...withSubcategory(guessSub(row.desc, cat, row.kind)),
+        ...withSubcategory(pastSubcategory(match?.past) || guessSub(row.desc, cat, row.kind)),
         from,
         to: pastTo || guessDestination(cat, row.desc, from),
       };

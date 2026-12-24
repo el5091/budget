@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (1087 checks, see Testing)
+- [x] App complete and tested (1111 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -81,13 +81,14 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - **Buckets vs targets:** donut chart plus bars; a full bar is the target, and past it a tick marks the target.
 - **Usual plan** (`cfg/targets`, `src/ui/plan.ts`): each target is % of take-home or a flat $/month, with one % / $ switch for all four (`convertTargets`). `targets.was` remembers both sides, so switching there and back changes nothing.
 - **Categories** (`src/model/subcategories.ts`): Needs and Wants split into Groceries, Dining out and so on. Called *subcategory* in the code (`sub`), because `Category` there means the bucket.
-  - An expense keeps the category's name. Renaming rewrites past entries (`renameIn`); removing one only stops offering it.
+  - An entry keeps the name it was saved with, and the list remembers old names (`was`) and removed ones (`gone`). So a rename saves one record. Never rewrite past entries for it: that could undo another device's edits.
+  - Always show `subcategoryName(entry)`, never `entry.sub`.
   - The list is `cfg/cats`, saved only once changed. `key` ties a built-in one to its keywords, so guesses survive renaming.
   - `subcategoryGuesser`: your last choice for the same shop, then keywords, then the bank's own label. Make one per batch.
   - Plan shows where each bucket went (`breakdown`) against the average of up to three earlier months.
 - **Savings goals** (`src/model/goals.ts`): a goal counts real money in one account, never a debt; it is not a pot of its own.
   - Goals in the same account fill in `rank` order, so no dollar counts twice.
-  - `out` is what the account held for other things when the goal was made. It can be negative after a correction.
+  - Money there for other things is `keep` on the account, not on a goal, so changing one goal never moves another.
   - The pace is the account's logged flows over up to 90 days; no estimate before 14 days of history.
 - **Paycheck plans** (`src/model/plans.ts`, `src/ui/paycheckPlans.ts`): any paycheck can have its own `plan`, in dollars per bucket. Without one it follows the usual plan, and nothing is saved on it.
   - The month's targets are its paychecks' plans added up (`monthPlan`). Use that, not `targetAmount`, for anything shown as a month's target.
@@ -125,6 +126,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 
 - **Load rules (CSP)** in `public/index.html`: only own files, and only this Supabase project. The build fills in its address from `public/config.js`; a test checks they match. Never add `unsafe-inline` or `unsafe-eval` for scripts.
 - **Auto-lock:** default 1 hour unused, per device (`localStorage` `bt-lock:{uid}`, `bt-seen:{uid}`). Checked on every tap and key, on return to the app, every 10s, and before a remembered key is used.
+- **The lock screen's boxes are emptied** on every lock and unlock, whichever way it was opened.
 - **Locking closes every dialog and empties it** (`onLockScreen` in `src/ui/lockScreen.ts`). Dialogs sit above `#lock`, so any new dialog that shows data must register there.
 - **Prices:** only ticker symbols leave, through `supabase/functions/prices/index.ts`, which checks for a real signed-in user itself (Supabase's own check accepts the public key). `FINNHUB_KEY` lives only in Supabase secrets.
 - The app refuses to run inside a frame.
@@ -147,6 +149,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - **Device unlock** (Face ID, Touch ID, Windows Hello; `src/app/deviceUnlock.ts`, `src/security/passkey.ts`):
   - A passkey's PRF secret goes through HKDF-SHA256 (random salt, account id in `info`) to an AES key that wraps the DEK.
   - The result `{id, salt, kid, wk}` lives only in `localStorage` `bt-passkey:{uid}`. Never sync it or put it in a backup.
+  - Cancelling or locking during setup must keep nothing: check right before saving, with no `await` in between.
   - It is offered only while its `kid` matches the vault's. A passphrase changed elsewhere, signing out, erasing or turning it off removes it; changing the passphrase on the same device carries it over.
   - The passkey holds a random user id (a fixed one would replace the passkey of the person's other phone) and no email.
   - Setting it up takes the passphrase, because the unlocked key cannot be read back out. The passphrase always keeps working.
@@ -202,11 +205,11 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `upcoming_test.py` (39): the Coming up section on a pretend clock, at every width, light and dark.
 - `plans_test.js` (19): month targets from paycheck plans, sharing what is left, saved plans on other amounts.
 - `plans_test.py` (49): plan cards, saving and applying by name, logging and payday, every width, light and dark.
-- `subcategories_test.js` (41): guesses, your own list, the breakdown, renaming.
-- `categories_test.py` (55): choosing, sorting the past, the breakdown, your list, bank import, repeating entries.
-- `goals_test.js` (32): filling in order, what to leave out, pace and dates.
-- `goals_test.py` (40): adding, order, dates, correcting, a deleted account.
-- `device_unlock_test.py` (41): Face ID with Chromium's pretend authenticator: setup, unlocking, tampering, and everything that must end it.
+- `subcategories_test.js` (54): guesses, your own list, the breakdown, renaming, merging, removing.
+- `categories_test.py` (58): choosing, sorting the past, the breakdown, your list, bank import, repeating entries.
+- `goals_test.js` (32): filling in order, money kept for other things, pace and dates.
+- `goals_test.py` (44): adding, order, dates, correcting, a deleted account.
+- `device_unlock_test.py` (45): Face ID with Chromium's pretend authenticator: setup, unlocking, tampering, and everything that must end it.
 - `prices_test.js` (23): the Supabase price function, run in Node with stand-ins.
 - `layout_test.py` (25): Owed to me, account bars and small-phone forms do not overlap or get crushed.
 

@@ -81,10 +81,16 @@ const repeatingFields = {
 const readRepeatingPaycheck = shape({ ...repeatingFields, t: shape(paycheckFields) });
 const readRepeatingExpense = shape({ ...repeatingFields, t: shape(expenseFields) });
 const readLatestPrices = shape({ at: number, q: mapOf(shape({ p: number, pc: number, t: number })) });
+const readSubcategory = shape({
+  name: requiredText,
+  key: optionalText,
+  was: (value) => (value == null ? undefined : listOf(requiredText)(value)),
+  gone: (value) => (value === true ? true : undefined),
+});
 const readSnapshot = shape({ d: date, v: number, g: number, a: mapOf(number) });
 
 const READERS: Record<Collection, (value: unknown) => Fields> = {
-  acct: shape({ name: text, type: text, open: number }),
+  acct: shape({ name: text, type: text, open: number, keep: optionalNumber }),
   pay: shape({ date, ...paycheckFields }),
   exp: shape({ date, ...expenseFields }),
   owed: shape({
@@ -102,8 +108,7 @@ const READERS: Record<Collection, (value: unknown) => Fields> = {
     savings: optionalNumber,
     invest: optionalNumber,
     backup: optionalText,
-    cats: (value) =>
-      value == null ? undefined : mapOf(listOf(shape({ name: requiredText, key: optionalText })))(value),
+    cats: (value) => (value == null ? undefined : mapOf(listOf(readSubcategory))(value)),
     words: (value) => (value == null ? undefined : mapOf(listOf(requiredText))(value)),
   }),
   rec: (value) => (object(value).kind === 'pay' ? readRepeatingPaycheck : readRepeatingExpense)(value),
@@ -117,7 +122,7 @@ const READERS: Record<Collection, (value: unknown) => Fields> = {
     acct: optionalText,
     since: optionalDate,
   }),
-  goal: shape({ name: text, amt: number, acct: text, rank: number, out: optionalNumber, by: optionalDate }),
+  goal: shape({ name: text, amt: number, acct: text, rank: number, by: optionalDate }),
   mkt: (value) => (object(value).q ? readLatestPrices : readSnapshot)(value),
 };
 export const COLLECTIONS = Object.keys(READERS) as Collection[];

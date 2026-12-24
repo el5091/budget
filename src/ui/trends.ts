@@ -31,7 +31,9 @@ export function drawTrends() {
   $('#tr-h').textContent =
     months.length < 2
       ? 'Trends'
-      : `Net worth ${change >= 0 ? 'up' : 'down'} ${moneyWhole(Math.abs(change))} since ${monthName(first.month)}`;
+      : Math.abs(change) < 0.5
+        ? `Net worth unchanged since ${monthName(first.month)}`
+        : `Net worth ${change > 0 ? 'up' : 'down'} ${moneyWhole(Math.abs(change))} since ${monthName(first.month)}`;
   $('#tr-sub').textContent = averages(months);
   drawNetWorth(months, last);
   drawSpending(months);

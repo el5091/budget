@@ -71,7 +71,9 @@ export async function onKeyRecordChange() {
     }
     if (record) {
       removeKeyRecordCopy();
-      removeDeviceUnlock();
+      if (!isDeviceUnlockOn()) {
+        removeDeviceUnlock(); // still on when the new passphrase was set in another tab here
+      }
     }
     return lock(record ? 'Your passphrase was changed on another device. Enter the new one.' : undefined);
   }

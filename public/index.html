@@ -188,7 +188,7 @@
             </div>
             <div class="flt" id="xf">
               <button type="button" id="x-sub" aria-pressed="true" hidden></button
-              ><input id="xq" type="search" placeholder="Search this month" />
+              ><input id="xq" type="search" placeholder="Search this month" aria-label="Search this month" />
             </div>
             <table class="lst">
               <thead>
@@ -638,7 +638,7 @@
         /></label>
         <div class="acts"><button class="pri" type="submit">Add account</button></div>
       </form>
-      <p class="err" id="add-e" role="alert"></p>
+      <p class="err" role="alert" id="add-e" role="alert"></p>
     </dialog>
 
     <div id="lock" hidden>
@@ -660,7 +660,7 @@
               autocapitalize="off"
           /></label>
           <label>Account password<input id="au-p" type="password" autocomplete="current-password" /></label>
-          <p id="au-err" class="lkerr"></p>
+          <p id="au-err" class="lkerr" role="alert"></p>
           <button class="pri" id="au-go">Sign in</button>
           <button type="button" id="au-sw" class="lnk">New here? Create your account</button>
         </form>
@@ -677,7 +677,7 @@
               >Stay unlocked on this device</span
             ></label
           >
-          <p id="lk-err"></p>
+          <p id="lk-err" role="alert"></p>
           <button class="pri" id="lk-go">Unlock</button>
         </form>
         <button id="lk-reset" hidden>Forgot it? Erase everything and start over</button>
@@ -691,7 +691,7 @@
         <h2 id="ed-t">Edit</h2>
         <div class="edf" id="ed-f"></div>
         <p class="mute" id="ed-n" style="font-size: 14px"></p>
-        <p class="err" id="ed-e"></p>
+        <p class="err" role="alert" id="ed-e"></p>
         <div class="row">
           <button class="pri" id="ed-s">Save</button><button id="ed-c">Cancel</button
           ><button id="ed-d" class="dang">Delete</button>
@@ -708,7 +708,7 @@
         <h2 id="su-h"></h2>
         <p class="mute" id="su-p"></p>
         <div id="su-b"></div>
-        <p class="err" id="su-e" role="alert"></p>
+        <p class="err" role="alert" id="su-e" role="alert"></p>
         <div class="row">
           <button class="pri" id="su-go">Continue</button><button id="su-bk">Back</button
           ><button class="sg" id="su-sk">Skip this step</button>
@@ -738,7 +738,7 @@
           Takes effect everywhere at once. Devices you left unlocked stay unlocked — use Lock this device on
           any you want to secure.
         </p>
-        <p class="err" id="cp-e"></p>
+        <p class="err" role="alert" id="cp-e"></p>
         <div class="row">
           <button class="pri" id="cp-s">Change passphrase</button><button id="cp-c">Cancel</button>
         </div>
@@ -747,10 +747,10 @@
     <dialog id="pk">
       <form class="dg" id="pk-f">
         <h2 id="pk-h"></h2>
-        <p class="mute" id="pk-t" style="font-size: 14px"></p>
+        <p class="mute" id="pk-t" aria-live="polite" style="font-size: 14px"></p>
         <input type="text" autocomplete="username" value="Budget tracker" hidden aria-hidden="true" />
         <label id="pk-l">Passphrase<input id="pk-p" type="password" autocomplete="current-password" /></label>
-        <p class="err" id="pk-e"></p>
+        <p class="err" role="alert" id="pk-e"></p>
         <div class="row">
           <button class="pri" id="pk-go">Continue</button><button type="button" id="pk-c">Cancel</button>
         </div>
@@ -784,7 +784,7 @@
           Restoring adds back anything missing and overwrites entries that exist in both. Nothing else is
           removed.
         </p>
-        <p class="err" id="bk-e"></p>
+        <p class="err" role="alert" id="bk-e"></p>
         <div class="row"><button class="pri" id="bk-r">Restore</button><button id="bk-c">Close</button></div>
       </div>
     </dialog>
@@ -815,7 +815,7 @@
             </div>
           </div>
         </div>
-        <p class="err" id="im-e" role="alert"></p>
+        <p class="err" role="alert" id="im-e" role="alert"></p>
         <div class="row imf">
           <button class="pri" id="im-go" disabled></button><button id="im-x">Cancel</button>
         </div>

@@ -1,9 +1,11 @@
 /* Savings goals. A goal is not a pot of its own: it counts the real money in one account. Goals in the same
-   account fill in order, so no dollar counts twice. */
+   account fill in order, so no dollar counts twice. Money there for other things is a number on the account
+   (`keep`), not on a goal, so changing one goal never moves another. */
 import { DAY_MS, addDays, parseDate } from '../lib/dates.ts';
 import { clamp, roundCents, sumBy } from '../lib/numbers.ts';
 import { clock } from '../state/clock.ts';
 import { records } from '../state/records.ts';
+import { isLiability } from './accountTypes.ts';
 import { accountFlow, balanceToday, findAccount } from './balances.ts';
 import type { Account, Goal, IsoDate } from './types.ts';
 
@@ -17,25 +19,9 @@ const FARTHEST_DAYS = 50 * 365;
 const daysBetween = (from: IsoDate, to: IsoDate) =>
   Math.round((parseDate(to).getTime() - parseDate(from).getTime()) / DAY_MS);
 
+const byPlace = (a: Goal, b: Goal) => a.rank - b.rank || a.id.localeCompare(b.id);
 /** An account's goals, first in line first. */
-export const goalsOf = (accountId: string) =>
-  records.goal
-    .filter((g) => g.acct === accountId)
-    .sort((a, b) => a.rank - b.rank || a.id.localeCompare(b.id));
-
-/** The money in an account that is meant for goals: all but what each goal said to leave out. */
-function setAside(account: Account, goals: Goal[]) {
-  const balance = balanceToday(account);
-  return Math.min(balance, balance - sumBy(goals, (g) => g.out ?? 0));
-}
-const amountsBefore = (goal: Goal, goals: Goal[]) =>
-  sumBy(
-    goals.slice(
-      0,
-      goals.findIndex((g) => g.id === goal.id),
-    ),
-    (g) => g.amt,
-  );
+export const goalsOf = (accountId: string) => records.goal.filter((g) => g.acct === accountId).sort(byPlace);
 
 /** What a month adds to an account, on average; null while it is too early to tell. Balance corrections and
     market moves are not counted. */
@@ -56,7 +42,11 @@ export function monthlyPace(account: Account): number | null {
 }
 
 export interface GoalProgress {
+  /** False when its account was deleted or became a debt. */
+  hasAccount: boolean;
   saved: number;
+  /** Whole percent, and 100 only once it is all there. */
+  percent: number;
   isReached: boolean;
   /** What the account grows by in a month; null when unknown. */
   monthly: number | null;
@@ -65,13 +55,15 @@ export interface GoalProgress {
   /** A month's saving needed to make the goal's own date. */
   needed: number | null;
 }
-export function goalProgress(goal: Goal): GoalProgress {
+/** `keep` is what stays out of the goals; pass another amount to see what it would do. */
+export function goalProgress(goal: Goal, keep?: number): GoalProgress {
   const account = findAccount(goal.acct);
-  if (!account) {
-    return { saved: 0, isReached: false, monthly: null, reachedOn: null, needed: null };
+  if (!account || isLiability(account)) {
+    const unknown = { monthly: null, reachedOn: null, needed: null };
+    return { hasAccount: false, saved: 0, percent: 0, isReached: false, ...unknown };
   }
-  const goals = goalsOf(goal.acct);
-  const money = setAside(account, goals) - amountsBefore(goal, goals);
+  const inFront = goalsOf(goal.acct).filter((g) => g.id !== goal.id && byPlace(g, goal) < 0);
+  const money = balanceToday(account) - (keep ?? account.keep ?? 0) - sumBy(inFront, (g) => g.amt);
   const saved = roundCents(clamp(money, 0, goal.amt));
   const isReached = saved >= goal.amt;
   const monthly = monthlyPace(account);
@@ -80,37 +72,14 @@ export function goalProgress(goal: Goal): GoalProgress {
   const days = monthly && monthly > 0 ? Math.ceil((missing / monthly) * DAYS_A_MONTH) : Infinity;
   const daysLeft = goal.by ? daysBetween(clock.today, goal.by) : 0;
   return {
+    hasAccount: true,
     saved,
+    percent: goal.amt > 0 ? Math.floor((Math.round(saved * 100) * 100) / Math.round(goal.amt * 100)) : 0,
     isReached,
     monthly,
     reachedOn: !isReached && days <= FARTHEST_DAYS ? addDays(clock.today, days) : null,
     needed: !isReached && daysLeft > 0 ? (missing / daysLeft) * DAYS_A_MONTH : null,
   };
-}
-
-/**
- * What a goal must leave out of its account so that exactly `counted` is saved toward it now. When the account
- * does not have that much for it, returns the most it can be.
- */
-export function countToward(goal: Goal, counted: number): { out: number } | { most: number } {
-  const account = findAccount(goal.acct);
-  if (!account) {
-    return { out: 0 };
-  }
-  const others = goalsOf(goal.acct).filter((g) => g.id !== goal.id);
-  const before = sumBy(
-    others.filter((g) => g.rank < goal.rank),
-    (g) => g.amt,
-  );
-  const free = setAside(account, others) - before;
-  const most = Math.max(0, roundCents(balanceToday(account) - before));
-  if (counted >= goal.amt && free >= goal.amt) {
-    return { out: 0 };
-  }
-  if (counted > most) {
-    return { most };
-  }
-  return { out: free <= 0 && !counted ? 0 : roundCents(free - counted) };
 }
 
 /** Every goal of the account with its new place, this one first. */

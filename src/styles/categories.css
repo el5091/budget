@@ -46,6 +46,14 @@
 .bds .trk {
   height: 6px;
 }
+/* Next to the bucket, in Activity */
+.sbn {
+  font-size: 13px;
+  vertical-align: middle;
+}
+td > .chip:has(+ .sbn) {
+  vertical-align: middle;
+}
 /* Categories, in My account */
 #ct {
   flex: 1 1 100%;

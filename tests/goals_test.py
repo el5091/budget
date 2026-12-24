@@ -8,16 +8,17 @@ serve()
 
 def steps(t):
     page, check, tap, text = t.page, t.check, t.tap, t.text
-    goals = lambda: page.locator('.gl').evaluate_all("l=>l.map(g=>[g.querySelector('.glh b').textContent,g.querySelector('.num').textContent,g.querySelector('.gla b').textContent])")
+    goals = lambda: page.locator('.gl').evaluate_all("l=>l.map(g=>[g.querySelector('.gln').textContent,g.querySelector('.num').textContent,g.querySelector('.gla b').textContent])")
     says = lambda n: page.locator('.gl').nth(n).locator('.mute,.late').text_content()
 
-    def add(name, amount, has='', by=None, account=None):
+    def add(name, amount, keep=None, by=None, account=None):
         page.click('#gl-add')
         page.fill('#ed-name', name)
         page.fill('#ed-goal', amount)
         if account:
             page.select_option('#ed-acct', label=account)
-        page.fill('#ed-has', has)
+        if keep is not None:
+            page.fill('#ed-keep', keep)
         if by:
             page.fill('#ed-by', by)
         tap('#ed-s')
@@ -49,17 +50,26 @@ def steps(t):
     check('needs a name and amount', text('#ed-e'), 'Add a name and an amount.')
     page.fill('#ed-name', 'Emergency <i>fund')
     page.fill('#ed-goal', '5000*2')
-    page.fill('#ed-has', '9000')
-    tap('#ed-s')
-    check('cannot count more than there is', text('#ed-e'), 'Savings has $8,000.00 at most for this goal.')
-    page.fill('#ed-has', '6000')
+    page.fill('#ed-keep', '2000')
+    page.press('#ed-keep', 'Tab')
+    check('says what counts', text('#ed-n').startswith('Savings holds $8,000.00, and $6,000.00 of it counts toward this goal.'))
+    page.select_option('#ed-acct', label='Checking')
+    check('each account has its own', [page.input_value('#ed-keep'), text('#ed-n').startswith('Checking holds $5,000.00, and $5,000.00')], ['', True])
+    page.select_option('#ed-acct', label='Savings')
+    page.fill('#ed-keep', '2000')
     tap('#ed-s')
     check('added', goals(), [['Emergency <i>fund', '60%', '$6,000.00']])
     check('too early to say when', says(0), 'Too early to tell how fast this account grows.')
     page.click('#undo')
     page.wait_for_timeout(300)
     check('undo takes it away', goals(), [])
-    add('Emergency fund', '6000', '5800')
+    page.click('#gl-add')
+    check('undo gives the account its number back', page.input_value('#ed-keep'), '')
+    page.click('#ed-c')
+    add('Emergency fund', '6000', '2200')
+    page.click('#gl-add')
+    check('the next goal sees what is kept', page.input_value('#ed-keep'), '2200')
+    page.click('#ed-c')
     add('Trip', '1000')
     check('the second starts empty', goals()[1], ['Trip', '0%', '$0.00'])
 
@@ -79,7 +89,7 @@ def steps(t):
 
     # a date
     page.locator('.gl').nth(1).locator('.gla').click()
-    check('edit shows what is saved', [text('#ed-t'), page.input_value('#ed-has'), page.input_value('#ed-by'), page.is_visible('#ed-d')], ['Edit goal', '100', '', True])
+    check('edit shows what is saved', [text('#ed-t'), page.input_value('#ed-keep'), page.input_value('#ed-by'), page.is_visible('#ed-d')], ['Edit goal', '2200', '', True])
     page.fill('#ed-by', '2027-03-24')
     tap('#ed-s')
     check('behind', [says(1), page.locator('.gl .late').count()], ['To make Mar 2027, add $304 a month. It grows about $150 a month, so you get there around Jun 2027.', 1])
@@ -100,12 +110,12 @@ def steps(t):
     tap('#ed-s')
     check('bigger goal, same money', goals()[1], ['Trip', '5%', '$100.00'])
     page.locator('.gl').nth(1).locator('.gla').click()
-    page.fill('#ed-has', '40')
+    page.fill('#ed-keep', '2260')
     tap('#ed-s')
-    check('corrected by hand', goals()[1], ['Trip', '2%', '$40.00'])
+    check('more kept, less for the last in line', goals(), [['Emergency fund', '100%', '$6,000.00'], ['Trip', '2%', '$40.00']])
     page.locator('.gl').nth(1).locator('.gla').click()
     page.select_option('#ed-acct', label='Checking')
-    page.fill('#ed-has', '500')
+    page.fill('#ed-keep', '4200')
     tap('#ed-s')
     check('moved to another account', sorted(goals()), [['Emergency fund', '100%', '$6,000.00'], ['Trip', '25%', '$500.00']])
     check('checking is shrinking', 'has not been growing' in text('#gl-l'))
@@ -115,7 +125,9 @@ def steps(t):
     check('a transfer dated ahead changes nothing yet', ['$500.00' in text('#gl-l'), '$6,000.00 of' in text('#gl-l')], [True, True])
 
     t.fits('#goals .gl,#goals .glh,#goals .hd', 'goals')
-    page.locator('.gl').first.locator('.gla').click()
+    page.locator('.gln').first.focus()
+    page.keyboard.press('Enter')
+    check('opens from the keyboard', page.is_visible('#ed'))
     page.click('#ed-d')
     page.click('#ed-d')
     page.wait_for_timeout(300)

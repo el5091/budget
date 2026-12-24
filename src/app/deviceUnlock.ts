@@ -28,12 +28,16 @@ export async function unlockWithDevice(remember: boolean) {
   const saved = readDeviceUnlock();
   const secret = saved && (await askPasskey(saved));
   // the passphrase may have been changed elsewhere, or the person signed out, while the device was asking
-  if (!secret || session.key || !isDeviceUnlockOn()) {
+  const isStillWanted = () => !session.key && isDeviceUnlockOn();
+  if (!secret || !isStillWanted()) {
     return false;
   }
   try {
     const key = await importDataKey(await unwrapWithSecret(secret, saved, userId()));
     await verifyKey(session.keyRecord!, key);
+    if (!isStillWanted()) {
+      return false;
+    }
     await rememberAndUnlock(key, remember);
     return true;
   } catch {
@@ -45,6 +49,8 @@ export async function unlockWithDevice(remember: boolean) {
 export interface DeviceSetup {
   /** 'again' when one more tap is needed; 'unable' when this device cannot do it. */
   next(): Promise<'done' | 'again' | 'unable'>;
+  /** Takes back the device's question and keeps nothing. */
+  cancel(): void;
 }
 /** Null if the passphrase is wrong. */
 export async function startDeviceSetup(passphrase: string): Promise<DeviceSetup | null> {
@@ -55,26 +61,31 @@ export async function startDeviceSetup(passphrase: string): Promise<DeviceSetup 
   }
   const kid = keyIdOf(record)!;
   let passkey: Passkey | null = null;
+  const cancelled = new AbortController();
   const finish = async (secret: Bytes) => {
-    if (!session.key || keyIdOf(session.keyRecord) !== kid) {
-      return 'unable' as const; // locked or changed in the meantime
-    }
     const { id, salt } = passkey!;
+    const wk = await wrapWithSecret(secret, opened.dataKey, salt, userId());
+    // nothing may wait between this check and saving
+    if (cancelled.signal.aborted || !session.key || keyIdOf(session.keyRecord) !== kid) {
+      void forgetPasskey(id);
+      return 'unable' as const;
+    }
     removeDeviceUnlock();
-    keepDeviceUnlock({ id, salt, kid, wk: await wrapWithSecret(secret, opened.dataKey, salt, userId()) });
+    keepDeviceUnlock({ id, salt, kid, wk });
     return isDeviceUnlockOn() ? ('done' as const) : ('unable' as const);
   };
   return {
+    cancel: () => cancelled.abort(),
     async next() {
       if (!passkey) {
-        const created = await createPasskey();
+        const created = await createPasskey(cancelled.signal);
         if (!created) {
           return 'unable';
         }
         passkey = created;
         return created.secret ? finish(created.secret) : 'again';
       }
-      const secret = await askPasskey(passkey);
+      const secret = await askPasskey(passkey, cancelled.signal);
       return secret ? finish(secret) : 'unable';
     },
   };

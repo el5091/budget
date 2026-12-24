@@ -32,6 +32,7 @@ export function drawDeviceUnlock() {
 }
 
 function reset() {
+  setup?.cancel();
   setup = null;
   $input('#pk-p').value = '';
   $('#pk-e').textContent = '';
@@ -74,6 +75,7 @@ async function continueSetup() {
     if (result === 'again') {
       showStep('Almost done. Confirm once more to finish.', 'Finish');
     } else if (result === 'done') {
+      setup = null;
       $dialog('#pk').close();
       drawDeviceUnlock();
       toast(`${titled} is on for this device`);
@@ -117,7 +119,12 @@ export function initDeviceUnlock() {
     reset();
     $dialog('#pk').showModal();
   });
-  onSubmit('#pk-f', () => whileBusy($button('#pk-go'), 'Checking…', continueSetup));
+  onSubmit('#pk-f', async () => {
+    await whileBusy($button('#pk-go'), 'Checking…', continueSetup);
+    if ($dialog('#pk').open && $('#pk-l').hidden) {
+      $('#pk-go').focus();
+    }
+  });
   $('#pk-c').addEventListener('click', () => $dialog('#pk').close());
   $dialog('#pk').addEventListener('close', reset);
   onLockScreen(reset);

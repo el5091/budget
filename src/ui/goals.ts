@@ -17,10 +17,10 @@ import { toast } from './toast.ts';
 const monthYear = (date: IsoDate) => `${monthName(date)} ${yearOf(date)}`;
 
 /** One plain sentence on when it will be reached. */
-function outlook({ by, acct }: Goal, progress: GoalProgress) {
-  const { isReached, monthly, reachedOn, needed } = progress;
-  if (!accountName(acct)) {
-    return 'Its account was deleted. Tap to choose another.';
+function outlook({ by }: Goal, progress: GoalProgress) {
+  const { hasAccount, isReached, monthly, reachedOn, needed } = progress;
+  if (!hasAccount) {
+    return 'Its account was deleted or is a debt now. Tap to choose another.';
   }
   if (isReached) {
     return 'Reached.';
@@ -46,8 +46,7 @@ function outlook({ by, acct }: Goal, progress: GoalProgress) {
 
 function goalHtml(goal: Goal) {
   const progress = goalProgress(goal);
-  const { saved, isReached, reachedOn, monthly } = progress;
-  const percent = goal.amt ? Math.floor((saved / goal.amt) * 100) : 0;
+  const { saved, percent, isReached, reachedOn, monthly } = progress;
   const inLine = goalsOf(goal.acct);
   const isWaiting = !isReached && inLine[0]?.id !== goal.id;
   const isLate = !isReached && !!goal.by && monthly !== null && !(reachedOn && reachedOn <= goal.by);
@@ -56,7 +55,7 @@ function goalHtml(goal: Goal) {
     : '';
   const place = accountName(goal.acct);
   return `<div class="gl${isReached ? ' done' : ''}" data-ed="${refTo('goal', goal)}">
-    <p class="glh"><b>${esc(goal.name)}</b><span class="num">${percent}%</span></p>
+    <p class="glh"><button type="button" class="gln" data-ed="${refTo('goal', goal)}" aria-label="Edit ${esc(goal.name)}">${esc(goal.name)}</button><span class="num">${percent}%</span></p>
     <div class="trk" role="img" aria-label="${percent}% saved"><div class="f" style="width:${percent}%"></div></div>
     <p class="gla"><b>${money(saved)}</b> of ${money(goal.amt)}${place ? ` in ${esc(place)}` : ''}</p>
     <p class="${isLate ? 'late' : 'mute'}">${outlook(goal, progress)}</p>${first}

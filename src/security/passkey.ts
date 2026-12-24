@@ -42,9 +42,12 @@ export interface Passkey {
   salt: string;
 }
 /** Null when this device cannot give a secret. The secret is null when it takes one more tap (`askPasskey`). */
-export async function createPasskey(): Promise<(Passkey & { secret: Bytes | null }) | null> {
+export async function createPasskey(
+  signal: AbortSignal,
+): Promise<(Passkey & { secret: Bytes | null }) | null> {
   const salt = randomBytes(32);
   const credential = (await navigator.credentials.create({
+    signal,
     publicKey: {
       challenge: randomBytes(32),
       rp: { name: 'Budget tracker' },
@@ -75,8 +78,9 @@ export async function createPasskey(): Promise<(Passkey & { secret: Bytes | null
   return { ...passkey, secret };
 }
 /** Checks the person and returns the passkey's secret. Throws if they cancel. */
-export async function askPasskey({ id, salt }: Passkey): Promise<Bytes | null> {
+export async function askPasskey({ id, salt }: Passkey, signal?: AbortSignal): Promise<Bytes | null> {
   const credential = (await navigator.credentials.get({
+    ...(signal ? { signal } : {}),
     publicKey: {
       challenge: randomBytes(32),
       allowCredentials: [{ type: 'public-key', id: fromBase64(id), transports: ['internal'] }],

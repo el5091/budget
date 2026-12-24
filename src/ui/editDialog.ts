@@ -9,13 +9,13 @@ import { formatShares, money } from '../lib/format.ts';
 import { PRECISE_DIGITS, numberBox, settleAll } from '../lib/numberBox.ts';
 import { roundCents, roundShares } from '../lib/numbers.ts';
 import { accountTypeOptions, isLiability, isOwedType } from '../model/accountTypes.ts';
-import { accountName, assetAccounts, balanceOf } from '../model/balances.ts';
+import { accountName, assetAccounts, balanceOf, balanceToday, findAccount } from '../model/balances.ts';
 import { categoryOptions } from '../model/buckets.ts';
-import { countToward, goalProgress, lastRank } from '../model/goals.ts';
+import { goalProgress, lastRank } from '../model/goals.ts';
 import { costPerShare, editHolding, quoteFor } from '../model/holdings.ts';
 import { planFor, sharesOf, withPlan } from '../model/plans.ts';
 import { fillPaycheck, splitAmounts, withSplit } from '../model/paychecks.ts';
-import { withSubcategory } from '../model/subcategories.ts';
+import { subcategoryName, withSubcategory } from '../model/subcategories.ts';
 import { frequencyOptions, nextDate } from '../model/schedule.ts';
 import type {
   Account,
@@ -33,7 +33,8 @@ import type {
   SplitPart,
 } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
-import { deleteRecord, findRecord, records, saveRecord } from '../state/records.ts';
+import { deleteRecord, findRecord, records, saveRecords } from '../state/records.ts';
+import type { Entry } from '../state/records.ts';
 import { deleteWithUndo } from './entryRow.ts';
 import { onLockScreen } from './lockScreen.ts';
 import { SplitEditor } from './splitEditor.ts';
@@ -58,7 +59,7 @@ const FIELDS = {
   date: { label: 'Date', control: 'date' },
   goal: { label: 'Goal amount', control: 'money' },
   acct: { label: 'Kept in', control: 'asset' },
-  has: { label: 'Saved toward it so far', control: 'money' },
+  keep: { label: 'Money there for other things', control: 'money', wide: true },
   by: { label: 'By (optional)', control: 'optionalDate' },
   desc: { label: 'Description', control: 'text', wide: true },
   amt: { label: 'Amount', control: 'money' },
@@ -101,6 +102,8 @@ interface Editor<T> {
   note?: (entry: T) => string;
   /** Extra behaviour once the fields are on screen. */
   setUp?: (values: Values) => void;
+  /** Another entry the same window changes. */
+  also?: (entry: T) => Entry[];
   /** The changed entry, or what is wrong. */
   read: (entry: T) => Result<T>;
 }
@@ -126,7 +129,7 @@ const readExpenseFields = () => ({
 function followBucket(values: Values) {
   const fill = (current: string) =>
     fillSubcategorySelect($select(idOf('sub')), $select(idOf('cat')).value, current);
-  fill(String(values.sub ?? ''));
+  fill(subcategoryName({ cat: text('cat'), sub: String(values.sub ?? '') }));
   $(idOf('cat')).addEventListener('change', () => fill(guessSubcategory(text('desc'), text('cat'))));
 }
 function replaceSubcategory<T extends { sub?: string }>(entry: T) {
@@ -260,34 +263,45 @@ const holding: Editor<Holding> = {
   },
 };
 
+const readGoal = (old: Goal): Goal => {
+  const { by: _by, ...rest } = old;
+  const acct = text('acct');
+  const rank = acct === old.acct ? old.rank : lastRank(acct) + 1;
+  const by = text('by');
+  return { ...rest, name: text('name'), amt: amount('goal'), acct, rank, ...(by ? { by } : {}) };
+};
+const amountKept = () => Math.max(0, amount('keep') || 0);
 const savingGoal: Editor<Goal> = {
   title: (g) => (findRecord('goal', g.id) ? 'Edit goal' : 'New goal'),
-  fields: ['name', 'goal', 'acct', 'has', 'by'],
-  values(g) {
-    const isNew = !findRecord('goal', g.id);
-    return { ...g, goal: g.amt || '', has: isNew ? '' : goalProgress(g).saved };
+  fields: ['name', 'goal', 'acct', 'keep', 'by'],
+  values: (g) => ({ ...g, goal: g.amt || '', keep: findAccount(g.acct)?.keep ?? '' }),
+  setUp() {
+    const explain = () => {
+      const goal = readGoal(editing!.entry as Goal);
+      const account = findAccount(goal.acct);
+      const { saved } = goalProgress(goal, amountKept());
+      $('#ed-n').textContent = account
+        ? `${account.name} holds ${money(balanceToday(account))}${goal.amt > 0 ? `, and ${money(saved)} of it counts toward this goal` : ''}. Goals in one account fill one after another, never with money there for other things.`
+        : '';
+    };
+    $(idOf('acct')).addEventListener('change', () => {
+      $input(idOf('keep')).value = String(findAccount(text('acct'))?.keep ?? '');
+    });
+    for (const field of ['goal', 'acct', 'keep'] as const) {
+      $(idOf(field)).addEventListener('change', explain);
+    }
+    explain();
   },
-  note: () =>
-    'Whatever is added to this account from now on counts toward the goal. Goals in the same account fill one after another.',
   read(old) {
-    const [name, amt, acct, has] = [text('name'), amount('goal'), text('acct'), amount('has')];
-    if (!name || !(amt > 0)) {
-      return { error: 'Add a name and an amount.' };
+    const goal = readGoal(old);
+    return goal.name && goal.amt > 0 ? goal : { error: 'Add a name and an amount.' };
+  },
+  also({ acct }) {
+    const account = findAccount(acct);
+    if (!account || (account.keep ?? 0) === amountKept()) {
+      return [];
     }
-    const isMoved = acct !== old.acct;
-    const { by: _by, ...rest } = old;
-    const changed: Goal = { ...rest, name, amt, acct, rank: isMoved ? lastRank(acct) + 1 : old.rank };
-    if (text('by')) {
-      changed.by = text('by');
-    }
-    const isNew = !findRecord('goal', old.id);
-    if (!isNew && !isMoved && has === goalProgress(old).saved) {
-      return changed; // left alone, so money that came in since still counts
-    }
-    const result = countToward(changed, has);
-    return 'most' in result
-      ? { error: `${accountName(acct)} has ${money(result.most)} at most for this goal.` }
-      : { ...changed, ...result };
+    return [{ collection: 'acct', record: { ...account, keep: amountKept() } }];
   },
 };
 
@@ -440,11 +454,18 @@ function save() {
     $('#ed-e').textContent = result.error;
     return;
   }
-  void saveRecord(collection, result);
+  const others = editorFor(collection, entry)!.also?.(result) ?? [];
+  const before = others.map((o): Entry => ({ ...o, record: findRecord(o.collection, o.record.id)! }));
+  void saveRecords([{ collection, record: result }, ...others]);
   close();
-  toast(isNew ? 'Added' : 'Saved', () =>
-    isNew ? deleteRecord(collection, entry.id) : saveRecord(collection, entry),
-  );
+  toast(isNew ? 'Added' : 'Saved', async () => {
+    if (isNew) {
+      deleteRecord(collection, entry.id);
+      await saveRecords(before);
+    } else {
+      await saveRecords([{ collection, record: entry }, ...before]);
+    }
+  });
 }
 
 export function initEditDialog() {

@@ -1,6 +1,6 @@
 // Unit tests for categories inside buckets: your list, guesses, the month's breakdown, renaming.
 const { records } = await import('../src/state/records.ts');
-const { breakdown, renameIn, subcategoriesOf, SUBCATEGORIES_ID } = await import('../src/model/subcategories.ts');
+const { addCategory, breakdown, removeCategory, renameCategory, subcategoriesOf, subcategoryName, SUBCATEGORIES_ID } = await import('../src/model/subcategories.ts');
 const { guessSubcategory, subcategoryGuesser } = await import('../src/app/sortWords.ts');
 const { readRecord } = await import('../src/model/validate.ts');
 let failed = 0;
@@ -54,12 +54,26 @@ eq('first month has nothing to compare with', breakdown(records.exp, 'needs', '2
 eq('only the last three months count', breakdown([exp('2026-01-01', 'a', 9000, 'needs', 'Groceries'), exp('2026-12-01', 'a', 1, 'needs', 'Groceries')], 'needs', '2026-12')[0].usual, 0);
 eq('nothing spent', breakdown(records.exp, 'wants', '2026-11'), []);
 
-// renaming
-const rule = { id: 'r', kind: 'exp', freq: 'monthly', start: '2026-12-01', day: 1, active: true, t: exp('2026-12-01', 'a', 1, 'needs', 'Groceries') };
-const other = { ...rule, id: 'r2', kind: 'pay', t: { src: '', gross: 1, tax: 0, net: 1, to: '' } };
-const changed = renameIn({ exp: records.exp, rec: [rule, other] }, 'needs', 'Groceries', 'Food');
-eq('renames past entries and rules', [changed.filter((c) => c.collection === 'exp').length, changed.filter((c) => c.collection === 'rec').map((c) => c.record.t.sub)], [4, ['Food']]);
-eq('and leaves the originals alone', records.exp[0].sub, 'Groceries');
+// your own list: only the list changes, never the entries, so other devices' edits cannot be undone by it
+const use = (change) => { if (change.list) records.cfg = [change.list]; return change.done ?? change.problem; };
+const names = () => subcategoriesOf('needs').map((c) => c.name);
+const e = records.exp[0];
+eq('rename', use(renameCategory('needs', 'Groceries', 'Food')), 'Renamed to Food');
+eq('past entries follow', [subcategoryName(e), e.sub, breakdown(records.exp, 'needs', '2026-12')[1].name], ['Food', 'Groceries', 'Food']);
+eq('guesses follow', [guessSubcategory('Aldi', 'needs'), guessSubcategory('a', 'needs')], ['Food', 'Food']);
+eq('again', [use(renameCategory('needs', 'Food', 'Eating')), subcategoryName(e), subcategoryName({ cat: 'needs', sub: 'Food' })], ['Renamed to Eating', 'Eating', 'Eating']);
+eq('and back', [use(renameCategory('needs', 'Eating', 'Groceries')), subcategoryName(e), subcategoryName({ cat: 'needs', sub: 'Eating' })], ['Renamed to Groceries', 'Groceries', 'Groceries']);
+eq('other bucket untouched', subcategoryName({ cat: 'wants', sub: 'Eating' }), 'Eating');
+eq('merge', [use(renameCategory('needs', 'Groceries', 'health')), subcategoryName(e), names().includes('Groceries')], ['Groceries merged into Health', 'Health', false]);
+eq('an old name is not free', [use(addCategory('needs', 'groceries')), use(renameCategory('needs', 'Housing', 'Groceries'))], ['Groceries is now called Health', 'Groceries is now called Health']);
+eq('no twins', use(addCategory('needs', 'housing')), 'You already have Housing');
+use(renameCategory('needs', 'Housing', 'Home'));
+eq('removed: not offered, past keeps its latest name', [use(removeCategory('needs', 'Home')), names().includes('Home'), subcategoryName({ cat: 'needs', sub: 'Housing' })], ['Home removed. Past expenses keep it', false, 'Home']);
+eq('not guessed', guessSubcategory('Rent', 'needs'), '');
+eq('added back', [use(addCategory('needs', 'home')), names().includes('Home'), guessSubcategory('Rent', 'needs')], ['Home added', true, 'Home']);
+eq('a new one', [use(addCategory('needs', 'Kids')), names().at(-1)], ['Kids added', 'Kids']);
+eq('no name, no change', use(renameCategory('needs', 'Kids', 'Kids')), undefined);
+eq('names and removals are saved', readRecord('cfg', { cats: { needs: [{ name: 'Food', was: ['Groceries'], gone: true }] } }), { cats: { needs: [{ name: 'Food', was: ['Groceries'], gone: true }] } });
 
 eq('saved shape', readRecord('cfg', { cats: { needs: [{ name: 'Food', key: 'groceries' }] } }), { cats: { needs: [{ name: 'Food', key: 'groceries' }] } });
 eq('damaged list refused', readRecord('cfg', { cats: { needs: [{ name: 4 }] } }), null);

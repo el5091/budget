@@ -57,7 +57,7 @@ function putInList<C extends Collection>(collection: C, record: RecordOf<C>) {
   }
 }
 
-interface Entry {
+export interface Entry {
   collection: Collection;
   record: RecordOf<Collection>;
 }

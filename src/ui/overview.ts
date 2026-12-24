@@ -6,6 +6,7 @@ import { viewedMonthExpenses } from '../model/balances.ts';
 import type { MonthStats } from '../model/balances.ts';
 import { BUCKETS, categoryInfo, chip } from '../model/buckets.ts';
 import { monthPlan } from '../model/plans.ts';
+import { subcategoryName } from '../model/subcategories.ts';
 import { getTargets } from '../model/targets.ts';
 import { clock } from '../state/clock.ts';
 import { recentRow } from './activity.ts';
@@ -50,7 +51,7 @@ export function drawOverview(stats: MonthStats) {
     ref: refTo('exp', e),
     date: e.date,
     name: e.desc,
-    kind: e.sub ?? categoryInfo(e.cat).name,
+    kind: subcategoryName(e) || categoryInfo(e.cat).name,
     amount: money(e.amt),
   }));
   const recent = [...paychecks, ...expenses].sort((a, b) => b.date.localeCompare(a.date)).slice(0, RECENT);

@@ -38,6 +38,11 @@ export function drawBreakdown() {
 
 /** Gives every expense without a category the one it most likely has. */
 async function sortPast() {
+  // saved while offline, these could later replace changes made on another device
+  if (!navigator.onLine) {
+    toast('You are offline. Sort these once you are connected.');
+    return;
+  }
   const guess = subcategoryGuesser();
   const open = records.exp.filter(needsCategory);
   const before: Expense[] = [];

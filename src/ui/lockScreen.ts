@@ -1,7 +1,7 @@
 /* Everything shown before the budget is open. */
 import { createVault, eraseEverything, unlock } from '../app/vault.ts';
 import { $, $$, $button, $input, confirmTwice } from '../lib/dom.ts';
-import { onSubmit } from '../lib/forms.ts';
+import { clearInputs, onSubmit } from '../lib/forms.ts';
 import { passwordProblem } from '../security/passwordRules.ts';
 import { emailParts, session } from '../state/session.ts';
 import { drawUnlockButton } from './deviceUnlock.ts';
@@ -42,7 +42,13 @@ function focusField(selector: string) {
   }, 50);
 }
 
+/** What was typed must not wait in the box for whoever locks or opens the app next. */
+const clearPassphrase = () => clearInputs('#lk-p1', '#lk-p2');
+
 export function showLockScreen(next: LockMode, message?: string) {
+  if ($('#lock').hidden) {
+    clearPassphrase();
+  }
   closers.forEach((close) => close());
   for (const dialog of $$<HTMLDialogElement>('dialog[open]')) {
     dialog.close();
@@ -76,6 +82,7 @@ export function showLockScreen(next: LockMode, message?: string) {
   }
 }
 export function hideLockScreen() {
+  clearPassphrase();
   hideAllPasswords();
   mode = null;
   forgetAccountPassword();
@@ -115,7 +122,6 @@ async function submitPassphrase() {
       error.textContent = 'That passphrase did not work.';
       return;
     }
-    $input('#lk-p1').value = $input('#lk-p2').value = '';
   } catch {
     error.textContent = 'Something went wrong — check your connection and try again.';
   } finally {
