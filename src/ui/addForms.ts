@@ -1,7 +1,7 @@
 /* Adding an expense, a paycheck, an IOU or an account. (Stocks are in addStock.ts.) */
 import { addRepeating } from '../app/repeating.ts';
 import { guessCategory, guessSubcategory } from '../app/sortWords.ts';
-import { addDays } from '../lib/dates.ts';
+import { addDays, longDate } from '../lib/dates.ts';
 import { $, $input, $select, esc, setHtml } from '../lib/dom.ts';
 import { clearInputs, numberOf, onSubmit, textOf } from '../lib/forms.ts';
 import { money, moneyWhole, nextDateNote } from '../lib/format.ts';
@@ -11,6 +11,7 @@ import { assetAccounts, defaultAccountId, isRefund, liabilityAccounts } from '..
 import { BUCKETS, bucketInfo, categoryInfo, categoryOptions } from '../model/buckets.ts';
 import { fillPaycheck, splitAmounts, withSplit } from '../model/paychecks.ts';
 import type { PayAmounts } from '../model/paychecks.ts';
+import { readQuickEntry } from '../model/quickEntry.ts';
 import { FREQUENCIES, frequencyOptions } from '../model/schedule.ts';
 import { subcategoriesOf, withSubcategory } from '../model/subcategories.ts';
 import { getTargets, isAmountTarget } from '../model/targets.ts';
@@ -161,6 +162,48 @@ function sortIntoBucket() {
   hint.innerHTML = `Auto-sorted into <b>${categoryInfo(category).name}</b> — ${esc(reason)}`;
 }
 
+/** The account chosen before the line named another one. */
+let fromBefore: string | null = null;
+/** Fills in the form from the line at the top. What the line does not say goes back to how it starts. */
+function readLine() {
+  const line = textOf('#e-quick');
+  const { desc, amount, date, from, isRefund: isBack } = readQuickEntry(line, clock.today, records.acct);
+  const past = records.exp.findLast((e) => e.desc.toLowerCase() === desc.toLowerCase());
+  const account = $select('#e-from');
+  account.value = fromBefore ??= account.value;
+  $input('#e-desc').value = past?.desc ?? desc;
+  $input('#e-amt').value = amount ? String(amount) : '';
+  $input('#e-date').value = date ?? clock.today;
+  $input('#e-back').checked = isBack;
+  drawRefund();
+  sortByDescription();
+  if (from) {
+    account.value = from;
+  }
+  if (!line) {
+    fromBefore = null;
+  }
+  drawLine();
+}
+/** Says what will be saved, since a phone's keyboard covers the form. */
+function drawLine() {
+  const chosen = (selector: string) => $select(selector).selectedOptions[0]?.text ?? '';
+  const amount = numberOf('#e-amt');
+  const isBack = isRefundTicked();
+  const from = $select('#e-from').value && `${isBack ? 'back to' : 'from'} ${chosen('#e-from')}`;
+  const parts = [
+    amount > 0 ? money(amount) : 'no amount yet',
+    isBack && 'refund',
+    longDate($input('#e-date').value || clock.today),
+    $select('#e-sub').value || categoryInfo($select('#e-cat').value).name,
+    from,
+  ];
+  const name = textOf('#e-desc');
+  $('#e-qs').innerHTML = textOf('#e-quick')
+    ? `<b>${esc(name || 'What was it for?')}</b> ${esc(parts.filter(Boolean).join(' · '))}`
+    : '';
+}
+
 async function addExpense() {
   const isBack = isRefundTicked();
   const size = numberOf('#e-amt');
@@ -178,7 +221,12 @@ async function addExpense() {
   const date = $input('#e-date').value || clock.today;
   const repeats = isBack ? '' : ($select('#e-rep').value as Frequency | '');
   closeAddDialog();
-  clearInputs('#e-desc', '#e-amt', '#e-rep');
+  if (textOf('#e-quick')) {
+    $input('#e-date').value = clock.today;
+  }
+  clearInputs('#e-quick', '#e-desc', '#e-amt', '#e-rep');
+  fromBefore = null;
+  drawLine();
   showAddError('');
   $('#e-hint').textContent = '';
   hasChosenBucket = hasChosenSubcategory = false;
@@ -348,6 +396,9 @@ export function initAddForms() {
   for (const selector of DATE_INPUTS) {
     $input(selector).value = clock.today;
   }
+  $('#e-from').addEventListener('change', () => {
+    fromBefore = null;
+  });
   for (const selector of ['#e-from', '#p-to']) {
     $(selector).addEventListener('change', () => keepChoice($select(selector)));
   }
@@ -361,6 +412,14 @@ export function initAddForms() {
     hasChosenSubcategory = true;
   });
   $('#e-back').addEventListener('change', drawRefund);
+  $('#e-quick').addEventListener('input', readLine);
+  for (const type of ['input', 'change']) {
+    $('#f-exp').addEventListener(type, (event) => {
+      if (event.target !== $('#e-quick')) {
+        drawLine();
+      }
+    });
+  }
   $('#e-desc').addEventListener('input', sortByDescription);
   onSubmit('#f-exp', addExpense, showAddError);
 

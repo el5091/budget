@@ -125,3 +125,18 @@
   gap: 8px;
   grid-column: 1/-1;
 }
+#e-qw input {
+  font-size: 18px;
+}
+#e-qs {
+  margin-top: -6px;
+  font-size: 14px;
+  color: var(--dkm);
+  overflow-wrap: anywhere;
+}
+#e-qs b {
+  color: var(--dkt);
+}
+#e-qs:empty {
+  display: none;
+}

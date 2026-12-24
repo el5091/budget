@@ -5,7 +5,7 @@ import { onLockScreen } from './lockScreen.ts';
 
 /** The first box of each tab. */
 const FIRST_FIELD = {
-  exp: '#e-desc',
+  exp: '#e-quick',
   pay: '#p-src',
   owed: '#o-who',
   acct: '#a-name',
@@ -75,6 +75,6 @@ export function initAddDialog() {
     for (const input of $$<HTMLInputElement>('#add input:not([type=date], [type=checkbox])')) {
       input.value = '';
     }
-    $('#e-hint').textContent = '';
+    $('#e-hint').textContent = $('#e-qs').textContent = '';
   });
 }
