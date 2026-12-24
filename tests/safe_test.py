@@ -39,7 +39,10 @@ def steps(t):
     t.add_account('Rainy day', 'savings', '9000')
     t.view('overview')
     check('until the end of the month', [text('#sts-a'), text('#sts-n')], ['$1,700', 'until Dec 31, about $77 a day'])
+    tap('#lockb')
+    t.unlock()
     page.click('#sts')
+    check('explained again after unlocking', 'Checking and cash$2,000.75' in text('#sf-l'))
     check('says why it is not payday', ['No next paycheck' in text('#sf-h'), text('#sf-add'), 'plan is not counted yet' in text('#sf-l')], [True, 'Add your paycheck', True])
     page.click('#sf-add')
     check('straight to the paycheck form', [page.is_visible('#p-net'), page.is_visible('#sf')], [True, False])
@@ -71,6 +74,9 @@ def steps(t):
     check('nothing left when locked', [text('#sts-a'), text('#sf-l'), page.is_visible('#sf')], ['', '', False])
     t.unlock()
     check('back after unlocking', text('#sts-a'), '$0')
+    page.click('#sts')
+    check('and so is how it was worked out', 'Checking and cash$3,500.75' in text('#sf-l'))
+    page.click('#sf-x')
 
 
 with sync_playwright() as pw:

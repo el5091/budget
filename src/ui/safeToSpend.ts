@@ -93,9 +93,10 @@ export function drawSafeToSpend() {
   $('#sf-add').dataset.tab = safe.payday ? 'exp' : 'pay';
 }
 function clear() {
-  for (const selector of ['#sts-a', '#sts-n', '#sf-h', '#sf-l']) {
+  for (const selector of ['#sts-a', '#sts-n', '#sf-h']) {
     $(selector).textContent = '';
   }
+  setHtml($('#sf-l'), ''); // not directly, or the same text would not be drawn again
 }
 
 export function initSafeToSpend() {
