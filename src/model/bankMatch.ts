@@ -42,19 +42,23 @@ export function tidyDescription(desc: string) {
     .replace(/ [a-z]{2}$/i, (state) => state.toUpperCase());
 }
 
-const NOT_A_REFUND = /\btax\b|payment|autopay|thank you|\bpymt\b/i;
+const NOT_A_REFUND = /\btax\b|payment|autopay|thank you|\b(pymts?|pmts?|e-?pay|bill ?pay)\b/i;
 const REFUND = /\b(refund|return|returns|reversal|reversed|cash ?back|(statement|merchandise) credit)\b/i;
-const OTHER_MONEY_IN = /transfer|xfer|payroll|salary|direct dep|deposit|interest|dividend/i;
-/** Whether money that came in is a refund. On a card, whatever is not a payment is one. */
-export function refundChance({ desc, kind }: BankRow, isCard: boolean, isKnownShop: boolean) {
-  const text = `${desc} ${kind.replaceAll('_', ' ')}`;
+const OTHER_MONEY_IN =
+  /transfer|xfer|payroll|salary|direct dep|deposit|interest|dividend|loan|\b(ach|check)\b/i;
+/** Whether money that came in is a refund. A shop you know giving money back to a card is sure to be one. */
+export function refundChance({ desc, kind, type }: BankRow, isCard: boolean, isKnownShop: boolean) {
+  const text = `${desc} ${kind} ${type}`.replaceAll('_', ' ');
   if (NOT_A_REFUND.test(text)) {
     return 'none';
   }
   if (REFUND.test(text)) {
     return 'sure';
   }
-  return OTHER_MONEY_IN.test(text) ? 'none' : isCard ? 'sure' : isKnownShop ? 'maybe' : 'none';
+  if (OTHER_MONEY_IN.test(text) || !(isCard || isKnownShop)) {
+    return 'none';
+  }
+  return isCard && isKnownShop ? 'sure' : 'maybe';
 }
 
 /** The newest expense at the same shop, with the name to use for this one. */

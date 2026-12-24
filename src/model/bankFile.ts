@@ -10,6 +10,8 @@ export interface BankRow {
   desc: string;
   /** The bank's own category, if it has one. */
   kind: string;
+  /** What the bank calls it, such as Sale, Return or Payment; '' if it does not say. */
+  type: string;
   amount: number;
 }
 export interface BankFile {
@@ -39,6 +41,7 @@ const NAMES = {
   credit: [/^credits?( amount)?$/, /^deposits?/, /^(money|paid) in/],
   balance: [/^(running )?bal(ance|\.)?/, /\bbalance$/],
   kind: [/^category$/],
+  type: [/^(transaction )?type$/],
   status: [/^status$/],
 };
 type Columns = Record<keyof typeof NAMES, number>;
@@ -105,7 +108,7 @@ function columnsFromCells(rows: string[][]): Columns | null {
   }
   const date = first.findIndex(looksLikeDate);
   const amount = first.findIndex((cell) => parseAmount(cell) !== null);
-  return { date, desc, amount, debit: -1, credit: -1, balance: -1, kind: -1, status: -1 };
+  return { date, desc, amount, debit: -1, credit: -1, balance: -1, kind: -1, type: -1, status: -1 };
 }
 
 /** A column that only says debit or credit, for files where every amount is positive. */
@@ -147,7 +150,8 @@ export function readBankFile(text: string): BankFile | null {
       unreadable++;
     } else if (amount && !/^pending$/i.test(cell(row, 'status'))) {
       const desc = cell(row, 'desc') || 'No description';
-      kept.push({ row, entry: { date, desc, kind: cell(row, 'kind'), amount: roundCents(amount) } });
+      const entry = { date, desc, kind: cell(row, 'kind'), type: cell(row, 'type') };
+      kept.push({ row, entry: { ...entry, amount: roundCents(amount) } });
     }
   }
   if (!kept.length) {
@@ -174,7 +178,7 @@ export function readBankFile(text: string): BankFile | null {
   };
 }
 
-const PAID_IN = /payment|autopay|thank you|refund|credit/i;
+const PAID_IN = /payment|autopay|thank you|refund|credit|\breturn\b/i;
 /** Whether spending is written as a positive number. Card files often do that, and are mostly purchases. */
 export function isSpendingPositive({ rows, isSignKnown }: BankFile, isCard: boolean) {
   if (isSignKnown) {
@@ -183,5 +187,5 @@ export function isSpendingPositive({ rows, isSignKnown }: BankFile, isCard: bool
   if (!isCard) {
     return rows.every((r) => r.amount > 0);
   }
-  return sumBy(rows, (r) => Math.sign(r.amount) * (PAID_IN.test(r.desc) ? -1 : 1)) > 0;
+  return sumBy(rows, (r) => Math.sign(r.amount) * (PAID_IN.test(`${r.desc} ${r.type}`) ? -1 : 1)) > 0;
 }

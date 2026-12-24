@@ -69,10 +69,15 @@ eq(logged([1, 2, 3, 4, 5].map((d) => row(`2026-12-0${d}`, 'SUBWAY', 2.9)), [1, 2
 eq(logged([row('2026-12-03', 'BOOKS', 5), row('2026-12-03', 'CAFE', 5)], [e(1, '2026-12-03', 'Cafe', 5)]), [0, 1], 'the right shop first');
 eq(logged([row('2026-12-03', 'CAFE', -5), row('2026-12-03', 'CAFE', 5)], [e(1, '2026-12-03', 'Cafe', 5)]), [0, 1], 'a refund is not a copy of the purchase');
 eq(logged([row('2026-12-03', 'CAFE', -5)], [e(1, '2026-12-03', 'Cafe', -5)]), [1], 'a refund logged before');
-const back = (desc, card, known = false, kind = '') => refundChance({ date: '2026-12-03', desc, kind, amount: -5 }, card, known);
+const back = (desc, card, known = false, kind = '', type = '') => refundChance({ date: '2026-12-03', desc, kind, type, amount: -5 }, card, known);
 eq(['AMAZON REFUND', 'Merchandise return', 'POS REVERSAL 12/03', 'CASH BACK REWARD'].map((d) => back(d, false)), ['sure', 'sure', 'sure', 'sure'], 'says so');
 eq(['ONLINE PAYMENT THANK YOU', 'AUTOPAY 1234', 'RETURNED PAYMENT', 'INTEREST CREDIT'].map((d) => back(d, true, true)), ['none', 'none', 'none', 'none'], 'payments to a card are not refunds');
-eq(back('TARGET 0042', true), 'sure', 'a shop crediting a card'); eq(back('TARGET 0042', true, false, 'Payment'), 'none', 'the bank calls it a payment');
+const few = readBankFile('Date,Description,Type,Amount\n12/20/2026,SHOP,Return,25.00\n12/18/2026,CAFE,Sale,-60.00\n12/17/2026,BANK,Payment,300.00');
+eq(isSpendingPositive(few, true), false, 'the type column gives the direction');
+eq([back('TARGET 0042', true, true), back('ZEBRA 12', true)], ['sure', 'maybe'], 'a shop crediting a card');
+eq([back('TARGET 0042', true, false, '', 'Return'), back('ACME', true, true, '', 'ACH_CREDIT'), back('ACME', true, true, '', 'Payment')], ['sure', 'none', 'none'], 'the type column says so');
+eq(['ONLINE PMT WEB', 'CAPITAL ONE MOBILE PMT', 'CHASE EPAY', 'BILLPAY 1234', 'BILL PAY 1234', 'ACH CREDIT BANK OF EXAMPLE', 'CHECK RECEIVED', 'LOAN PRINCIPAL CREDIT'].map((d) => back(d, true, true)), Array(8).fill('none'), 'other ways to pay a card');
+ eq(back('TARGET 0042', true, false, 'Payment'), 'none', 'the bank calls it a payment');
 eq(['ACME PAYROLL', 'IRS TREAS 310 TAX REFUND', 'ZELLE FROM SAM', 'Transfer from savings'].map((d) => back(d, false)), ['none', 'none', 'none', 'none'], 'income is not a refund');
 eq(back('TARGET 0042', false, true), 'maybe', 'a shop you know'); eq(back('SAM', false, true, 'ACCT_XFER'), 'none', 'a transfer');
 console.log(`${n - fail}/${n} bank file checks passed`);

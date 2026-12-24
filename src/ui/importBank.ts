@@ -50,7 +50,7 @@ const GROUPS: { key: Group; title: string; hint?: string }[] = [
   {
     key: 'back',
     title: 'Money back',
-    hint: 'A refund lowers what you spent. Untick anything that is not one.',
+    hint: 'A refund lowers what you spent. Tick only real refunds, not card payments or pay.',
   },
   { key: 'logged', title: 'Already logged' },
 ];
@@ -112,8 +112,7 @@ function buildItems() {
   }
   const from = accountId();
   const account = findAccount(from);
-  const isCard = !!account && isLiability(account);
-  const isOutPositive = isSpendingPositive(file, isCard) !== isSwapped;
+  const isOutPositive = isSpendingPositive(file, !!account && isLiability(account)) !== isSwapped;
   const all = file.rows.map((row) => ({ ...row, amount: isOutPositive ? row.amount : -row.amount }));
   const spent = all.filter((row) => row.amount > 0);
   const paid = records.exp.filter((e) => !isRefund(e) && e.cat !== 'xfer').map((e) => e.desc);
@@ -127,7 +126,7 @@ function buildItems() {
           row,
           refundChance(
             row,
-            isCard,
+            account?.type === 'credit',
             shops.some((s) => isSameShop(shop, s)),
           ),
         ] as const;
