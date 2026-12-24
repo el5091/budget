@@ -1,6 +1,8 @@
-/* Guesses the bucket of a new expense: first from your own words, which are saved encrypted with your budget,
+/* Guesses the bucket and category of a new expense: first from your own words, which are saved encrypted with your budget,
    then from the general ones below. This file is public, so nothing personal belongs in it. */
+import { shopKey } from '../model/bankMatch.ts';
 import { CATEGORIES } from '../model/buckets.ts';
+import { subcategoriesOf } from '../model/subcategories.ts';
 import type { Category, SortWords } from '../model/types.ts';
 import { records, saveRecord } from '../state/records.ts';
 
@@ -101,3 +103,62 @@ export function guessBankCategory(
   const bank = firstMatch(BANK_KINDS, kind);
   return bank && { category: bank.category, reason: `your bank says ${kind}` };
 }
+
+/** Categories inside a bucket, by the key they start with. The first match wins, so order matters. */
+const SUBCATEGORY_WORDS: [key: string, pattern: RegExp][] = [
+  ['loans', /\b(loan|car pay|student debt)/i],
+  ['insurance', /\b(insur|geico|progressive|state farm|allstate)/i],
+  ['phone', /\b(phone|internet|wifi|cell\b|verizon|t-?mobile|at&t|comcast|xfinity|spectrum)/i],
+  ['utilities', /\b(electric|util|water|sewer|trash|heat|(gas|power|energy) (bill|co)\b)/i],
+  ['housing', /\b(rent\b|mortgage|hoa\b|landlord)/i],
+  [
+    'groceries',
+    /\b(grocer|supermarket|aldi|walmart|wal-mart|costco|kroger|safeway|publix|trader joe|whole foods|lidl|market basket)/i,
+  ],
+  ['health', /\b(medical|doctor|dentist|dental|pharm|cvs|walgreens|rite aid|hospital|clinic|vet\b|health)/i],
+  [
+    'dining',
+    /\b(restaur|dining|dinner|lunch|brunch|coffee|starbucks|doordash|grubhub|uber ?eats|mcdonald|chipotle|dunkin|panera|taco|wendy|burger|pizz|cafe|grill|bistro|bakery|brewing|brewery|tavern|sushi|bar\b)/i,
+  ],
+  [
+    'transport',
+    /\b(gas\b|gasoline|fuel|toll|parking|transit|uber|lyft|exxon|mobil\b|shell\b|sunoco|chevron|speedway|citgo|automotive|car wash)/i,
+  ],
+  ['subscriptions', /\b(netflix|spotify|hulu|disney|hbo|audible|youtube|subscription)/i],
+  ['travel', /\b(airbnb|hotel|flight|airline|airways|trip|travel|vacation)/i],
+  ['gifts', /\b(gift|present for|flowers)/i],
+  [
+    'fun',
+    /\b(steam|game|movie|concert|cinema|theat|ticket|playstation|nintendo|xbox|tcg|pokemon|hobby|entertain)/i,
+  ],
+  ['shopping', /\b(amazon|cloth|shoe|best buy|etsy|ebay|target\b|shopping|merchandise)/i],
+];
+
+/** Guesses categories the way you chose them before, then by keyword. Make one guesser for many expenses. */
+export function subcategoryGuesser() {
+  const chosen = new Map<string, { date: string; sub: string }>();
+  const nameOf = (cat: string, desc: string) => `${cat}:${shopKey(desc) || desc.toLowerCase()}`;
+  for (const { cat, desc, sub, date } of records.exp) {
+    const name = nameOf(cat, desc);
+    if (sub && date >= (chosen.get(name)?.date ?? '')) {
+      chosen.set(name, { date, sub });
+    }
+  }
+  return (description: string, bucket: string, kind = '') => {
+    const list = subcategoriesOf(bucket);
+    const before = chosen.get(nameOf(bucket, description))?.sub;
+    if (before && list.some((s) => s.name === before)) {
+      return before;
+    }
+    for (const text of [description, kind]) {
+      const found = SUBCATEGORY_WORDS.filter(([, pattern]) => pattern.test(text));
+      const match = found.map(([key]) => list.find((s) => s.key === key)).find(Boolean);
+      if (match) {
+        return match.name;
+      }
+    }
+    return '';
+  };
+}
+export const guessSubcategory = (description: string, bucket: string, kind?: string) =>
+  subcategoryGuesser()(description, bucket, kind);

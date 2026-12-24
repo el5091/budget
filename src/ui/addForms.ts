@@ -1,6 +1,6 @@
 /* Adding an expense, a paycheck, an IOU or an account. (Stocks are in addStock.ts.) */
 import { addRepeating } from '../app/repeating.ts';
-import { guessCategory } from '../app/sortWords.ts';
+import { guessCategory, guessSubcategory } from '../app/sortWords.ts';
 import { addDays } from '../lib/dates.ts';
 import { $, $input, $select, esc, setHtml } from '../lib/dom.ts';
 import { clearInputs, numberOf, onSubmit, textOf } from '../lib/forms.ts';
@@ -12,6 +12,7 @@ import { BUCKETS, bucketInfo, categoryInfo, categoryOptions } from '../model/buc
 import { fillPaycheck, splitAmounts, withSplit } from '../model/paychecks.ts';
 import type { PayAmounts } from '../model/paychecks.ts';
 import { FREQUENCIES, frequencyOptions } from '../model/schedule.ts';
+import { subcategoriesOf, withSubcategory } from '../model/subcategories.ts';
 import { getTargets, isAmountTarget } from '../model/targets.ts';
 import type {
   AccountType,
@@ -27,6 +28,7 @@ import { fillAccountSelect, keepChoice } from './accounts.ts';
 import { closeAddDialog, showAddError } from './addDialog.ts';
 import { fillPlanSelect, pickedPlan } from './paycheckPlans.ts';
 import { SplitEditor } from './splitEditor.ts';
+import { fillSubcategorySelect } from './subcategorySelect.ts';
 import { toast } from './toast.ts';
 
 const DATE_INPUTS = ['#e-date', '#p-date', '#o-date'];
@@ -50,6 +52,7 @@ export function drawAddForms() {
   $('#p-last').hidden = !lastPaycheck();
   fillPlanSelect($select('#p-plan'));
   drawDestination();
+  drawSubcategory();
 }
 /** Moves untouched date boxes along at midnight. */
 export function followNewDay() {
@@ -65,8 +68,20 @@ const repeatNote = (freq: Frequency, next: IsoDate | null) =>
 /* ---- Expense ---- */
 
 let hasChosenBucket = false;
+let hasChosenSubcategory = false;
 /** The bucket the destination was last offered for: a new bucket gets a new suggestion. */
 let destinationFor = '';
+
+/** Keeps a category picked by hand while the bucket has it; otherwise suggests one. */
+function drawSubcategory() {
+  const select = $select('#e-sub');
+  const bucket = $select('#e-cat').value;
+  const isKept = hasChosenSubcategory && subcategoriesOf(bucket).some((s) => s.name === select.value);
+  hasChosenSubcategory = isKept;
+  const description = textOf('#e-desc');
+  const guess = description ? guessSubcategory(description, bucket) : '';
+  fillSubcategorySelect(select, bucket, isKept ? select.value : guess);
+}
 
 /** Which accounts the money can go to, and what that means, for the chosen bucket. */
 function destinationChoices(category: string) {
@@ -102,6 +117,10 @@ function drawDestination() {
 }
 
 function sortByDescription() {
+  sortIntoBucket();
+  drawSubcategory();
+}
+function sortIntoBucket() {
   const description = textOf('#e-desc');
   const hint = $('#e-hint');
   const lower = description.toLowerCase();
@@ -135,6 +154,7 @@ async function addExpense() {
     desc: textOf('#e-desc'),
     amt: numberOf('#e-amt'),
     cat: $select('#e-cat').value as Category,
+    ...withSubcategory($select('#e-sub').value),
     from: $select('#e-from').value,
     to: $('#e-tow').hidden ? '' : $select('#e-to').value,
   };
@@ -147,8 +167,9 @@ async function addExpense() {
   clearInputs('#e-desc', '#e-amt', '#e-rep');
   showAddError('');
   $('#e-hint').textContent = '';
-  hasChosenBucket = false;
+  hasChosenBucket = hasChosenSubcategory = false;
   destinationFor = '';
+  drawSubcategory();
   if (repeats) {
     const next = await addRepeating(repeats, date, { kind: 'exp', t: template });
     toast(`${template.desc} ${repeatNote(repeats, next)}`);
@@ -317,6 +338,10 @@ export function initAddForms() {
   $('#e-cat').addEventListener('change', () => {
     hasChosenBucket = true;
     drawDestination();
+    drawSubcategory();
+  });
+  $('#e-sub').addEventListener('change', () => {
+    hasChosenSubcategory = true;
   });
   $('#e-desc').addEventListener('input', sortByDescription);
   onSubmit('#f-exp', addExpense, showAddError);

@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (878 checks, see Testing)
+- [x] App complete and tested (974 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -80,6 +80,11 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - `adj` on a rule: paid the business day before a weekend or US bank holiday (`paydayFor`, `isBankClosed`). Ids and `last` keep the nominal date; the record's `date` is the real one.
 - **Buckets vs targets:** donut chart plus bars; a full bar is the target, and past it a tick marks the target.
 - **Usual plan** (`cfg/targets`, `src/ui/plan.ts`): each target is % of take-home or a flat $/month, with one % / $ switch for all four (`convertTargets`). `targets.was` remembers both sides, so switching there and back changes nothing.
+- **Categories** (`src/model/subcategories.ts`): Needs and Wants split into Groceries, Dining out and so on. Called *subcategory* in the code (`sub`), because `Category` there means the bucket.
+  - An expense keeps the category's name. Renaming rewrites past entries (`renameIn`); removing one only stops offering it.
+  - The list is `cfg/cats`, saved only once changed. `key` ties a built-in one to its keywords, so guesses survive renaming.
+  - `subcategoryGuesser`: your last choice for the same shop, then keywords, then the bank's own label. Make one per batch.
+  - Plan shows where each bucket went (`breakdown`) against the average of up to three earlier months.
 - **Paycheck plans** (`src/model/plans.ts`, `src/ui/paycheckPlans.ts`): any paycheck can have its own `plan`, in dollars per bucket. Without one it follows the usual plan, and nothing is saved on it.
   - The month's targets are its paychecks' plans added up (`monthPlan`). Use that, not `targetAmount`, for anything shown as a month's target.
   - Flat $ targets are for the whole month: checks without a plan share what the planned ones leave over.
@@ -164,7 +169,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 
 ## Testing
 
-`npm test` runs `tests/run_all.py`, which runs the suites side by side, each with its own ports. It needs Python with `playwright` and Chromium. `tests/harness.py` serves a copy of `dist/` next to `mock-server.js`. To run one suite: `npm run build && python tests/sync_test.py`.
+`npm test` runs `tests/run_all.py`, which runs the suites side by side, each with its own ports. It needs Python with `playwright` and Chromium. `tests/harness.py` serves a copy of `dist/` next to `mock-server.js`, and its `Suite` class does the counting, signing up and width checks for new browser tests. To run one suite: `npm run build && python tests/sync_test.py`.
 
 - `model_test.js` (17): entry versions, and what is refused or tidied on load.
 - `settings_test.py` (23): private sorting words, clearing data, the tour, and that one save does not reopen every entry.
@@ -187,6 +192,8 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `upcoming_test.py` (39): the Coming up section on a pretend clock, at every width, light and dark.
 - `plans_test.js` (19): month targets from paycheck plans, sharing what is left, saved plans on other amounts.
 - `plans_test.py` (49): plan cards, saving and applying by name, logging and payday, every width, light and dark.
+- `subcategories_test.js` (41): guesses, your own list, the breakdown, renaming.
+- `categories_test.py` (55): choosing, sorting the past, the breakdown, your list, bank import, repeating entries.
 - `prices_test.js` (23): the Supabase price function, run in Node with stand-ins.
 - `layout_test.py` (25): Owed to me, account bars and small-phone forms do not overlap or get crushed.
 
@@ -196,7 +203,7 @@ Run the whole suite before every push. When you add a feature, add checks to the
 
 ## Ideas not built yet (from Edwin's list)
 
-bills whose amount varies (ask when due, like paychecks) · savings goals with ETA · categories inside buckets (groceries, dining…) · IOU reminder text to copy · spending alerts ("80% of Wants used, 12 days left") · Face ID unlock via passkey (WebAuthn PRF) · CSV export.
+bills whose amount varies (ask when due, like paychecks) · savings goals with ETA · IOU reminder text to copy · spending alerts ("80% of Wants used, 12 days left") · Face ID unlock via passkey (WebAuthn PRF) · CSV export.
 
 ## Edwin's preferences
 

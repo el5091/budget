@@ -11,6 +11,7 @@ import { drawExpenses, drawPaychecks } from './activity.ts';
 import { drawAddForms, followNewDay } from './addForms.ts';
 import { drawStockForm } from './addStock.ts';
 import { drawBackupStatus } from './backup.ts';
+import { drawBreakdown } from './breakdown.ts';
 import { drawChecklist } from './checklist.ts';
 import { drawInvestments } from './investments.ts';
 import { drawIous } from './iouList.ts';
@@ -20,6 +21,7 @@ import { drawPaydayCard } from './paydayCard.ts';
 import { drawPlan } from './plan.ts';
 import { drawRepeating } from './repeatingList.ts';
 import { drawSortWords } from './sortWordSettings.ts';
+import { drawSubcategorySettings } from './subcategorySettings.ts';
 import { drawTrends } from './trends.ts';
 import { drawUpcoming } from './upcoming.ts';
 
@@ -45,6 +47,7 @@ export function render() {
   drawStockForm();
   drawMoneyFlow();
   drawPlan(month);
+  drawBreakdown();
   drawTrends();
   drawExpenses();
   drawPaychecks(month);
@@ -57,6 +60,7 @@ export function render() {
   drawChecklist();
   drawBackupStatus();
   drawSortWords();
+  drawSubcategorySettings();
   if (session.key && isLoaded()) {
     setTimeout(catchUp, 0);
   }

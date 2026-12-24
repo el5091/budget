@@ -1,0 +1,68 @@
+// Unit tests for categories inside buckets: your list, guesses, the month's breakdown, renaming.
+const { records } = await import('../src/state/records.ts');
+const { breakdown, renameIn, subcategoriesOf, SUBCATEGORIES_ID } = await import('../src/model/subcategories.ts');
+const { guessSubcategory, subcategoryGuesser } = await import('../src/app/sortWords.ts');
+const { readRecord } = await import('../src/model/validate.ts');
+let failed = 0;
+let count = 0;
+const eq = (name, got, want) => {
+  count++;
+  if (JSON.stringify(got) !== JSON.stringify(want)) {
+    failed++;
+    console.log('FAIL', name, 'got', JSON.stringify(got), 'want', JSON.stringify(want));
+  }
+};
+let n = 0;
+const exp = (date, desc, amt, cat, sub) => ({ id: `e${++n}`, date, desc, amt, cat, from: '', to: '', ...(sub ? { sub } : {}) });
+
+// the list
+eq('starts with common ones', subcategoriesOf('needs').map((s) => s.name).includes('Groceries'), true);
+eq('not for saving or transfers', [subcategoriesOf('savings'), subcategoriesOf('invest'), subcategoriesOf('xfer')], [[], [], []]);
+
+// guesses
+const guesses = [
+  ['ALDI 74021', 'needs', 'Groceries'], ['Rent', 'needs', 'Housing'], ['Electric bill', 'needs', 'Utilities'],
+  ['Verizon wireless', 'needs', 'Phone & internet'], ['Shell oil 5521', 'needs', 'Transport'], ['CVS/pharmacy', 'needs', 'Health'],
+  ['Geico auto', 'needs', 'Insurance'], ['Car loan payment', 'needs', 'Loan payments'], ['Netflix', 'wants', 'Subscriptions'],
+  ['Dinner out', 'wants', 'Dining out'], ['DoorDash', 'wants', 'Dining out'], ['Amazon', 'wants', 'Shopping'],
+  ['Concert tickets', 'wants', 'Fun'], ['Airbnb', 'wants', 'Travel'], ['Birthday gift', 'wants', 'Gifts'],
+  ['Zzyzx llc', 'needs', ''], ['Netflix', 'savings', ''], ['Gas', 'needs', 'Transport'], ['Gas bill', 'needs', 'Utilities'],
+  ['Parental leave', 'needs', ''], ['Current account fee', 'needs', ''], ['Uber eats', 'wants', 'Dining out'], ['Uber trip', 'needs', 'Transport'],
+];
+for (const [desc, cat, want] of guesses) eq(`guess ${desc} in ${cat}`, guessSubcategory(desc, cat), want);
+eq('the bank names it', guessSubcategory('Zzyzx llc', 'wants', 'Restaurants'), 'Dining out');
+records.exp = [exp('2026-11-01', 'Zzyzx llc', 5, 'needs', 'Kids'), exp('2026-12-01', 'Netflix', 5, 'wants', 'Fun')];
+records.cfg = [{ id: SUBCATEGORIES_ID, cats: { needs: [{ name: 'Food', key: 'groceries' }, { name: 'Kids' }], wants: [{ name: 'Fun', key: 'fun' }] } }];
+eq('like last time', guessSubcategory('ZZYZX LLC 0042', 'needs'), 'Kids');
+eq('your choice beats the keyword', guessSubcategory('Netflix', 'wants'), 'Fun');
+eq('a renamed one is still found', guessSubcategory('Aldi', 'needs'), 'Food');
+eq('a removed one is not used', guessSubcategory('Rent', 'needs'), '');
+eq('last time, but removed since', (() => { records.exp.push(exp('2026-12-02', 'Qwerty', 1, 'needs', 'Gone')); return guessSubcategory('Qwerty', 'needs'); })(), '');
+eq('one guesser for many', ((g) => [g('Aldi', 'needs'), g('Zzyzx llc', 'needs')])(subcategoryGuesser()), ['Food', 'Kids']);
+
+// the breakdown
+records.cfg = [];
+records.exp = [
+  exp('2026-10-05', 'a', 300, 'needs', 'Groceries'), exp('2026-11-05', 'a', 500, 'needs', 'Groceries'), exp('2026-11-06', 'b', 60, 'needs', 'Health'),
+  exp('2026-12-05', 'a', 250, 'needs', 'Groceries'), exp('2026-12-06', 'a', 200.1, 'needs', 'Groceries'), exp('2026-12-07', 'c', 900, 'needs', 'Housing'),
+  exp('2026-12-08', 'd', 1000, 'needs'), exp('2026-12-09', 'e', 40, 'wants', 'Fun'), exp('2026-12-09', 'f', 40, 'xfer'),
+];
+eq('biggest first, no category last', breakdown(records.exp, 'needs', '2026-12'), [
+  { name: 'Housing', amount: 900, usual: 0 }, { name: 'Groceries', amount: 450.1, usual: 400 }, { name: '', amount: 1000, usual: null },
+]);
+eq('first month has nothing to compare with', breakdown(records.exp, 'needs', '2026-10'), [{ name: 'Groceries', amount: 300, usual: null }]);
+eq('only the last three months count', breakdown([exp('2026-01-01', 'a', 9000, 'needs', 'Groceries'), exp('2026-12-01', 'a', 1, 'needs', 'Groceries')], 'needs', '2026-12')[0].usual, 0);
+eq('nothing spent', breakdown(records.exp, 'wants', '2026-11'), []);
+
+// renaming
+const rule = { id: 'r', kind: 'exp', freq: 'monthly', start: '2026-12-01', day: 1, active: true, t: exp('2026-12-01', 'a', 1, 'needs', 'Groceries') };
+const other = { ...rule, id: 'r2', kind: 'pay', t: { src: '', gross: 1, tax: 0, net: 1, to: '' } };
+const changed = renameIn({ exp: records.exp, rec: [rule, other] }, 'needs', 'Groceries', 'Food');
+eq('renames past entries and rules', [changed.filter((c) => c.collection === 'exp').length, changed.filter((c) => c.collection === 'rec').map((c) => c.record.t.sub)], [4, ['Food']]);
+eq('and leaves the originals alone', records.exp[0].sub, 'Groceries');
+
+eq('saved shape', readRecord('cfg', { cats: { needs: [{ name: 'Food', key: 'groceries' }] } }), { cats: { needs: [{ name: 'Food', key: 'groceries' }] } });
+eq('damaged list refused', readRecord('cfg', { cats: { needs: [{ name: 4 }] } }), null);
+eq('damaged category refused', readRecord('exp', { ...exp('2026-12-01', 'a', 1, 'needs'), sub: 4 }), null);
+console.log(`${count - failed}/${count} category checks passed`);
+process.exit(failed ? 1 : 0);

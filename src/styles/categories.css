@@ -1,0 +1,92 @@
+/* Where it went, on Plan */
+#bd {
+  margin-top: 36px;
+}
+#bd .hd {
+  margin-bottom: 10px;
+  align-items: center;
+}
+#bd h3 {
+  font-size: 18px;
+}
+#bd-l {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 24px 48px;
+}
+.slh {
+  padding-bottom: 6px;
+}
+.bds {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  text-align: left;
+  font-weight: 500;
+}
+.slt {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.slt small {
+  margin-left: 8px;
+  font-size: 13px;
+  color: var(--mute);
+}
+.slt .num {
+  font-size: 19px;
+}
+.bds .trk {
+  height: 6px;
+}
+/* Categories, in My account */
+#ct {
+  flex: 1 1 100%;
+}
+#ct summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  width: fit-content;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+#ct-l {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 18px 28px;
+}
+#ct-l p {
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.ctr {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.ctr input {
+  flex: 1;
+  min-width: 0;
+}
+#ct-l .ctr button {
+  flex: none;
+  min-width: 60px;
+  width: auto;
+}
+#ct-l .ctr .x {
+  min-width: 44px;
+  min-height: 44px;
+}

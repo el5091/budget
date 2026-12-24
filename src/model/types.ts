@@ -54,6 +54,8 @@ export interface Expense extends Saved {
   desc: string;
   amt: number;
   cat: Category;
+  /** Category inside the bucket, by name. */
+  sub?: string;
   from: string;
   to: string;
   rec?: string;
@@ -156,13 +158,23 @@ export interface SavedPlan extends Saved, Plan {
   name: string;
 }
 
+/** `key` marks one of the app's own, so guesses still find it under another name. */
+export interface Subcategory {
+  name: string;
+  key?: string;
+}
+/** The categories inside each bucket, once changed from the ones everyone starts with. */
+export interface Subcategories extends Saved {
+  cats: Partial<Record<Bucket, Subcategory[]>>;
+}
+
 export interface Records {
   acct: Account[];
   pay: Paycheck[];
   exp: Expense[];
   owed: Iou[];
-  /** Settings, told apart by id: targets, setup progress, sort words, saved plans. */
-  cfg: (Saved | Targets | SortWords | SavedPlan | (Saved & SetupProgress))[];
+  /** Settings, told apart by id: targets, setup progress, sort words, categories, saved plans. */
+  cfg: (Saved | Targets | SortWords | Subcategories | SavedPlan | (Saved & SetupProgress))[];
   rec: Repeating[];
   hold: Holding[];
   mkt: MarketRecord[];

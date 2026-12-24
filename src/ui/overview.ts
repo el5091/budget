@@ -50,7 +50,7 @@ export function drawOverview(stats: MonthStats) {
     ref: refTo('exp', e),
     date: e.date,
     name: e.desc,
-    kind: categoryInfo(e.cat).name,
+    kind: e.sub ?? categoryInfo(e.cat).name,
     amount: money(e.amt),
   }));
   const recent = [...paychecks, ...expenses].sort((a, b) => b.date.localeCompare(a.date)).slice(0, RECENT);

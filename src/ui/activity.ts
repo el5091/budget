@@ -9,22 +9,31 @@ import { BUCKETS, categoryChip } from '../model/buckets.ts';
 import type { Expense, Paycheck } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
 import { records } from '../state/records.ts';
+import { onLockScreen } from './lockScreen.ts';
+import { goTo } from './router.ts';
 import { dateCell, deleteCell, emptyRow, refTo } from './entryRow.ts';
 
 const MAX_REMEMBERED = 60;
 let filter = 'all';
+/** Only this category; '' for expenses without one, null for all. */
+let subFilter: string | null = null;
 
 function expenseRow(expense: Expense) {
   const ref = refTo('exp', expense);
   const accounts = [accountName(expense.from), expense.to ? `→ ${accountName(expense.to)}` : ''];
-  return `<tr data-ed="${ref}">${dateCell(expense)}<td class="a"><b>${esc(expense.desc)}</b></td><td class="m">${categoryChip(expense.cat)}</td><td class="m mute">${esc(accounts.filter(Boolean).join(' '))}</td><td class="r b"><b>${money(expense.amt)}</b></td>${deleteCell(ref)}</tr>`;
+  return `<tr data-ed="${ref}">${dateCell(expense)}<td class="a"><b>${esc(expense.desc)}</b></td><td class="m">${categoryChip(expense.cat)}${expense.sub ? ` <span class="mute">${esc(expense.sub)}</span>` : ''}</td><td class="m mute">${esc(accounts.filter(Boolean).join(' '))}</td><td class="r b"><b>${money(expense.amt)}</b></td>${deleteCell(ref)}</tr>`;
 }
 export function drawExpenses() {
   const search = $input('#xq').value.trim().toLowerCase();
   const shown = viewedMonthExpenses().filter(
-    (e) => (filter === 'all' || e.cat === filter) && e.desc.toLowerCase().includes(search),
+    (e) =>
+      (filter === 'all' || e.cat === filter) &&
+      (subFilter === null || (e.sub ?? '') === subFilter) &&
+      (e.desc.toLowerCase().includes(search) || !!e.sub?.toLowerCase().includes(search)),
   );
-  const isFiltered = filter !== 'all' || search;
+  const isFiltered = filter !== 'all' || search || subFilter !== null;
+  $('#x-sub').hidden = subFilter === null;
+  $('#x-sub').textContent = `${subFilter || 'No category'} ×`;
   setHtml(
     $('#xt'),
     shown.map(expenseRow).join('') || emptyRow(6, `No expenses${isFiltered ? ' match' : ''} this month.`),
@@ -60,6 +69,25 @@ export function drawPaychecks(stats: MonthStats) {
     : '';
 }
 
+const filterButtons = () => $$('#xf button[data-f]');
+function setFilter(bucket: string, sub: string | null) {
+  filter = bucket;
+  subFilter = sub;
+  const buttons = filterButtons();
+  pressOnly(
+    buttons,
+    buttons.find((b) => b.dataset.f === bucket)!,
+  );
+  drawExpenses();
+}
+/** Opens the month's expenses in one category; '' for those without. */
+export function showExpenses(bucket: string, sub: string) {
+  $input('#xq').value = '';
+  setFilter(bucket, sub);
+  goTo('activity');
+  $('#av [data-s=expenses]').click();
+}
+
 export function initActivity() {
   const choices = [{ key: 'all', name: 'All' }, ...BUCKETS, { key: 'xfer', name: 'Transfers' }];
   $input('#xq').insertAdjacentHTML(
@@ -68,15 +96,16 @@ export function initActivity() {
       .map(({ key, name }) => `<button aria-pressed="${key === filter}" data-f="${key}">${name}</button>`)
       .join(''),
   );
-  const buttons = $$('#xf button');
-  for (const button of buttons) {
+  for (const button of filterButtons()) {
     button.addEventListener('click', () => {
-      filter = button.dataset.f!;
-      pressOnly(buttons, button);
-      drawExpenses();
+      setFilter(button.dataset.f!, null);
     });
   }
+  $('#x-sub').addEventListener('click', () => setFilter(filter, null));
   $('#xq').addEventListener('input', drawExpenses);
+  onLockScreen(() => {
+    subFilter = null;
+  });
 }
 
 export interface RecentEntry {

@@ -1,6 +1,7 @@
 /* The window that edits any entry. FIELDS says how each field looks; the editors below say which fields each
    kind of entry has, and how what was typed turns back into an entry. */
 import { saveQuotes, typedQuote } from '../app/prices.ts';
+import { guessSubcategory } from '../app/sortWords.ts';
 import { addDays, dayOf } from '../lib/dates.ts';
 import { $, $button, $dialog, $input, $select, accountOptions, confirmTwice, esc } from '../lib/dom.ts';
 import { numberOf } from '../lib/forms.ts';
@@ -13,6 +14,7 @@ import { categoryOptions } from '../model/buckets.ts';
 import { costPerShare, editHolding, quoteFor } from '../model/holdings.ts';
 import { planFor, sharesOf, withPlan } from '../model/plans.ts';
 import { fillPaycheck, splitAmounts, withSplit } from '../model/paychecks.ts';
+import { withSubcategory } from '../model/subcategories.ts';
 import { frequencyOptions, nextDate } from '../model/schedule.ts';
 import type {
   Account,
@@ -33,6 +35,7 @@ import { findRecord, records, saveRecord } from '../state/records.ts';
 import { deleteWithUndo } from './entryRow.ts';
 import { onLockScreen } from './lockScreen.ts';
 import { SplitEditor } from './splitEditor.ts';
+import { fillSubcategorySelect } from './subcategorySelect.ts';
 import { toast } from './toast.ts';
 
 type Control =
@@ -42,6 +45,7 @@ type Control =
   | 'precise' // more than two decimals, like a share count
   | 'check'
   | 'category'
+  | 'subcategory'
   | 'account'
   | 'accountType'
   | 'frequency'
@@ -51,6 +55,7 @@ const FIELDS = {
   desc: { label: 'Description', control: 'text', wide: true },
   amt: { label: 'Amount', control: 'money' },
   cat: { label: 'Bucket', control: 'category' },
+  sub: { label: 'Category', control: 'subcategory' },
   from: { label: 'Paid from', control: 'account', wide: true },
   to: { label: 'Moves into or pays down', control: 'account', wide: true },
   src: { label: 'Source', control: 'text', wide: true },
@@ -87,7 +92,7 @@ interface Editor<T> {
   values: (entry: T) => Values;
   note?: (entry: T) => string;
   /** Extra behaviour once the fields are on screen. */
-  setUp?: () => void;
+  setUp?: (values: Values) => void;
   /** The changed entry, or what is wrong. */
   read: (entry: T) => Result<T>;
 }
@@ -109,6 +114,17 @@ const readExpenseFields = () => ({
   from: text('from'),
   to: text('to'),
 });
+/** The categories follow the bucket. */
+function followBucket(values: Values) {
+  const fill = (current: string) =>
+    fillSubcategorySelect($select(idOf('sub')), $select(idOf('cat')).value, current);
+  fill(String(values.sub ?? ''));
+  $(idOf('cat')).addEventListener('change', () => fill(guessSubcategory(text('desc'), text('cat'))));
+}
+function replaceSubcategory<T extends { sub?: string }>(entry: T) {
+  const { sub: _old, ...rest } = entry;
+  return { ...rest, ...withSubcategory(text('sub')) } as T;
+}
 const readPaycheckFields = () => ({
   src: text('src'),
   gross: amount('gross'),
@@ -140,12 +156,15 @@ const loggedByRule = (entry: { rec?: string }) =>
 
 const expense: Editor<Expense> = {
   title: () => 'Edit expense',
-  fields: ['date', 'desc', 'amt', 'cat', 'from', 'to'],
+  fields: ['date', 'desc', 'amt', 'cat', 'sub', 'from', 'to'],
+  setUp: followBucket,
   values: (e) => ({ ...e }),
   note: loggedByRule,
   read(old) {
     const fields = readExpenseFields();
-    return fields.desc && fields.amt > 0 ? { ...old, date: text('date'), ...fields } : NEEDS_AMOUNT;
+    return fields.desc && fields.amt > 0
+      ? replaceSubcategory({ ...old, date: text('date'), ...fields })
+      : NEEDS_AMOUNT;
   },
 };
 
@@ -248,7 +267,8 @@ const scheduleValues = (rule: Repeating) => ({ freq: rule.freq, active: rule.act
 
 const repeatingExpense: Editor<Repeating> = {
   title: () => 'Edit repeating entry',
-  fields: ['desc', 'amt', 'cat', 'from', 'to', 'freq', 'next', 'active'],
+  fields: ['desc', 'amt', 'cat', 'sub', 'from', 'to', 'freq', 'next', 'active'],
+  setUp: followBucket,
   values: (r) => ({ ...r.t, ...scheduleValues(r) }),
   note: () => RULE_NOTE,
   read(old) {
@@ -256,7 +276,7 @@ const repeatingExpense: Editor<Repeating> = {
     if (old.kind !== 'exp' || !fields.desc || !(fields.amt > 0)) {
       return NEEDS_AMOUNT;
     }
-    return { ...readSchedule(old), t: { ...old.t, ...fields } };
+    return { ...readSchedule(old), t: replaceSubcategory({ ...old.t, ...fields }) };
   },
 };
 const repeatingPaycheck: Editor<Repeating> = {
@@ -302,6 +322,8 @@ function controlHtml(id: string, control: Control, value: string) {
   switch (control) {
     case 'category':
       return select(categoryOptions(value));
+    case 'subcategory':
+      return select('');
     case 'account':
       return select(`<option value="">Not tracked</option>${accountOptions(records.acct, value)}`);
     case 'accountType':
@@ -348,7 +370,7 @@ export function openEditDialog(collection: Collection, id: string) {
   if (editor.fields.includes('split')) {
     split.load(values.split as SplitPart[] | undefined);
   }
-  editor.setUp?.();
+  editor.setUp?.(values);
   $dialog('#ed').showModal();
 }
 const close = () => $dialog('#ed').close();

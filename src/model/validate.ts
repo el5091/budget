@@ -59,7 +59,7 @@ function shape(fields: Shape) {
 }
 
 const split = listOf(shape({ to: requiredText, amt: optionalNumber, pct: optionalNumber }));
-const expenseFields = { desc: text, amt: number, cat: text, from: text, to: text };
+const expenseFields = { desc: text, amt: number, cat: text, sub: optionalText, from: text, to: text };
 const readPlan = shape({ needs: number, wants: number, savings: number, invest: number });
 const paycheckFields = {
   src: text,
@@ -102,6 +102,8 @@ const READERS: Record<Collection, (value: unknown) => Fields> = {
     savings: optionalNumber,
     invest: optionalNumber,
     backup: optionalText,
+    cats: (value) =>
+      value == null ? undefined : mapOf(listOf(shape({ name: requiredText, key: optionalText })))(value),
     words: (value) => (value == null ? undefined : mapOf(listOf(requiredText))(value)),
   }),
   rec: (value) => (object(value).kind === 'pay' ? readRepeatingPaycheck : readRepeatingExpense)(value),

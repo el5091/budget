@@ -1,8 +1,10 @@
 /* Made-up entries for someone who is only looking around. */
 import { logRepeating } from '../app/repeating.ts';
+import { subcategoryGuesser } from '../app/sortWords.ts';
 import { addMonths, dayOf } from '../lib/dates.ts';
 import { $button } from '../lib/dom.ts';
 import { newId } from '../lib/numbers.ts';
+import { withSubcategory } from '../model/subcategories.ts';
 import type { Account, AccountType, Category, Collection, RecordOf } from '../model/types.ts';
 import { clock, isThisMonth } from '../state/clock.ts';
 import { saveRecords } from '../state/records.ts';
@@ -65,6 +67,7 @@ function buildSample() {
     }),
   ) as Record<AccountKey, string>;
 
+  const guess = subcategoryGuesser();
   for (const month of [last, clock.month]) {
     for (const [day, to] of [
       [1, ids.everyday],
@@ -83,7 +86,15 @@ function buildSample() {
       }
     }
     for (const [desc, amt, cat, day, from, to] of EXPENSES) {
-      add('exp', { date: on(month, day), desc, amt, cat, from: ids[from], to: to ? ids[to] : '' });
+      add('exp', {
+        date: on(month, day),
+        desc,
+        amt,
+        cat,
+        ...withSubcategory(guess(desc, cat)),
+        from: ids[from],
+        to: to ? ids[to] : '',
+      });
     }
   }
   add('rec', {
@@ -92,7 +103,7 @@ function buildSample() {
     start: on(last, 3),
     day: 3,
     active: true,
-    t: { desc: 'Netflix', amt: 15.49, cat: 'wants', from: ids.card, to: '' },
+    t: { desc: 'Netflix', amt: 15.49, cat: 'wants', sub: 'Subscriptions', from: ids.card, to: '' },
   });
   const next = addMonths(clock.month, 1);
   for (const [desc, amt, cat, day, from, to] of EXPENSES.filter(([name]) => BILLS.includes(name))) {
@@ -102,7 +113,7 @@ function buildSample() {
       start: `${next}-${String(day).padStart(2, '0')}`,
       day,
       active: true,
-      t: { desc, amt, cat, from: ids[from], to: to ? ids[to] : '' },
+      t: { desc, amt, cat, ...withSubcategory(guess(desc, cat)), from: ids[from], to: to ? ids[to] : '' },
     });
   }
   add('owed', { who: 'Marcus', amt: 60, date: on(clock.month, 5), note: 'Concert ticket', paid: false });

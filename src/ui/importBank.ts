@@ -1,6 +1,6 @@
 /* Importing a bank's CSV file: choose the file, look over what was found, save. The file is read on this
    device and never sent anywhere. */
-import { guessBankCategory } from '../app/sortWords.ts';
+import { guessBankCategory, subcategoryGuesser } from '../app/sortWords.ts';
 import { monthOf, shortDate } from '../lib/dates.ts';
 import {
   $,
@@ -23,12 +23,14 @@ import { isSpendingPositive, readBankFile } from '../model/bankFile.ts';
 import type { BankFile } from '../model/bankFile.ts';
 import { findLogged, pastExpense, shopKey, tidyDescription } from '../model/bankMatch.ts';
 import { bucketInfo, categoryOptions } from '../model/buckets.ts';
+import { subcategoriesOf, withSubcategory } from '../model/subcategories.ts';
 import type { Account, Category, Expense } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
 import { deleteRecords, records, saveRecords } from '../state/records.ts';
 import { closeAddDialog } from './addDialog.ts';
 import { onLockScreen } from './lockScreen.ts';
 import { goTo } from './router.ts';
+import { subcategoryOptions } from './subcategorySelect.ts';
 import { toast } from './toast.ts';
 
 const MAX_BYTES = 5_000_000;
@@ -43,11 +45,14 @@ const GROUPS: { key: Group; title: string; hint?: string }[] = [
 interface Item {
   expense: Expense;
   shop: string;
+  /** What the bank calls this kind of purchase. */
+  kind: string;
   group: Group;
   note: string;
   isChosen: boolean;
   /** Sorted by the person, so choices for the same shop leave it alone. */
   isByHand: boolean;
+  isSubByHand: boolean;
 }
 
 let file: BankFile | null = null;
@@ -93,6 +98,7 @@ function buildItems() {
   const rows = file.rows.filter((row) => row.amount > 0 === isOutPositive);
   const logged = findLogged(rows, records.exp, from);
   const newestFirst = [...records.exp].sort((a, b) => b.date.localeCompare(a.date));
+  const guessSub = subcategoryGuesser();
   items = rows
     .map((row): Item => {
       const match = pastExpense(row.desc, newestFirst);
@@ -107,12 +113,14 @@ function buildItems() {
         desc: match?.name ?? tidyDescription(row.desc),
         amt: Math.abs(row.amount),
         cat,
+        ...withSubcategory(guessSub(row.desc, cat, row.kind)),
         from,
         to: pastTo || guessDestination(cat, row.desc, from),
       };
       return {
         expense,
         shop: shopKey(row.desc),
+        kind: row.kind,
         group: copy ? 'logged' : match || guess ? 'sorted' : 'unsure',
         note: copy
           ? `${copy.desc}, ${shortDate(copy.date)}`
@@ -121,6 +129,7 @@ function buildItems() {
             : (guess?.reason ?? ''),
         isChosen: !copy,
         isByHand: false,
+        isSubByHand: false,
       };
     })
     .sort((a, b) => b.expense.date.localeCompare(a.expense.date));
@@ -134,7 +143,10 @@ function itemHtml(item: Item, index: number) {
   const destination = into
     ? `<select id="im-t${index}" data-im="to" aria-label="Moves into"><option value="">To: not tracked</option>${accountOptions(others, expense.to)}</select>`
     : '';
-  return `<div class="imr" data-i="${index}"><input type="checkbox" id="im-k${index}" data-im="on" aria-label="Import ${name}"${isChosen ? ' checked' : ''}><label for="im-k${index}"><b>${name}</b><small>${shortDate(expense.date)}${note ? ` · ${esc(note)}` : ''}</small></label><span class="num">${money(expense.amt)}</span><div class="ims"><select id="im-c${index}" data-im="cat" aria-label="Bucket">${categoryOptions(expense.cat)}</select>${destination}</div></div>`;
+  const sub = subcategoriesOf(expense.cat).length
+    ? `<select id="im-s${index}" data-im="sub" aria-label="Category">${subcategoryOptions(expense.cat, expense.sub)}</select>`
+    : '';
+  return `<div class="imr" data-i="${index}"><input type="checkbox" id="im-k${index}" data-im="on" aria-label="Import ${name}"${isChosen ? ' checked' : ''}><label for="im-k${index}"><b>${name}</b><small>${shortDate(expense.date)}${note ? ` · ${esc(note)}` : ''}</small></label><span class="num">${money(expense.amt)}</span><div class="ims"><select id="im-c${index}" data-im="cat" aria-label="Bucket">${categoryOptions(expense.cat)}</select>${sub}${destination}</div></div>`;
 }
 function draw() {
   $('#im-r').hidden = !file;
@@ -228,6 +240,14 @@ function reset() {
   showError('');
 }
 
+function setSubcategory(expense: Expense, sub: string) {
+  if (sub) {
+    expense.sub = sub;
+  } else {
+    delete expense.sub;
+  }
+}
+
 function onChange(event: Event) {
   const control = event.target as HTMLInputElement | HTMLSelectElement;
   const item = items[Number(closest(event, '[data-i]')?.dataset.i ?? -1)];
@@ -242,15 +262,29 @@ function onChange(event: Event) {
     item.expense.to = control.value;
     return;
   }
+  if (control.dataset.im === 'sub') {
+    item.isSubByHand = true;
+    for (const other of items) {
+      const isAlike = item.shop && other.shop === item.shop && other.expense.cat === item.expense.cat;
+      if (other === item || (isAlike && !other.isSubByHand)) {
+        setSubcategory(other.expense, control.value);
+      }
+    }
+    draw();
+    document.getElementById(control.id)?.focus();
+    return;
+  }
   // the same shop goes to the same bucket, unless that one was already changed by hand
   const cat = control.value as Category;
   if (item.expense.cat === cat) {
     return;
   }
   item.isByHand = true;
+  const guessSub = subcategoryGuesser();
   for (const other of items) {
     if (other === item || (item.shop && other.shop === item.shop && !other.isByHand)) {
       other.expense.cat = cat;
+      setSubcategory(other.expense, guessSub(other.expense.desc, cat, other.kind));
       other.expense.to = guessDestination(cat, other.shop, other.expense.from);
     }
   }

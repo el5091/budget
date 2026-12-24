@@ -73,6 +73,101 @@ def serve_unconfigured():
     _serve(_stage('unconfigured', placeholders), PORT + 2)
 
 
+class Suite:
+    """What the newer browser tests share: counting checks, a signed-up budget, and short ways to look and tap."""
+    SIGN = 'velvet otter lantern quilt'
+    PHRASE = 'maple tugboat crimson fern'
+
+    def __init__(self, context, shots=None):
+        self.context, self.shots = context, shots
+        self.passed, self.failures, self.errors = 0, [], []
+        context.set_default_timeout(6000)
+        self.page = context.new_page()
+        self.page.on('pageerror', lambda e: self.errors.append(str(e)[:200]))
+
+    def check(self, name, got, want=True):
+        if got == want:
+            self.passed += 1
+        else:
+            self.failures.append(f'{name}: got {got!r} want {want!r}')
+
+    def visit(self, day):
+        self.context.clock.set_fixed_time(day + 'T12:00:00')
+        self.page.goto(WEB)
+        self.page.wait_for_timeout(1500)
+        if self.page.is_visible('#lk-p1') and not self.page.is_visible('#lk-p2'):
+            self.unlock()
+
+    def unlock(self):
+        self.page.fill('#lk-p1', self.PHRASE)
+        self.page.click('#lk-go')
+        self.page.wait_for_selector('#lock', state='hidden')
+        self.page.wait_for_timeout(700)
+
+    def sign_up(self, email):
+        page = self.page
+        page.click('#au-sw')
+        page.fill('#au-e', email)
+        page.fill('#au-p', self.SIGN)
+        page.click('#au-go')
+        page.wait_for_selector('#lk-p2')
+        page.fill('#lk-p1', self.PHRASE)
+        page.fill('#lk-p2', self.PHRASE)
+        page.click('#lk-go')
+        page.wait_for_selector('#su-go')
+        page.evaluate("document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
+
+    def text(self, selector):
+        return self.page.evaluate("s=>document.querySelector(s).textContent.replace(/\\s+/g,' ').trim()", selector)
+
+    def texts(self, selector):
+        return self.page.evaluate("s=>[...document.querySelectorAll(s)].map(e=>e.textContent.replace(/\\s+/g,' ').trim())", selector)
+
+    def tap(self, selector, wait=300):
+        self.page.evaluate('s=>document.querySelector(s).click()', selector)
+        self.page.wait_for_timeout(wait)
+
+    def view(self, name):
+        self.page.evaluate('n=>{location.hash="#/"+n}', name)
+        self.page.wait_for_timeout(200)
+
+    def add_account(self, name, kind, balance):
+        self.tap('#nv-add', 50)
+        self.tap('.tabs button[data-t=acct]', 50)
+        self.page.fill('#a-name', name)
+        self.page.select_option('#a-type', kind)
+        self.page.fill('#a-bal', balance)
+        self.tap('#f-acct .pri', 400)
+
+    def fits(self, selector, view):
+        """Nothing cut off or wider than the screen, at every width, light and dark."""
+        self.page.evaluate("document.querySelector('#toast').classList.remove('show')")
+        for scheme in ('light', 'dark'):
+            self.page.emulate_media(color_scheme=scheme)
+            for width in (320, 360, 390, 768, 1280):
+                self.page.set_viewport_size({'width': width, 'height': 844})
+                self.page.wait_for_timeout(150)
+                cut = self.page.evaluate("""s=>[...document.querySelectorAll(s)].filter(e=>e.getClientRects().length&&e.scrollWidth>e.clientWidth+1).map(e=>e.className||e.id||e.tagName)""", selector)
+                self.check(f'{view} fits {width} {scheme}', [cut, self.page.evaluate('document.documentElement.scrollWidth<=innerWidth')], [[], True])
+                if self.shots and (width, scheme) in ((320, 'dark'), (390, 'light'), (1280, 'light'), (1280, 'dark')):
+                    self.page.screenshot(path=f'{self.shots}/{view}-{scheme}-{width}.png', full_page=True)
+        self.page.set_viewport_size({'width': 1280, 'height': 900})
+
+    def run(self, steps):
+        """Runs the steps, prints the result and ends the program."""
+        import traceback
+        try:
+            steps(self)
+            self.check('no page errors', self.errors, [])
+        except Exception as error:
+            lines = [line.lineno for line in traceback.extract_tb(error.__traceback__) if 'harness' not in line.filename]
+            self.failures.append(f'stopped at {lines[:3]}: {str(error)[:600]}')
+        print(f'\nRESULT {self.passed} passed, {len(self.failures)} failed')
+        for failure in self.failures:
+            print(' -', failure)
+        sys.exit(1 if self.failures else 0)
+
+
 @atexit.register
 def _stop():
     for process in _running:
