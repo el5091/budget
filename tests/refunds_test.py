@@ -63,7 +63,7 @@ def steps(t):
     # more back than spent, as with last month's purchase
     add('Old coat', '100', 'wants', 'Checking', refund=True)
     t.view('overview')
-    check('below zero reads well', [text('#k-sp'), '−$50' in text('#ov-b'), 'NaN' in page.inner_html('#sk'), page.evaluate("[...document.querySelectorAll('#ov-b .f')].every(f=>f.getBoundingClientRect().width===0)")], ['−$50', True, False, True])
+    check('below zero reads well', [text('#k-sp'), '−$51' in text('#ov-b'), 'NaN' in page.inner_html('#sk'), page.evaluate("[...document.querySelectorAll('#ov-b .f')].every(f=>f.getBoundingClientRect().width===0)")], ['−$51', True, False, True])
     t.view('plan')
     html = page.inner_html('#plan') if page.query_selector('#plan') else page.inner_html('main')
     check('plan draws nothing negative', [re.findall(r'width: ?-|dasharray="-|height="-|NaN', html), '-$' in page.inner_text('body')], [[], False])

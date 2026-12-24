@@ -24,6 +24,7 @@ import { drawPlan } from './plan.ts';
 import { drawRepeating } from './repeatingList.ts';
 import { drawSortWords } from './sortWordSettings.ts';
 import { drawRecovery } from './recovery.ts';
+import { drawSafeToSpend } from './safeToSpend.ts';
 import { drawSubcategorySettings } from './subcategorySettings.ts';
 import { drawTrends } from './trends.ts';
 import { drawUpcoming } from './upcoming.ts';
@@ -61,6 +62,7 @@ export function render() {
   drawInvestments();
   drawOverview(month);
   drawUpcoming();
+  drawSafeToSpend();
   drawChecklist();
   drawBackupStatus();
   drawSortWords();

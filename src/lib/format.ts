@@ -12,7 +12,7 @@ const MINUS = '−';
 
 const write = (format: Intl.NumberFormat, n: number) => format.format(n || 0).replace('-', MINUS);
 export const money = (n: number) => write(exact, n);
-export const moneyWhole = (n: number) => write(whole, Math.round(n || 0));
+export const moneyWhole = (n: number) => write(whole, Math.sign(n || 0) * Math.round(Math.abs(n || 0)));
 export const moneyCompact = (n: number) => write(compact, n);
 export const signedMoney = (n: number) => (n < 0 ? MINUS : '+') + money(Math.abs(n));
 export const formatShares = (n: number) => String(Number(n.toFixed(6)));

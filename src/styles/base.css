@@ -260,10 +260,12 @@ input[type='checkbox']:checked {
 input[type='checkbox']:checked::before {
   opacity: 1;
 }
+#add input[type='checkbox']:checked,
 #lock input[type='checkbox']:checked {
   background: var(--dkt);
   border-color: var(--dkt);
 }
+#add input[type='checkbox']::before,
 #lock input[type='checkbox']::before {
   border-color: #0d0d0d;
 }

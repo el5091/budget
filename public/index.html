@@ -102,6 +102,10 @@
             </div>
             <div class="hero">
               <div>
+                <button type="button" id="sts" hidden>
+                  <span class="mute">Safe to spend</span><span class="num nw" id="sts-a"></span
+                  ><span id="sts-n"></span><span class="lk">How it was worked out</span>
+                </button>
                 <p class="mute">Net worth across accounts</p>
                 <p class="num nw" id="k-nw">$0</p>
                 <p class="mute" id="k-nwp"></p>
@@ -753,6 +757,17 @@
         <div class="row">
           <button class="pri" id="tour-go">Next</button><button id="tour-bk">Back</button
           ><button class="sg" id="tour-x">Skip</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="sf" aria-labelledby="sf-t">
+      <div class="dg">
+        <h2 id="sf-t">Safe to spend</h2>
+        <div id="sf-l"></div>
+        <p id="sf-h"></p>
+        <div class="row">
+          <button type="button" class="pri" id="sf-x">Got it</button
+          ><button type="button" id="sf-add" hidden></button>
         </div>
       </div>
     </dialog>

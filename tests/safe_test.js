@@ -1,0 +1,70 @@
+// Unit tests for safe to spend: until when, what is taken off, and which of the two limits wins.
+process.env.TZ = 'America/New_York';
+const { records } = await import('../src/state/records.ts');
+const { clock } = await import('../src/state/clock.ts');
+const { safeToSpend } = await import('../src/model/safeToSpend.ts');
+clock.today = '2026-12-10';
+clock.month = '2026-12';
+let failed = 0;
+let count = 0;
+const eq = (name, got, want) => {
+  count++;
+  if (JSON.stringify(got) !== JSON.stringify(want)) {
+    failed++;
+    console.log('FAIL', name, 'got', JSON.stringify(got), 'want', JSON.stringify(want));
+  }
+};
+const acct = (id, type, open) => ({ id, name: id, type, open });
+const rule = (kind, id, start, t, more = {}) => ({ id, kind, freq: 'monthly', start, day: Number(start.slice(8)), active: true, ...more, t });
+const bill = (id, start, amt, t = {}, more) => rule('exp', id, start, { desc: id, amt, cat: 'needs', from: 'chk', to: '', ...t }, more);
+const pay = (id, start, net, t = {}, more) => rule('pay', id, start, { src: id, gross: net, tax: 0, net, to: 'chk', ...t }, { freq: 'biweekly', ...more });
+const exp = (date, amt, more = {}) => ({ id: `${date}${amt}`, date, desc: 'x', amt, cat: 'wants', from: 'chk', to: '', ...more });
+const flat = { id: 'targets', needs: 1500, wants: 500, savings: 0, invest: 0, m_needs: 'amt', m_wants: 'amt', m_savings: 'amt', m_invest: 'amt' };
+const set = (more) => Object.assign(records, { acct: [acct('chk', 'checking', 2000)], pay: [], exp: [], owed: [], cfg: [], rec: [], hold: [], mkt: [], goal: [], ...more });
+const job = pay('Job', '2026-12-18', 1000);
+const of = (more) => { set(more); return safeToSpend(); };
+const at = (more) => of(more).money;
+
+// until when
+eq('nothing to spend from', of({ acct: [acct('s', 'savings', 900)] }), null);
+eq('no payday known: the month', [of({}).payday, of({}).until, of({}).days], [null, '2026-12-31', 22]);
+eq('until the day before payday', (({ payday, until, days }) => [payday, until, days])(of({ rec: [job] })), ['2026-12-18', '2026-12-17', 8]);
+eq('payday tomorrow', of({ rec: [pay('Job', '2026-12-11', 9)] }).days, 1);
+eq('pay into savings is not a payday', of({ acct: [acct('chk', 'checking', 1), acct('sav', 'savings', 1)], rec: [pay('Side', '2026-12-12', 50, { to: 'sav' }), job] }).payday, '2026-12-18');
+eq('varying pay is still a payday', of({ rec: [pay('Job', '2026-12-18', 0, {}, { vary: true })] }).payday, '2026-12-18');
+
+// money at hand
+eq('checking and cash, not savings', at({ acct: [acct('chk', 'checking', 2000), acct('c', 'cash', 50), acct('s', 'savings', 9000), acct('i', 'invest', 9000), acct('o', 'other', 7)] }).have, 2050);
+eq('bills before payday only', at({ rec: [job, bill('Phone', '2026-12-15', 60), bill('Rent', '2026-12-18', 900), bill('Gym', '2026-12-28', 30)] }), { have: 2000, bills: 60, cards: 0, goals: 0, left: 1940 });
+eq('a planned move to savings counts', at({ acct: [acct('chk', 'checking', 2000), acct('sav', 'savings', 0)], rec: [job, bill('Save', '2026-12-12', 200, { cat: 'savings', to: 'sav' })] }).left, 1800);
+eq('between checking and cash does not', at({ acct: [acct('chk', 'checking', 2000), acct('c', 'cash', 0)], rec: [job, bill('ATM', '2026-12-12', 200, { cat: 'xfer', to: 'c' })] }).left, 2000);
+eq('a bill without an account does', at({ rec: [job, bill('Phone', '2026-12-15', 60, { from: '' })] }).bills, 60);
+eq('a bill paid from savings does not', at({ acct: [acct('chk', 'checking', 2000), acct('sav', 'savings', 500)], rec: [job, bill('Tax', '2026-12-15', 60, { from: 'sav' })] }).bills, 0);
+const withCard = (owed, rec = []) => at({ acct: [acct('chk', 'checking', 2000), acct('visa', 'credit', owed)], rec: [job, ...rec] });
+const cardPayment = (amt) => bill('Pay card', '2026-12-14', amt, { cat: 'xfer', to: 'visa' });
+eq('all of the card', withCard(300), { have: 2000, bills: 0, cards: 300, goals: 0, left: 1700 });
+eq('its planned payment is not counted twice', withCard(300, [cardPayment(300)]).left, 1700);
+eq('a payment for more than is owed', withCard(300, [cardPayment(350)]).left, 1650);
+eq('a card in credit adds nothing', withCard(-40).left, 2000);
+eq('a bill charged to the card', withCard(300, [bill('Netflix', '2026-12-13', 15, { from: 'visa' })]).left, 1685);
+eq('a loan is not due at once, its payment is', at({ acct: [acct('chk', 'checking', 2000), acct('car', 'loan', 9000)], rec: [job, bill('Car', '2026-12-14', 250, { cat: 'needs', to: 'car' })] }), { have: 2000, bills: 250, cards: 0, goals: 0, left: 1750 });
+eq('goals kept in checking are savings', at({ goal: [{ id: 'g', name: 'Trip', amt: 500, acct: 'chk', rank: 1 }] }).left, 1500);
+eq('entries dated ahead count once', at({ exp: [exp('2026-12-12', 80, { cat: 'needs' })], rec: [job] }).left, 1920);
+
+// the plan
+const check = (net, date = '2026-12-04') => ({ id: date, date, src: 'Job', gross: net, tax: 0, net, to: '' });
+eq('no paycheck yet, shares only', of({}).plan, null);
+eq('shares of the pay so far', of({ pay: [check(1000)], exp: [exp('2026-12-05', 100), exp('2026-12-05', 70, { cat: 'savings' })], rec: [job] }).plan, { planned: 800, spent: 100, bills: 0, left: 700 });
+eq('shares: bills only until payday', of({ pay: [check(1000)], rec: [job, bill('Phone', '2026-12-15', 60), bill('Gym', '2026-12-28', 30)] }).plan.bills, 60);
+eq('dollars: bills for the whole month', of({ cfg: [flat], rec: [job, bill('Phone', '2026-12-15', 60), bill('Gym', '2026-12-28', 30), bill('Rent', '2027-01-01', 900)] }).plan, { planned: 2000, spent: 0, bills: 90, left: 1910 });
+eq('next month’s bills are next month’s plan', of({ pay: [check(1000)], rec: [pay('Job', '2027-01-08', 1000), bill('Rent', '2027-01-01', 900)] }).plan.bills, 0);
+eq('an expense dated ahead is spent, not coming', of({ cfg: [flat], exp: [exp('2026-12-20', 80)] }).plan, { planned: 2000, spent: 80, bills: 0, left: 1920 });
+eq('a refund gives room', of({ cfg: [flat], exp: [exp('2026-12-05', 100), exp('2026-12-06', -40)] }).plan.left, 1940);
+
+// the lower one
+eq('the plan is lower', of({ pay: [check(1000)], rec: [job] }).amount, 800);
+eq('the money is lower', of({ acct: [acct('chk', 'checking', 300)], pay: [check(1000)], rec: [job] }).amount, 300);
+eq('never below zero', [of({ acct: [acct('chk', 'checking', 10)], rec: [job, bill('Phone', '2026-12-15', 60)] }).amount, safeToSpend().money.left], [0, -50]);
+eq('cents stay cents', at({ acct: [acct('chk', 'checking', 0.3)], rec: [job, bill('a', '2026-12-15', 0.1), bill('b', '2026-12-16', 0.1)] }).left, 0.1);
+console.log(`${count - failed}/${count} safe to spend checks passed`);
+process.exit(failed ? 1 : 0);
