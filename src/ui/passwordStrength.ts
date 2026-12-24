@@ -23,7 +23,7 @@ interface NewPasswordField {
   suggestion?: string;
 }
 
-const UNRECOVERABLE = 'Save it in your password manager before you continue — nobody can recover it.';
+const UNRECOVERABLE = 'Save it in your password manager before you continue — nobody can reset it for you.';
 const FIELDS: NewPasswordField[] = [
   {
     id: 'au-p',

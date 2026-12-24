@@ -20,7 +20,7 @@ const MESSAGES: Record<LockMode, string> = {
   config: 'This copy is not connected to a sync server yet.',
   auth: '',
   create:
-    'Pick a passphrase. Everything is encrypted with it on your device before it is saved — nobody else can read it, and it cannot be recovered if you forget it.',
+    'Pick a passphrase. Everything is encrypted with it on your device before it is saved — nobody else can read it or reset the passphrase for you. Once inside, you can make a recovery key in case you forget it.',
   unlock: 'Enter your passphrase to decrypt your budget.',
   recover: 'Enter your recovery key and choose a new passphrase. Nothing in your budget changes.',
   lost: '',

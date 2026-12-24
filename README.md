@@ -82,7 +82,7 @@ In Supabase, open **Authentication → Sign In / Providers**:
 | | What it does | If you forget it |
 |---|---|---|
 | Account password | Signs a device in to sync | Reset it from Supabase (Authentication → Users) |
-| Passphrase | Encrypts and decrypts your data | **Nobody can recover it.** Your data can only be erased and started over, or restored from a backup made with a passphrase you remember |
+| Passphrase | Encrypts and decrypts your data | **Nobody can reset it for you.** Make a **recovery key** in My account and keep it on paper or in a password manager: it lets you set a new passphrase. Without one, your data can only be erased and started over, or restored from a backup made with a passphrase you remember |
 
 Now go back to Supabase → **Authentication → Sign In / Providers** and turn **off "Allow new users to sign up"**, then save. This stops anyone who finds your app's address from creating an account on your database. They couldn't see your data anyway, but they could use up your free storage.
 

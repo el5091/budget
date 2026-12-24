@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (1111 checks, see Testing)
+- [x] App complete and tested (1425 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -63,13 +63,20 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 
 - **First-time setup** (`#su`): balances → paycheck → targets. Drafts stay in memory and save only at the end. Opens by itself once, only when the budget is empty and `cfg/setup.done` is unset.
 - **Starter checklist** (`#chk`) and **tour** (`#tour`, steps in `STEPS`, `src/ui/tour.ts`). Progress lives in the encrypted record `cfg/setup`: `done`, `tour`, `hide`, `backup` (last backup date).
+- **Parts of a tab** (`.parts` buttons, `showPart(id)` in `router.ts`): Activity has Expenses, Paychecks and Repeating; Plan has This month, Goals and Trends.
 
 ## Features (all tested)
 
 - **Monthly flow (Sankey):** gross pay → taxes and take-home → Needs, Wants, Savings, Investments, plus Unassigned, or "From balances" when overspent. Banks stay out of it (buckets are paid from any account); when pay went to more than one, `#skb` under it says how much each got. Ghost placeholder when the month is empty.
+- **Safe to spend** (`#sts`, current month only; `src/model/safeToSpend.ts`): what can be spent until the day before the next payday (else the month's end). It is the lower of two numbers, and `#sf` shows both sums:
+  - Payday is the first paycheck at least half as big as the biggest one on the way, so side income does not end the count.
+  - Money: checking and cash, minus bills due before payday, all that is owed on credit cards, and goals kept in those accounts. A planned card payment is not counted again. If later paychecks do not cover the bills after them, that much is kept back too (`later`). Savings and investments never count.
+  - Plan: what is left of Needs and Wants after bills still to come. Unknown until the month has a paycheck, unless both targets are in dollars.
 - **KPIs:** net worth (assets − debts, with both shown under it when there are debts), take-home, spent, left to assign, saved+invested %.
 - **Log it** (dark panel, tabs):
   - Expense: auto-sorted by keyword rules and by past entries with the same description, which also fill in amount and account.
+  - Quick add (`#e-quick`, `readQuickEntry` in `src/model/quickEntry.ts`): "coffee 4.50 yesterday with visa" fills in the form below it. Nothing is saved until Add. Boxes changed by hand are left alone. What it does not recognize stays in the description.
+  - Refund: an expense with a **negative** `amt` (`isRefund`), so every total follows by itself. Boxes always show it as a plain amount with the refund tick. It has no `to` and never repeats. A bucket can go below zero: bars and charts must cope.
   - Paycheck: gross, taxes, deductions and take-home fill each other (`fillPaycheck`); "Fill in from my last paycheck". `ded` is optional: older entries have deductions inside `tax`.
   - Every number box also takes a sum (`=12.50+8`, `(2+3)*4`). They are text boxes marked `data-num="<decimals>"`: build them with `numberBox()`, read them with `numberOf`/`toNumber`, and call `settleAll(form)` before saving so nonsense is refused, not read as 0. `src/lib/arithmetic.ts` parses by hand; never use `eval`. On touch, `#calc` offers the operators the number pad lacks.
   - IOU, and Account.
@@ -103,12 +110,12 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - Selling is part of the edit window (`editHolding`). A new share count is a typing fix on the day it was added, and real (dividends, split) after that.
   - Prices: `remote.prices()` → Supabase function `prices` → Finnhub. At most every 15 minutes, only while unlocked and visible. A typed price works when there is none.
 - **Import from bank** (`#im`, `src/ui/importBank.ts`): reads a CSV on the device, shows every line for review, saves only what is ticked.
-  - `readBankFile` finds the columns by name (or by their contents) and works out which sign means spending; "Swap them" is the way out if that is wrong. Only money going out is imported.
+  - `readBankFile` finds the columns by name (or by their contents) and works out which sign means spending; "Swap them" is the way out if that is wrong. Of money coming in, only refunds are offered (`refundChance`): what says so, or a shop you know crediting a card, starts ticked; other card credits and shops you know start unticked; payments, pay and transfers are left out.
   - `findLogged` spots lines already logged: same amount, same or no account, up to 4 days apart, each entry used once. Those start unticked.
   - Buckets: past entries at the same shop (`shopKey`), own sort words, `BANK_TRANSFER`, shop names, then the bank's category. Card payments must be transfers, or they count twice.
   - The person says whether the balance already counts the expenses; if so, `open` takes the change.
 - **Transfers:** bucket `xfer` moves money between accounts without counting as spending (card payments).
-- **Expenses and paychecks tables:** filter, search, tap a row to edit, × to delete, Undo toast.
+- **Expenses and paychecks tables:** filter, search over every month (`#xq`; 100 results at a time), tap a row to edit, × to delete, Undo toast.
 - **Owed to me:** outstanding total, "Mark repaid" into an account, items older than 30 days flagged.
 - **Repeating entries:**
   - Logged when the app opens, with deterministic IDs `r{ruleId}_{yyyymmdd}`, so two devices never create duplicates.
@@ -144,6 +151,11 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - Records are trusted only if they open with the DEK **and** pass `readRecord` (shape check). Anything else is hidden, counted in the `#bad` notice and never re-sealed. There is no plaintext path.
   - If `vault/meta` is missing but sealed entries exist, never offer a new passphrase. The device's own copy (`bt-vault:{uid}`, still wrapped) repairs it; without one the `lost` screen explains.
   - New passwords and passphrases must pass `passwordProblem` (12+ characters, no common words, keyboard runs, sequences, repeats or email, and at least "Good"). Existing ones still unlock.
+  - **Recovery key** (`src/app/recovery.ts`, `src/security/recoveryKey.ts`): 27 random characters (135 bits) and a check character. Through HKDF it wraps the DEK into `vault/recovery` `{v, salt, wk, made}`.
+    - It is shown once and never stored or logged. Making a new one replaces the row, which ends the old one, except on backups made before; erasing everything removes it.
+    - `made` is the date sealed with the DEK. A row that does not open with this budget's DEK counts as no key (`recoveryKeyDate`), so the app never promises a key that would not work.
+    - Using it sets a new passphrase (new `kid`), so every other device locks. It also repairs a missing `vault/meta`.
+    - A backup carries the row of its day, so it opens with that key too.
   - v1 vaults (passphrase-derived key used directly) upgrade on unlock.
 - **Remembered unlock:** a non-extractable `CryptoKey` in IndexedDB `bt-keys`, keyed `bt:{uid}:{kid}`.
 - **Device unlock** (Face ID, Touch ID, Windows Hello; `src/app/deviceUnlock.ts`, `src/security/passkey.ts`):
@@ -153,7 +165,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - It is offered only while its `kid` matches the vault's. A passphrase changed elsewhere, signing out, erasing or turning it off removes it; changing the passphrase on the same device carries it over.
   - The passkey holds a random user id (a fixed one would replace the passkey of the person's other phone) and no email.
   - Setting it up takes the passphrase, because the unlocked key cannot be read back out. The passphrase always keeps working.
-- **Backups:** `{app:'budget-tracker-backup', v:1, vault:{...}, data: sealed(records, 'backup')}`. They open with the passphrase that was active when the backup was made.
+- **Backups:** `{app:'budget-tracker-backup', v:1, vault:{...}, data: sealed(records, 'backup')}`. They open with the passphrase that was active when the backup was made, or that day's recovery key (`recovery`, optional).
 - **The server sees:** email, record counts, list names, timestamps. Never amounts, names or passphrases.
 
 ## Sync design (in `src/sync/`)
@@ -194,7 +206,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - erase then restore
 - `features_test.py` (180): a scripted month where every balance, KPI, bucket, target and recurring result is checked against hand-computed numbers.
 - `arithmetic_test.js` (52): the sum parser.
-- `bank_test.js` (58): bank file layouts (made up after common banks), shop names, duplicates.
+- `bank_test.js` (70): bank file layouts (made up after common banks), shop names, duplicates.
 - `import_test.py` (41): importing by hand: review, balances, undo, lock, phone sizes, 1000 rows.
 - `numbers_test.py` (48): sums in boxes by mouse, keyboard and touch, the paycheck form, deductions, emptied targets.
 - `onboarding_test.py` (45): setup, tour and checklist at phone size, including locking halfway through.
@@ -210,12 +222,26 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `goals_test.js` (32): filling in order, money kept for other things, pace and dates.
 - `goals_test.py` (44): adding, order, dates, correcting, a deleted account.
 - `device_unlock_test.py` (45): Face ID with Chromium's pretend authenticator: setup, unlocking, tampering, and everything that must end it.
+- `recovery_test.js` (14) / `recovery_test.py` (71): the key's shape and typing mistakes; making, using, replacing and removing it across devices, a missing key record, backups.
+- `refunds_test.py` (35): by hand, edited, imported, and what they do to every total.
+- `safe_test.js` (37) / `safe_test.py` (35): what counts and until when; the number, its explanation, hiding and locking.
+- `quick_test.js` (33) / `quick_test.py` (32): reading a line; filling in the form.
+- `search_test.py` (45): every month, long results, the parts of Plan.
 - `prices_test.js` (23): the Supabase price function, run in Node with stand-ins.
 - `layout_test.py` (25): Owed to me, account bars and small-phone forms do not overlap or get crushed.
 
 The mock server stands in for Supabase. The real Supabase calls were checked separately by recording supabase-js requests: `POST /rest/v1/records?on_conflict=user_id,coll,id` with `Prefer: resolution=merge-duplicates`, and `GET ...&order=updated_at.asc&limit=1000&updated_at=gte.…`, both sending the user's JWT. **The first real run against Edwin's Supabase project is the one untested piece.**
 
 Run the whole suite before every push. When you add a feature, add checks to the suite that covers it.
+
+## Plan agreed Dec 24, 2026
+
+Each phase, and each release, waits for Edwin's go-ahead.
+
+1. **Better every day** (built on `phase-1`): recovery key, refunds, safe to spend, quick add, search over every month.
+2. Bills that vary, a weekly check-in with alerts, later phone reminders that name no amounts.
+3. Before other people: own web address first, password reset with an own email sender, account deletion, privacy page, currency choice, paid hosting with backups. Then about five people for a month.
+4. Decide on sharing with a partner and an opt-in bank connection.
 
 ## Ideas not built yet (from Edwin's list)
 
