@@ -325,27 +325,33 @@ textarea {
   outline: 3px solid var(--v);
   outline-offset: 2px;
 }
-#pdc {
+.ask {
   border: 2px solid var(--v);
   border-radius: 16px;
   padding: 20px;
   margin-bottom: 28px;
 }
-#pdc h2 {
+.ask h2 {
   font-size: 28px;
   margin-bottom: 4px;
 }
-#pdc .row {
+.ask .row {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 16px;
 }
-#pd-e:empty {
+.ask [role='alert']:empty {
   display: none;
 }
-#pd-e {
+.ask [role='alert'] {
   margin-top: 12px;
+}
+.ask .fnd {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--soft);
 }
 .pdf {
   display: grid;

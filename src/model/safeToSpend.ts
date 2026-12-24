@@ -49,11 +49,12 @@ function takes(item: Coming) {
   const isPaidHere = from ? isSpendingId(from) || isCard(findAccount(from)) : isEveryday(item);
   return isPaidHere ? (item.amount ?? 0) : 0;
 }
-/** What a card needs: all that is owed now, or a payment already planned if that is more. */
+/** What a card needs: all that is owed now, or a payment already planned if that is more. A guess at a payment
+    says nothing the balance does not. */
 function cardNeeds(card: Account, coming: Coming[]) {
   const planned = sumBy(coming, (item) => {
     const from = fromOf(item);
-    return toOf(item) === card.id && from && isSpendingId(from) ? (item.amount ?? 0) : 0;
+    return toOf(item) === card.id && from && isSpendingId(from) && !item.estimated ? (item.amount ?? 0) : 0;
   });
   return Math.max(0, balanceToday(card), planned);
 }
@@ -128,7 +129,10 @@ export function safeToSpend(): SafeToSpend | null {
   const payday = findPayday(coming);
   const until = payday ? addDays(payday, -1) : endOfMonth;
   const before = coming.filter((item) => item.date <= until);
-  const restOfMonth = coming.filter((item) => item.date <= endOfMonth && !isSpentAlready(item));
+  const startOfMonth = `${monthOf(today)}-01`;
+  const restOfMonth = coming.filter(
+    (item) => (item.due ?? item.date) >= startOfMonth && item.date <= endOfMonth && !isSpentAlready(item),
+  );
 
   const have = roundCents(sumBy(accounts, balanceToday));
   const bills = roundCents(sumBy(before, takes));

@@ -6,26 +6,30 @@ import { amountPaidTo, paidAccountIds, splitAmounts } from './paychecks.ts';
 import { nextDate, nextDateAfter, paydayFor } from './schedule.ts';
 import type {
   Category,
+  Expense,
   ExpenseTemplate,
   IsoDate,
   Paycheck,
   PaycheckTemplate,
   Records,
   Repeating,
+  RepeatingExpense,
   RepeatingPaycheck,
 } from './types.ts';
 
-/** How many earlier paychecks to look at when the amount varies. */
-const PAST_CHECKS = 3;
+/** How many earlier ones to look at when the amount varies. */
+const PAST_ENTRIES = 3;
 
 export interface Coming {
   date: IsoDate;
   name: string;
   kind: Category | 'pay';
-  /** Null when a paycheck varies and nothing is known about it. */
+  /** Null when it varies and nothing is known about it. */
   amount: number | null;
-  /** A guess at a paycheck that varies. */
+  /** A guess at an amount that varies. */
   estimated: boolean;
+  /** The day it was due, for a bill still waiting for its amount. It counts as leaving today. */
+  due?: IsoDate;
   /** What it adds to each account; negative when money leaves. */
   moves: Record<string, number>;
   /** What to open when it is tapped. */
@@ -34,9 +38,11 @@ export interface Coming {
 
 function comingExpense(
   date: IsoDate,
-  { desc, amt, cat, from, to }: ExpenseTemplate,
+  { desc, amt: fixed, cat, from, to }: ExpenseTemplate,
   ref: Coming['ref'],
+  { amount, estimated }: { amount: number | null; estimated: boolean } = { amount: fixed, estimated: false },
 ): Coming {
+  const amt = amount ?? 0;
   const moves: Coming['moves'] = {};
   if (from !== to) {
     if (from) {
@@ -46,7 +52,7 @@ function comingExpense(
       moves[to] = amt;
     }
   }
-  return { date, name: desc, kind: cat, amount: amt, estimated: false, moves, ref };
+  return { date, name: desc, kind: cat, amount, estimated, moves, ref };
 }
 
 function comingPaycheck(
@@ -68,33 +74,46 @@ function comingPaycheck(
   return { date, name: template.src || 'Paycheck', kind: 'pay', amount: net, estimated, moves, ref };
 }
 
+/** The last few entries a rule logged, newest first. */
+export const lastLogged = <T extends { date: IsoDate; rec?: string }>(rule: Repeating, entries: T[]) =>
+  entries
+    .filter((entry) => entry.rec === rule.id)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, PAST_ENTRIES);
+
 /** For a paycheck that varies: the lowest of the last few, so the guess is on the careful side. */
 function expectedPay(rule: RepeatingPaycheck, paychecks: Paycheck[]) {
   if (!rule.vary) {
     return { net: rule.t.net, estimated: false };
   }
-  const recent = paychecks
-    .filter((p) => p.rec === rule.id)
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, PAST_CHECKS)
-    .map((p) => p.net);
+  const recent = lastLogged(rule, paychecks).map((p) => p.net);
   return { net: recent.length ? Math.min(...recent) : rule.t.net || null, estimated: true };
 }
 
-/** The dates a rule brings after today, up to and including `until`. */
+/** For a bill that varies: the highest of the last few, for the same reason. */
+export function expectedBill(rule: RepeatingExpense, expenses: Expense[]) {
+  if (!rule.vary) {
+    return { amount: rule.t.amt, estimated: false };
+  }
+  const highest = Math.max(0, ...lastLogged(rule, expenses).map((e) => e.amt));
+  return { amount: highest || rule.t.amt || null, estimated: true };
+}
+
+/** The dates a rule brings after today, up to and including `until`; for a bill still waiting for its amount,
+    the days it was due as well. */
 function* datesAhead(rule: Repeating, today: IsoDate, until: IsoDate) {
   for (let scheduled = nextDate(rule); scheduled; scheduled = nextDateAfter(rule, scheduled)) {
     const date = paydayFor(rule, scheduled);
     if (date > until) {
       return;
     }
-    if (date > today) {
+    if (date > today || (rule.kind === 'exp' && rule.vary)) {
       yield date;
     }
   }
 }
 
-/** Everything due after today and within `days`, soonest first; on the same day, money in comes first. */
+/** Everything due after today and within `days`, after bills that wait for their amount, soonest first; on the same day, money in comes first. */
 export function comingUp(
   { rec, pay, exp }: Pick<Records, 'rec' | 'pay' | 'exp'>,
   today: IsoDate,
@@ -106,10 +125,15 @@ export function comingUp(
     .filter((rule) => rule.active)
     .flatMap((rule) => {
       const ref = { collection: 'rec', id: rule.id } as const;
-      return [...datesAhead(rule, today, until)].map((date) =>
-        rule.kind === 'pay'
-          ? comingPaycheck(date, rule.t, ref, expectedPay(rule, pay))
-          : comingExpense(date, rule.t, ref),
+      const dates = [...datesAhead(rule, today, until)];
+      if (rule.kind === 'pay') {
+        return dates.map((date) => comingPaycheck(date, rule.t, ref, expectedPay(rule, pay)));
+      }
+      const expected = expectedBill(rule, exp);
+      return dates.map((date) =>
+        date > today
+          ? comingExpense(date, rule.t, ref, expected)
+          : { ...comingExpense(today, rule.t, ref, expected), due: date },
       );
     });
   const datedAhead = [
@@ -143,7 +167,7 @@ export function outlookFor(coming: Coming[], accountId: string, balance: number)
   for (const [date, items] of groupBy(coming, (item) => item.date)) {
     left = roundCents(left + sumBy(items, moveOf));
     leftWithoutGuesses = roundCents(
-      leftWithoutGuesses + sumBy(items, (item) => (item.estimated ? 0 : moveOf(item))),
+      leftWithoutGuesses + sumBy(items, (item) => (item.estimated && item.kind === 'pay' ? 0 : moveOf(item))),
     );
     if (!items.some((item) => moveOf(item) < 0)) {
       continue;

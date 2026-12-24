@@ -20,7 +20,8 @@ function summaryOf(coming: Coming[]) {
   if (!bills.length) {
     return `No bills in the next ${range.days} days.`;
   }
-  const total = money(sumBy(bills, (b) => b.amount ?? 0));
+  const about = bills.some((b) => b.estimated) ? 'about ' : '';
+  const total = about + money(sumBy(bills, (b) => b.amount ?? 0));
   return `${bills.length} ${plural(bills.length, 'bill')} in the next ${range.days} days, ${total} in all.`;
 }
 
@@ -55,8 +56,12 @@ function detailsOf(item: Coming) {
       .filter(Boolean)
       .join(' + ');
   const [from, to] = [names(false), names(true)];
+  const unknown = 'amount not known, so not counted';
   if (item.kind === 'pay') {
-    return [to && `to ${to}`, item.amount == null && 'amount not known, so not counted'];
+    return [to && `to ${to}`, item.amount == null && unknown];
+  }
+  if (item.amount == null) {
+    return [categoryInfo(item.kind).name, unknown];
   }
   return [
     categoryInfo(item.kind).name,
@@ -65,7 +70,8 @@ function detailsOf(item: Coming) {
   ];
 }
 function rowHtml(item: Coming) {
-  const details = [shortDate(item.date), ...detailsOf(item)].filter(Boolean).join(' · ');
+  const when = item.due ? `${shortDate(item.due)}, waiting for the amount` : shortDate(item.date);
+  const details = [when, ...detailsOf(item)].filter(Boolean).join(' · ');
   return `<div class="rc" data-ed="${refTo(item.ref.collection, item.ref)}"><span><b>${esc(item.name)}</b><small>${esc(details)}</small></span><span class="num${item.kind === 'pay' ? ' in' : ''}">${amountOf(item)}</span></div>`;
 }
 

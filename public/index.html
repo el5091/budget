@@ -82,7 +82,8 @@
       <div data-v="overview">
         <section class="band" id="flow">
           <div class="wrap">
-            <div id="pdc" hidden></div>
+            <div class="ask" id="pdc" hidden></div>
+            <div class="ask" id="blc" hidden></div>
             <div id="chk" hidden>
               <div class="hd">
                 <div>
@@ -580,7 +581,10 @@
             aria-autocomplete="list"
             placeholder="Rent, groceries, Roth IRA…"
         /></label>
-        <label>Amount<input id="e-amt" data-num="2" inputmode="decimal" placeholder="0.00" /></label>
+        <label
+          ><span id="e-aml">Amount</span
+          ><input id="e-amt" data-num="2" inputmode="decimal" placeholder="0.00"
+        /></label>
         <label>Bucket<select id="e-cat"></select></label>
         <label>Category<select id="e-sub"></select></label>
         <label
@@ -592,6 +596,9 @@
           ><select id="e-to"></select
         ></label>
         <label id="e-repw">Repeats<select id="e-rep"></select></label>
+        <label class="ck full" id="e-rx" hidden
+          ><input type="checkbox" id="e-vary" />The amount varies — ask me each time</label
+        >
         <label class="ck full"
           ><input type="checkbox" id="e-back" />This is a refund: the money came back</label
         >

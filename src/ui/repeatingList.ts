@@ -23,7 +23,7 @@ function describe(rule: Repeating) {
   const { desc, amt, cat, from, to } = rule.t;
   return {
     name: desc,
-    amount: money(amt),
+    amount: rule.vary ? 'Varies' : money(amt),
     kind: categoryInfo(cat).name,
     from: accountName(from),
     to: accountName(to),
@@ -38,7 +38,7 @@ function whenText(rule: Repeating) {
     return '';
   }
   const arrives = paydayFor(rule, scheduled);
-  const isWaiting = rule.kind === 'pay' && rule.vary && arrives <= clock.today;
+  const isWaiting = rule.vary && arrives <= clock.today;
   return isWaiting ? 'waiting on Overview' : `next ${shortDate(arrives)}`;
 }
 function rowHtml(rule: Repeating) {

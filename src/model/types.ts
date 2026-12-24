@@ -85,12 +85,12 @@ interface RepeatingBase extends Saved {
   /** Last date already logged or skipped. */
   last?: IsoDate;
   active: boolean;
+  /** The amount differs each time, so Overview asks instead of logging it. */
+  vary?: boolean;
 }
 export interface RepeatingPaycheck extends RepeatingBase {
   kind: 'pay';
   t: PaycheckTemplate;
-  /** The amount differs each time, so Overview asks instead of logging it. */
-  vary?: boolean;
   /** Paid on the business day before a weekend or bank holiday. */
   adj?: boolean;
 }

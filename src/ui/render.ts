@@ -11,6 +11,7 @@ import { drawExpenses, drawPaychecks } from './activity.ts';
 import { drawAddForms, followNewDay } from './addForms.ts';
 import { drawStockForm } from './addStock.ts';
 import { drawBackupStatus } from './backup.ts';
+import { drawBillCard } from './billCard.ts';
 import { drawBreakdown } from './breakdown.ts';
 import { drawChecklist } from './checklist.ts';
 import { drawDeviceUnlock } from './deviceUnlock.ts';
@@ -59,6 +60,7 @@ export function render() {
   drawIous();
   drawRepeating();
   drawPaydayCard();
+  drawBillCard();
   drawInvestments();
   drawOverview(month);
   drawUpcoming();

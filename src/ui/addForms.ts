@@ -86,11 +86,19 @@ function drawSubcategory() {
   fillSubcategorySelect(select, bucket, isKept ? select.value : guess);
 }
 
+/** A bill that varies is asked about each time, so its amount is optional. */
+const isAskedEachTime = () => !$('#e-rx').hidden && $input('#e-vary').checked;
+function drawRepeat() {
+  $('#e-rx').hidden = isRefundTicked() || !$select('#e-rep').value;
+  $('#e-aml').textContent = isAskedEachTime() ? 'Amount (optional)' : 'Amount';
+}
+
 const isRefundTicked = () => $input('#e-back').checked;
 function drawRefund() {
   const isBack = isRefundTicked();
   $('#e-frl').textContent = isBack ? 'Paid back to' : 'Paid from';
   $('#e-repw').hidden = isBack;
+  drawRepeat();
   $('#e-go').textContent = isBack ? 'Add refund' : 'Add expense';
   drawDestination();
 }
@@ -239,7 +247,7 @@ function resetExpenseForm({ keepsDate }: { keepsDate: boolean }) {
   byHand.clear();
   hasChosenBucket = hasChosenSubcategory = false;
   destinationFor = '';
-  $input('#e-back').checked = false;
+  $input('#e-back').checked = $input('#e-vary').checked = false;
   drawRefund();
   drawSubcategory();
   drawLine();
@@ -256,8 +264,9 @@ async function addExpense() {
     from: $select('#e-from').value,
     to: $('#e-tow').hidden ? '' : $select('#e-to').value,
   };
-  if (!template.desc || !(size > 0)) {
-    return showAddError('Add a description and an amount');
+  const vary = isAskedEachTime();
+  if (!template.desc || !(size > 0 || (vary && size === 0))) {
+    return showAddError(vary ? 'Add a description' : 'Add a description and an amount');
   }
   const date = $input('#e-date').value || clock.today;
   const repeats = isBack ? '' : ($select('#e-rep').value as Frequency | '');
@@ -265,7 +274,7 @@ async function addExpense() {
   showAddError('');
   resetExpenseForm({ keepsDate: !textOf('#e-quick') });
   if (repeats) {
-    const next = await addRepeating(repeats, date, { kind: 'exp', t: template });
+    const next = await addRepeating(repeats, date, { kind: 'exp', t: template, ...(vary ? { vary } : {}) });
     toast(`${template.desc} ${repeatNote(repeats, next)}`);
   } else {
     void saveRecord('exp', { id: newId(), date, ...template });
@@ -454,6 +463,8 @@ export function initAddForms() {
     $(PAY_BOXES[name]).addEventListener('input', () => onPayInput(name));
   }
   $('#p-last').addEventListener('click', copyLastPaycheck);
+  $('#e-rep').addEventListener('change', drawRepeat);
+  $('#e-vary').addEventListener('change', drawRepeat);
   $('#p-plan').addEventListener('change', drawPaycheckHint);
   $('#p-rep').addEventListener('change', () => {
     $('#p-rx').hidden = !$select('#p-rep').value;

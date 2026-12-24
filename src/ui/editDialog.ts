@@ -90,7 +90,7 @@ const FIELDS = {
   bal: { label: 'Balance right now', control: 'money' },
   freq: { label: 'Repeats', control: 'frequency' },
   next: { label: 'Next date', control: 'date' },
-  vary: { label: 'The amount varies — ask me each payday', control: 'check' },
+  vary: { label: 'The amount varies — ask me each time', control: 'check' },
   adj: { label: 'Paid a day early before weekends and bank holidays', control: 'check' },
   active: { label: 'Active — keep logging this', control: 'check' },
   sh: { label: 'Shares', control: 'precise' },
@@ -342,16 +342,22 @@ const scheduleValues = (rule: Repeating) => ({ freq: rule.freq, active: rule.act
 
 const repeatingExpense: Editor<Repeating> = {
   title: () => 'Edit repeating entry',
-  fields: ['desc', 'amt', 'cat', 'sub', 'from', 'to', 'freq', 'next', 'active'],
+  fields: ['desc', 'amt', 'cat', 'sub', 'from', 'to', 'freq', 'next', 'vary', 'active'],
   setUp: followBucket,
-  values: (r) => ({ ...r.t, ...scheduleValues(r) }),
+  values: (r) => ({
+    ...r.t,
+    ...(r.kind === 'exp' ? { amt: r.t.amt || '' } : {}),
+    ...scheduleValues(r),
+    vary: r.vary,
+  }),
   note: () => RULE_NOTE,
   read(old) {
     const fields = readExpenseFields();
-    if (old.kind !== 'exp' || !fields.desc || !(fields.amt > 0)) {
+    const vary = checked('vary');
+    if (old.kind !== 'exp' || !fields.desc || !(fields.amt > 0 || (vary && fields.amt === 0))) {
       return NEEDS_AMOUNT;
     }
-    return { ...readSchedule(old), t: replaceSubcategory({ ...old.t, ...fields }) };
+    return { ...readSchedule(old), vary, t: replaceSubcategory({ ...old.t, ...fields }) };
   },
 };
 const repeatingPaycheck: Editor<Repeating> = {

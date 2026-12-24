@@ -33,6 +33,7 @@ let isRepeatPreset = false;
 function presetRepeat(freq: Frequency | undefined) {
   if (freq || isRepeatPreset) {
     $select('#e-rep').value = freq ?? '';
+    $('#e-rep').dispatchEvent(new Event('change'));
     if ($input('#e-back').checked) {
       $input('#e-back').click(); // a refund cannot repeat
     }

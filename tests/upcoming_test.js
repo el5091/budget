@@ -53,6 +53,18 @@ eq('varies: only its own paychecks', only({ rec: [vary], pay: [logged('2026-12-0
 eq('varies: no amount known', only({ rec: [pay('Job', '2027-01-01', 0, { vary: true })] }), [null, true]);
 eq('fixed is not an estimate', only({ rec: [pay('Job', '2027-01-01', 900)] }), [900, false]);
 
+// bills that vary
+const power = bill('Power', '2027-01-01', 80, { vary: true });
+const paid = (date, amt, rec = 'Power') => ({ id: date, date, desc: 'Power', amt, cat: 'needs', from: 'chk', to: '', rec });
+eq('bill varies: the typical amount', only({ rec: [power] }), [80, true]);
+eq('bill varies: highest of the last three', only({ rec: [power], exp: [paid('2026-09-01', 300), paid('2026-10-01', 90), paid('2026-11-01', 120), paid('2026-12-01', 95)] }), [120, true]);
+eq('bill varies: only its own', only({ rec: [power], exp: [paid('2026-12-01', 500, 'Water')] }), [80, true]);
+eq('bill varies: nothing known', only({ rec: [bill('Power', '2027-01-01', 0, { vary: true })] }), [null, true]);
+const late = bill('Power', '2026-11-20', 80, { vary: true });
+eq('unanswered bills count as leaving today', list({ rec: [late] }).map((c) => [c.date, c.due]), [[TODAY, '2026-11-20'], [TODAY, '2026-12-20']]);
+eq('answered ones do not', list({ rec: [{ ...late, last: '2026-12-20' }] }), []);
+eq('paused ones do not', list({ rec: [{ ...late, active: false }] }), []);
+
 // how low an account gets
 const look = (records, balance, id = 'chk', days = 14) => outlookFor(list(records, days), id, balance);
 eq('nothing goes out', look({ rec: [pay('Job', '2027-01-01', 9)] }, 100), null);
@@ -62,6 +74,8 @@ eq('cents do not drift', look({ rec: [bill('A', '2027-01-01', 0.1), bill('B', '2
 eq('short', look({ rec: [bill('Rent', '2027-01-01', 160), bill('Phone', '2027-01-03', 20)] }, 100), { lowest: -80, lowestOn: '2027-01-03', shortOn: '2027-01-01', needsPay: false });
 eq('pay the same day covers it', look({ rec: [bill('Rent', '2027-01-01', 160), pay('Job', '2027-01-01', 200)] }, 100), { lowest: 140, lowestOn: '2027-01-01', shortOn: null, needsPay: false });
 eq('pay the day after is too late', look({ rec: [bill('Rent', '2027-01-01', 160), pay('Job', '2027-01-02', 200)] }, 100).shortOn, '2027-01-01');
+eq('a guessed bill still counts', look({ rec: [power] }, 100), { lowest: 20, lowestOn: '2027-01-01', shortOn: null, needsPay: false });
+eq('an unknown bill moves nothing', look({ rec: [bill('Power', '2027-01-01', 0, { vary: true })] }, 100), null);
 eq('relies on pay that varies', look({ rec: [bill('Rent', '2027-01-01', 160), vary] }, 100), { lowest: 1440, lowestOn: '2027-01-01', shortOn: null, needsPay: true });
 eq('does not rely on it', look({ rec: [bill('Rent', '2027-01-01', 60), vary] }, 100).needsPay, false);
 eq('unknown pay counts as nothing', look({ rec: [bill('Rent', '2027-01-01', 160), pay('Job', '2027-01-01', 0, { vary: true })] }, 100).lowest, -60);

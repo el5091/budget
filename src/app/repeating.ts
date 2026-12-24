@@ -12,7 +12,6 @@ import type {
   Paycheck,
   PaycheckTemplate,
   Repeating,
-  RepeatingPaycheck,
 } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
 import { findRecord, isLoaded, records, saveRecord } from '../state/records.ts';
@@ -24,8 +23,10 @@ const MAX_COUNTED = 60;
 export const entryIdFor = (rule: Pick<Repeating, 'id'>, scheduled: IsoDate) =>
   `r${rule.id}_${compactDate(scheduled)}`;
 
-const isAskedFor = (rule: Repeating): rule is RepeatingPaycheck =>
-  rule.kind === 'pay' && rule.vary === true && rule.active;
+const isAskedFor = (rule: Repeating) => rule.vary === true && rule.active;
+type RuleOf<K extends Repeating['kind']> = Extract<Repeating, { kind: K }>;
+const askedFor = <K extends Repeating['kind']>(kind: K) =>
+  records.rec.filter((rule): rule is RuleOf<K> => rule.kind === kind && isAskedFor(rule));
 
 /** Dates that have come but are not handled yet, oldest first. */
 function* dueDates(rule: Repeating) {
@@ -45,17 +46,16 @@ function countUpTo(dates: Iterable<IsoDate>, limit: number) {
   return count;
 }
 
-/** Paychecks that vary are never logged alone: Overview asks once the day comes, oldest first. */
-export const duePaychecks = () =>
-  records.rec
-    .filter(isAskedFor)
+/** What varies is never logged alone: Overview asks once the day comes, oldest first. */
+export const waitingFor = <K extends Repeating['kind']>(kind: K) =>
+  askedFor(kind)
     .flatMap((rule) => {
       const [scheduled] = dueDates(rule);
       return scheduled ? [{ rule, scheduled }] : [];
     })
     .sort((a, b) => a.scheduled.localeCompare(b.scheduled));
-export const countDuePaychecks = () =>
-  records.rec.filter(isAskedFor).reduce((n, rule) => n + countUpTo(dueDates(rule), MAX_COUNTED), 0);
+export const countWaiting = (kind: Repeating['kind']) =>
+  askedFor(kind).reduce((n, rule) => n + countUpTo(dueDates(rule), MAX_COUNTED), 0);
 
 const paycheckFrom = (template: PaycheckTemplate): PaycheckTemplate => ({
   ...template,
@@ -104,7 +104,8 @@ export async function logRepeating() {
 }
 
 type NewRule =
-  { kind: 'exp'; t: ExpenseTemplate } | { kind: 'pay'; t: PaycheckTemplate; vary?: boolean; adj?: boolean };
+  | { kind: 'exp'; t: ExpenseTemplate; vary?: boolean }
+  | { kind: 'pay'; t: PaycheckTemplate; vary?: boolean; adj?: boolean };
 
 /** Starts a repeating entry and returns when it comes next. */
 export async function addRepeating(freq: Frequency, start: IsoDate, details: NewRule) {
@@ -113,6 +114,9 @@ export async function addRepeating(freq: Frequency, start: IsoDate, details: New
     // the check just entered counts as typed; the rule covers the ones after it
     const paycheck = { ...paycheckFrom(rule.t), id: entryIdFor(rule, start), date: start, rec: rule.id };
     await saveRecord('pay', paycheck);
+    rule.last = start;
+  } else if (rule.kind === 'exp' && rule.vary && rule.t.amt > 0 && start <= clock.today) {
+    await saveRecord('exp', { ...rule.t, id: entryIdFor(rule, start), date: start, rec: rule.id });
     rule.last = start;
   }
   await saveRecord('rec', rule);

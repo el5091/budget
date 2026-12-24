@@ -1,5 +1,5 @@
 /* Asks how much came in when a paycheck that varies is due. */
-import { countDuePaychecks, duePaychecks, entryIdFor } from '../app/repeating.ts';
+import { countWaiting, entryIdFor, waitingFor } from '../app/repeating.ts';
 import { shortDate } from '../lib/dates.ts';
 import { $, $button, $input, $select, esc } from '../lib/dom.ts';
 import { numberOf } from '../lib/forms.ts';
@@ -30,7 +30,7 @@ function clear() {
 
 export function drawPaydayCard() {
   const card = $('#pdc');
-  const [due] = session.key && isLoaded() ? duePaychecks() : [];
+  const [due] = session.key && isLoaded() ? waitingFor('pay') : [];
   card.hidden = !due;
   if (!due) {
     if (drawnFor) {
@@ -46,7 +46,7 @@ export function drawPaydayCard() {
   }
   drawnFor = key;
   const arrived = paydayFor(rule, scheduled);
-  const more = countDuePaychecks() - 1;
+  const more = countWaiting('pay') - 1;
   const moved =
     arrived === scheduled
       ? ''
