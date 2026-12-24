@@ -55,9 +55,28 @@
   background: var(--bg);
   border-radius: 14px;
   padding: 18px;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
-  align-content: start;
+}
+.cm {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--mute);
+}
+.cm b {
+  display: block;
+  text-align: right;
+  font-weight: 600;
+  color: var(--ink);
+}
+.cm .up {
+  color: var(--ok);
 }
 .card .num {
   font-size: 34px;

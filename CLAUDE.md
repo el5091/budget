@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (726 checks, see Testing)
+- [x] App complete and tested (729 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -66,7 +66,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 
 ## Features (all tested)
 
-- **Monthly flow (Sankey):** gross pay → taxes and take-home → Needs, Wants, Savings, Investments, plus Unassigned, or "From balances" when overspent. Ghost placeholder when the month is empty.
+- **Monthly flow (Sankey):** gross pay → taxes and take-home → Needs, Wants, Savings, Investments, plus Unassigned, or "From balances" when overspent. Banks stay out of it (buckets are paid from any account); when pay went to more than one, `#skb` under it says how much each got. Ghost placeholder when the month is empty.
 - **KPIs:** net worth (assets − debts, with both shown under it when there are debts), take-home, spent, left to assign, saved+invested %.
 - **Log it** (dark panel, tabs):
   - Expense: auto-sorted by keyword rules and by past entries with the same description, which also fill in amount and account.
@@ -143,7 +143,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - **Fonts:** Sofia Sans Condensed 800 for numbers and headings; Instrument Sans for body text.
 - **Colors:**
   - Base: white/black with vermilion `#ff4a1c`. Dark theme base: `#120d0b`.
-  - Bucket colors: needs = ink, wants = vermilion, savings = grey, invest = light vermilion.
+  - Bucket colors: needs blue, wants vermilion, savings green, invest violet; take-home teal, taxes amber, deductions pink. Tokens in `base.css`, the same in every chart and account.
   - Debts show as a vermilion outline swatch.
 - **Selected toggles are inverted** (ink on light, light on dark). **Vermilion is only for** main actions (Add, Save, Unlock), warnings, overspending and debts.
 - **Always-dark panels** (Log it, lock screen, toast) use `--dk` set per theme with plain values. Do **not** use `light-dark()` inside an element that sets `color-scheme: dark`, or it resolves wrong in light mode.
@@ -167,7 +167,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `arithmetic_test.js` (52): the sum parser.
 - `bank_test.js` (58): bank file layouts (made up after common banks), shop names, duplicates.
 - `import_test.py` (41): importing by hand: review, balances, undo, lock, phone sizes, 1000 rows.
-- `numbers_test.py` (45): sums in boxes by mouse, keyboard and touch, the paycheck form, deductions, emptied targets.
+- `numbers_test.py` (48): sums in boxes by mouse, keyboard and touch, the paycheck form, deductions, emptied targets.
 - `onboarding_test.py` (45): setup, tour and checklist at phone size, including locking halfway through.
 - `security_test.py` (56): forged, swapped and malformed records, missing key record, passphrase change across devices, password rules.
 - `paycheck_test.py` (40): splits, varying amounts, the payday card and early paydays, on a pretend clock.

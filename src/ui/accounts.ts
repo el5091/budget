@@ -1,3 +1,4 @@
+import { monthName, monthOf } from '../lib/dates.ts';
 import { $, accountOptions, esc, setHtml } from '../lib/dom.ts';
 import { balanceWhole, money, moneyWhole } from '../lib/format.ts';
 import { sumBy, wholePercents } from '../lib/numbers.ts';
@@ -11,7 +12,7 @@ import {
 import { accountFlow, balanceOf, netWorth } from '../model/balances.ts';
 import { sharesValue } from '../model/holdings.ts';
 import type { Account } from '../model/types.ts';
-import { inViewedMonth } from '../state/clock.ts';
+import { clock, inViewedMonth } from '../state/clock.ts';
 import { records } from '../state/records.ts';
 
 type AccountWithBalance = Account & { balance: number };
@@ -67,22 +68,28 @@ function drawBars(accounts: AccountWithBalance[]) {
     .join('');
 }
 
+/** What moved in the month on screen. Money that helps is green: coming in, or paying off a debt. */
+function monthHtml(account: Account) {
+  const { in: received, out } = accountFlow(account.id, inViewedMonth);
+  const owed = isLiability(account);
+  const moves = [
+    received > 0 && `<b class="up">${owed ? '−' : '+'}${moneyWhole(received)} ${owed ? 'paid' : 'in'}</b>`,
+    out > 0 && `<b>${owed ? '+' : '−'}${moneyWhole(out)} ${owed ? 'charged' : 'out'}</b>`,
+  ].filter(Boolean);
+  const label = clock.month === monthOf(clock.today) ? 'This month' : monthName(clock.month);
+  return `<div class="cm"><span>${label}</span><span>${moves.join('') || 'No change'}</span></div>`;
+}
 function cardHtml(account: AccountWithBalance) {
   const { id, type, name, balance } = account;
   const owed = isLiability(account);
-  const flow = accountFlow(id, inViewedMonth);
   const isBad = owed ? balance > 0 : balance < 0;
   const shares = sharesValue(id);
-  const month = owed
-    ? `+${moneyWhole(flow.out)} charged · −${moneyWhole(flow.in)} paid`
-    : `+${moneyWhole(flow.in)} in · −${moneyWhole(flow.out)} out`;
-  const note = (text: string) => `<p class="mute" style="font-size:14px">${text}</p>`;
   return `<div class="card">
     <div class="row"><span class="chip">${accountSwatch(type)}${accountType(type).name}</span><button data-ed="acct:${esc(id)}">Edit</button></div>
     <b>${esc(name)}</b>${owed ? '<span class="mute" style="font-size:13px;margin-bottom:-6px">Owed</span>' : ''}
     <p class="num${isBad ? ' neg' : ''}">${money(balance)}</p>
-    ${note(`This month: ${month}`)}
-    ${shares > 0 ? note(`Shares ${moneyWhole(shares)} · Cash ${moneyWhole(balance - shares)}`) : ''}
+    ${shares > 0 ? `<p class="mute" style="font-size:14px">Shares ${moneyWhole(shares)} · Cash ${moneyWhole(balance - shares)}</p>` : ''}
+    ${monthHtml(account)}
   </div>`;
 }
 

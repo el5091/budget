@@ -49,6 +49,13 @@
   --v: #ff4a1c;
   --vt: light-dark(#ffb39c, #9a3a22);
   --g: light-dark(#a9a6a4, #6f6660);
+  /* one color per kind of money, the same in every chart */
+  --needs: light-dark(#2f6fde, #6a9df5);
+  --savings: light-dark(#17936a, #43c08f);
+  --invest: light-dark(#8450d6, #ab8af0);
+  --net: light-dark(#0b8ea3, #3dbdcc);
+  --tax: light-dark(#c98500, #e3ae45);
+  --ded: light-dark(#c14a86, #e283b0);
   --ok: light-dark(#0a7a46, #4cd68f);
 }
 @media (prefers-color-scheme: dark) {

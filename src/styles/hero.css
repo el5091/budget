@@ -33,6 +33,20 @@
   display: block;
   overflow: visible;
 }
+#skb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--mute);
+}
+#skb:empty {
+  display: none;
+}
+#skb b {
+  color: var(--ink);
+}
 .sk-n {
   font:
     600 13px 'Instrument Sans',

@@ -83,7 +83,7 @@ function drawSpending(months: TrendPoint[]) {
       return `<rect x="${x - barWidth / 2}" y="${top}" width="${barWidth}" height="${Math.max(1, height - 1)}" fill="${b.color}" data-tip="${monthName(m.month)} ${b.name}: ${moneyWhole(amount)}"/>`;
     });
     const income = m.net
-      ? `<circle cx="${x}" cy="${chart.y(m.net, scale)}" r="5" fill="var(--bg)" stroke="var(--ink)" stroke-width="2.5" data-tip="Take-home ${moneyWhole(m.net)}"/>`
+      ? `<circle cx="${x}" cy="${chart.y(m.net, scale)}" r="5" fill="var(--bg)" stroke="var(--net)" stroke-width="2.5" data-tip="Take-home ${moneyWhole(m.net)}"/>`
       : '';
     return blocks.join('') + income + chart.label(x, labelFor(months, i));
   });

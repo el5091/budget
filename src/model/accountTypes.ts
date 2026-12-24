@@ -12,8 +12,8 @@ interface AccountTypeInfo {
 /** Every kind of account, in the order the Accounts tab lists them. */
 export const ACCOUNT_TYPES: AccountTypeInfo[] = [
   { key: 'checking', name: 'Checking', color: 'var(--ink)' },
-  { key: 'savings', name: 'Savings', color: 'var(--g)' },
-  { key: 'invest', name: 'Investment', color: 'var(--v)' },
+  { key: 'savings', name: 'Savings', color: 'var(--savings)' },
+  { key: 'invest', name: 'Investment', color: 'var(--invest)' },
   { key: 'cash', name: 'Cash', color: 'var(--vt)' },
   { key: 'other', name: 'Other', color: 'var(--mute)' },
   { key: 'credit', name: 'Credit card', color: 'var(--v)', owed: true },

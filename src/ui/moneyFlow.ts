@@ -1,11 +1,12 @@
 /* The flow chart on Overview: gross pay to taxes and take-home, and from there into the buckets. */
-import { $ } from '../lib/dom.ts';
+import { $, esc, setHtml } from '../lib/dom.ts';
 import { moneyWhole } from '../lib/format.ts';
 import { sumBy } from '../lib/numbers.ts';
 import { viewedMonthStats } from '../model/balances.ts';
 import type { MonthStats } from '../model/balances.ts';
 import { BUCKETS, perBucket } from '../model/buckets.ts';
-import { isLoaded } from '../state/records.ts';
+import { amountPaidTo } from '../model/paychecks.ts';
+import { isLoaded, records } from '../state/records.ts';
 
 const GAP = 24;
 const NODE_WIDTH = 12;
@@ -51,9 +52,9 @@ function buildFlow(stats: MonthStats) {
   const unassigned = Math.max(0, stats.net - stats.spent);
   const nodes: FlowNode[] = [
     { id: 'gross', column: 0, value: stats.gross, name: 'Gross pay', fill: 'var(--ink)' },
-    { id: 'tax', column: 1, value: stats.tax, name: 'Taxes', fill: HATCH, linkFill: 'var(--g)' },
-    { id: 'ded', column: 1, value: stats.ded, name: 'Deductions', fill: 'var(--g)' },
-    { id: 'net', column: 1, value: stats.net, name: 'Take-home', fill: 'var(--ink)' },
+    { id: 'tax', column: 1, value: stats.tax, name: 'Taxes', fill: HATCH, linkFill: 'var(--tax)' },
+    { id: 'ded', column: 1, value: stats.ded, name: 'Deductions', fill: 'var(--ded)' },
+    { id: 'net', column: 1, value: stats.net, name: 'Take-home', fill: 'var(--net)' },
     { id: 'balances', column: 1, value: fromBalances, name: 'From balances', fill: 'var(--v)' },
     ...BUCKETS.map((b) => ({
       id: b.key,
@@ -62,7 +63,15 @@ function buildFlow(stats: MonthStats) {
       name: b.name,
       fill: b.color,
     })),
-    { id: 'rest', column: 2, value: unassigned, name: 'Unassigned', fill: 'var(--line)', outline: true },
+    {
+      id: 'rest',
+      column: 2,
+      value: unassigned,
+      name: 'Unassigned',
+      fill: 'var(--line)',
+      linkFill: 'var(--line)',
+      outline: true,
+    },
   ];
   const links: Link[] = [
     { from: 'gross', to: 'tax', value: stats.tax },
@@ -85,6 +94,21 @@ function buildFlow(stats: MonthStats) {
   return { nodes: nodes.filter(isVisible), links: links.filter(isVisible) };
 }
 
+/** Which accounts the month's take-home was paid into; nothing to say when it is only one. */
+function drawLanded() {
+  const { paychecks, net } = viewedMonthStats();
+  const landed = records.acct
+    .map((a) => ({ name: a.name, amount: sumBy(paychecks, (p) => amountPaidTo(p, a.id)) }))
+    .filter((a) => a.amount > SMALLEST)
+    .sort((a, b) => b.amount - a.amount);
+  const untracked = net - sumBy(landed, (a) => a.amount);
+  if (landed.length && untracked > SMALLEST) {
+    landed.push({ name: 'Not tracked', amount: untracked });
+  }
+  const parts = landed.map((a) => `<span>${esc(a.name)} <b>${moneyWhole(a.amount)}</b></span>`);
+  setHtml($('#skb'), parts.length > 1 ? `<span>Take-home went to</span>${parts.join('')}` : '');
+}
+
 export function drawMoneyFlow() {
   const svg = $<SVGSVGElement>('#sk');
   const note = $('#ske');
@@ -99,6 +123,8 @@ export function drawMoneyFlow() {
     : isLoaded()
       ? 'Log a paycheck or expense to see where this month’s money goes.'
       : 'Loading…';
+
+  drawLanded();
 
   const { nodes, links } = buildFlow(isEmpty ? EXAMPLE : month);
   const columns = [0, 1, 2].map((c) => nodes.filter((n) => n.column === c)).filter((c) => c.length);
@@ -125,14 +151,21 @@ export function drawMoneyFlow() {
       y += size + GAP;
     }
   }
-  const ribbons = links.map((link) => ribbon(link, placed, scale, isEmpty));
+  const ribbons = links.map((link, i) => ribbon(link, placed, scale, isEmpty, `fl${i}`));
   const bars = [...placed.values()].map((node) => bar(node, isEmpty));
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   svg.style.height = `${height}px`;
-  svg.innerHTML = `<defs><pattern id="hat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--g)"/><rect width="2.5" height="6" fill="var(--bg)"/></pattern></defs>${ribbons.join('')}${bars.join('')}`;
+  svg.innerHTML = `<defs><pattern id="hat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--tax)"/><rect width="2.5" height="6" fill="var(--bg)"/></pattern></defs>${ribbons.join('')}${bars.join('')}`;
 }
 
-function ribbon({ from, to, value }: Link, nodes: Map<string, Placed>, scale: number, isExample: boolean) {
+/** A band that fades from the color it leaves to the color it reaches. */
+function ribbon(
+  { from, to, value }: Link,
+  nodes: Map<string, Placed>,
+  scale: number,
+  isExample: boolean,
+  gradientId: string,
+) {
   const source = nodes.get(from);
   const target = nodes.get(to);
   if (!source || !target) {
@@ -146,16 +179,19 @@ function ribbon({ from, to, value }: Link, nodes: Map<string, Placed>, scale: nu
   const x0 = source.x + NODE_WIDTH;
   const x1 = target.x;
   const middle = (x0 + x1) / 2;
-  const fill = isExample ? 'var(--line)' : (target.linkFill ?? target.fill);
-  const opacity = isExample ? 0.6 : target.outline ? 0.9 : 0.3;
-  return `<path d="M${x0},${y0}C${middle},${y0} ${middle},${y1} ${x1},${y1}L${x1},${y1 + thickness}C${middle},${y1 + thickness} ${middle},${y0 + thickness} ${x0},${y0 + thickness}Z" fill="${fill}" opacity="${opacity}"/>`;
+  const gradient = isExample
+    ? ''
+    : `<linearGradient id="${gradientId}" gradientUnits="userSpaceOnUse" x1="${x0}" x2="${x1}" y1="0" y2="0"><stop stop-color="${source.fill}"/><stop offset="1" stop-color="${target.linkFill ?? target.fill}"/></linearGradient>`;
+  const fill = isExample ? 'var(--line)' : `url(#${gradientId})`;
+  const opacity = isExample ? 0.6 : 0.42;
+  return `${gradient}<path d="M${x0},${y0}C${middle},${y0} ${middle},${y1} ${x1},${y1}L${x1},${y1 + thickness}C${middle},${y1 + thickness} ${middle},${y0 + thickness} ${x0},${y0 + thickness}Z" fill="${fill}" opacity="${opacity}"/>`;
 }
 function bar(node: Placed, isExample: boolean) {
   const shape = `<rect x="${node.x}" y="${node.y}" width="${NODE_WIDTH}" height="${node.height}" rx="2"`;
   if (isExample) {
     return `${shape} fill="var(--line)"/>`;
   }
-  const outline = node.outline ? ' stroke="var(--g)" stroke-dasharray="3 3"' : '';
+  const outline = node.outline ? ' stroke="var(--net)" stroke-dasharray="3 3"' : '';
   const x = node.x + NODE_WIDTH + 8;
   const middle = node.y + node.height / 2;
   return `${shape} fill="${node.fill}"${outline}/><text x="${x}" y="${middle - 3}" class="sk-n">${node.name}</text><text x="${x}" y="${middle + 14}" class="sk-v">${moneyWhole(node.value)}</text>`;
