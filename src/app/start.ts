@@ -1,5 +1,5 @@
 import { withTimeout } from '../lib/async.ts';
-import { readLocalJson, writeLocal } from '../lib/deviceStorage.ts';
+import { readLocal, readLocalJson, removeLocal, writeLocal } from '../lib/deviceStorage.ts';
 import { $ } from '../lib/dom.ts';
 import { COLLECTIONS } from '../model/validate.ts';
 import type { KeyRecord, Sealed } from '../security/crypto.ts';
@@ -12,10 +12,11 @@ import { openSyncStore } from '../sync/syncStore.ts';
 import { showLockScreen } from '../ui/lockScreen.ts';
 import { drawRecovery } from '../ui/recovery.ts';
 import { showSyncStatus } from '../ui/syncStatus.ts';
+import { LAST_USER } from './account.ts';
 import { readRecoveryRecord } from './recovery.ts';
 import { onKeyRecordChange } from './vault.ts';
 
-export const LAST_USER = 'bt-last-user';
+const WAS_SIGNED_OUT = 'bt-signed-out';
 const SESSION_TIMEOUT_MS = 6000;
 
 /** The server to use, or null if config.js still holds the example values. */
@@ -41,8 +42,20 @@ export async function startApp() {
   if (!session.remote) {
     return showLockScreen('config');
   }
+  session.remote.onSignedOut(() => {
+    writeLocal(WAS_SIGNED_OUT, 1);
+    location.reload();
+  });
   const user = (await signedInUser()) ?? (navigator.onLine ? null : readLocalJson<User>(LAST_USER));
-  return user ? openAccount(user) : showLockScreen('auth');
+  if (user) {
+    removeLocal(WAS_SIGNED_OUT);
+    return openAccount(user);
+  }
+  const message = readLocal(WAS_SIGNED_OUT)
+    ? 'You were signed out, usually because your password was changed. Sign in again to carry on.'
+    : undefined;
+  removeLocal(WAS_SIGNED_OUT);
+  showLockScreen('auth', message);
 }
 
 async function signedInUser() {
@@ -53,10 +66,15 @@ async function signedInUser() {
   }
 }
 
-export async function openAccount(user: User) {
+/** Shows and remembers who is signed in. */
+export function setUser(user: User) {
   session.user = user;
   writeLocal(LAST_USER, JSON.stringify(user));
   $('#who').textContent = $('#me-em').textContent = user.email || '';
+}
+
+export async function openAccount(user: User) {
+  setUser(user);
   showLockScreen('wait', 'Opening your budget…');
 
   const store = await openSyncStore(session.remote!, user.uid, showSyncStatus);

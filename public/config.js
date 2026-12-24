@@ -4,4 +4,6 @@
 window.BT_CONFIG = {
   supabaseUrl: 'https://cpuojrqilhcbiqeergga.supabase.co',
   supabaseKey: 'sb_publishable_agXjcmXyzLE6wNnfqB3MPw_JXrVzEKA',
+  // People join with an emailed invitation (README, step 9). Remove this line while you make the first account.
+  inviteOnly: true,
 };

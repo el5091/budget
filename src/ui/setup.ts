@@ -1,4 +1,5 @@
 /* First-time setup: balances, paycheck, targets. Nothing is saved until the end; locking discards the draft. */
+import { recoveryKeyDate } from '../app/recovery.ts';
 import { addDays, dayOf, parseDate } from '../lib/dates.ts';
 import { $, $dialog, $input, $select, closest, esc, find } from '../lib/dom.ts';
 import { moneyWhole } from '../lib/format.ts';
@@ -20,6 +21,7 @@ import { goTo } from './router.ts';
 import { SplitEditor } from './splitEditor.ts';
 import { stepper } from './stepper.ts';
 import { toast } from './toast.ts';
+import { offerRecovery } from './recovery.ts';
 import { startTour } from './tour.ts';
 
 interface DraftAccount {
@@ -348,13 +350,18 @@ async function finish() {
   goTo('overview');
   if (done.accounts) {
     toast('Your budget is ready');
-    if (!setupProgress().tour) {
-      setTimeout(() => {
-        if (session.key) {
-          startTour();
-        }
-      }, 500);
-    }
+    const tour = () => {
+      if (session.key && !setupProgress().tour) {
+        startTour();
+      }
+    };
+    setTimeout(() => {
+      if (session.key && !recoveryKeyDate()) {
+        offerRecovery(tour);
+      } else {
+        tour();
+      }
+    }, 500);
   }
 }
 

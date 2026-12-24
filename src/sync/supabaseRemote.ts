@@ -1,15 +1,31 @@
 /* Supabase: sign-in, plus one table of sealed rows that only their owner can read or write
    (see supabase-setup.sql). */
+import { removeLocal } from '../lib/deviceStorage.ts';
 import { PAGE_SIZE } from './remote.ts';
 import type { PriceError, Remote, StoredRow, User } from './remote.ts';
 import type { AppConfig } from '../globals.ts';
 import type { Quotes } from '../model/types.ts';
 
 export function createSupabaseRemote({ supabaseUrl, supabaseKey }: AppConfig): Remote {
+  const SESSION = 'bt-auth';
   const client = supabase.createClient(supabaseUrl, supabaseKey, {
-    auth: { persistSession: true, autoRefreshToken: true, storageKey: 'bt-auth' },
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      storageKey: SESSION,
+      detectSessionInUrl: false, // or a link could sign someone in to an account that is not theirs
+    },
   });
   let uid: string | null = null;
+  let onSignedOut = () => {};
+  client.auth.onAuthStateChange((event, session) => {
+    if (session) {
+      uid = session.user.id;
+    } else if (event === 'SIGNED_OUT' && uid) {
+      uid = null;
+      onSignedOut();
+    }
+  });
 
   const check = (error: { message?: string } | null) => {
     if (error) {
@@ -38,11 +54,43 @@ export function createSupabaseRemote({ supabaseUrl, supabaseKey }: AppConfig): R
       return data.session ? signedIn(data.user!) : { confirm: true };
     },
     async signOut() {
+      uid = null; // on purpose, so nobody needs to be told
       try {
         await client.auth.signOut({ scope: 'local' });
       } catch {
-        // offline: this device forgets the session anyway
+        // told below
       }
+      removeLocal(SESSION); // offline, or with the account gone, the library would keep it
+    },
+    onSignedOut(listener) {
+      onSignedOut = listener;
+    },
+    async sendResetCode(email) {
+      const { error } = await client.auth.resetPasswordForEmail(email);
+      check(error);
+    },
+    async useCode(email, token, purpose) {
+      const type = purpose === 'reset' ? 'recovery' : 'invite';
+      const { data, error } = await client.auth.verifyOtp({ email, token, type });
+      check(error);
+      return signedIn(data.user!);
+    },
+    async setPassword(password) {
+      const { error } = await client.auth.updateUser({ password });
+      check(error);
+    },
+    async requestEmailChange(email) {
+      const { error } = await client.auth.updateUser({ email });
+      check(error);
+    },
+    async confirmEmailChange(email, token) {
+      const { data, error } = await client.auth.verifyOtp({ email, token, type: 'email_change' });
+      check(error);
+      return data.session ? signedIn(data.session.user) : null;
+    },
+    async deleteAccount() {
+      const { error } = await client.rpc('delete_account');
+      check(error);
     },
     async upsert(rows) {
       const owned = rows.map(({ coll, id, data, deleted }) => ({ user_id: uid, coll, id, data, deleted }));

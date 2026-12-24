@@ -34,7 +34,7 @@ function addEye(input: HTMLInputElement) {
   button.innerHTML = EYE;
   input.replaceWith(box);
   box.append(input, button);
-  eyes.set(input, { button, name: input.id === 'au-p' ? 'password' : 'passphrase' });
+  eyes.set(input, { button, name: /^(au|my)-/.test(input.id) ? 'password' : 'passphrase' });
   setPasswordVisible(input, false);
   button.addEventListener('mousedown', (e) => e.preventDefault()); // keep the cursor in the box
   button.addEventListener('click', () => setPasswordVisible(input, input.type === 'password'));
@@ -42,7 +42,7 @@ function addEye(input: HTMLInputElement) {
 
 export function initPasswordToggle() {
   $$<HTMLInputElement>('input[type=password]').forEach(addEye);
-  for (const dialog of ['#cp', '#pk', '#rk', '#bk']) {
+  for (const dialog of ['#cp', '#pk', '#rk', '#bk', '#my']) {
     $(dialog).addEventListener('close', hideAllPasswords);
   }
 }

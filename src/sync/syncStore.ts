@@ -6,6 +6,10 @@ import { plural } from '../lib/format.ts';
 import { PAGE_SIZE } from './remote.ts';
 import type { Remote, SealedRow, StoredRow } from './remote.ts';
 
+const databaseFor = (uid: string) => `bt-sync-${uid}`;
+/** Removes an account's copy from this device while it is not open. */
+export const deleteLocalCopy = (uid: string) => deleteDatabase(databaseFor(uid));
+
 const STORES = { rows: 'rec', outbox: 'out', settings: 'kv' } as const;
 const LAST_PULL = 'lastPull';
 const REQUEST_TIMEOUT_MS = 20_000;
@@ -26,7 +30,7 @@ type RowListener = (data: RowData, settled: boolean) => void;
 export type SyncStore = Awaited<ReturnType<typeof openSyncStore>>;
 
 export async function openSyncStore(remote: Remote, uid: string, showStatus: (status: SyncStatus) => void) {
-  const databaseName = `bt-sync-${uid}`;
+  const databaseName = databaseFor(uid);
   const db = await openDatabase(databaseName, Object.values(STORES));
   const rows = new Map(await readAll<StoredRow>(db, STORES.rows));
   const outbox = new Map(await readAll<SealedRow>(db, STORES.outbox));
@@ -39,6 +43,7 @@ export async function openSyncStore(remote: Remote, uid: string, showStatus: (st
   const collectionListeners = new Map<string, CollectionListener>();
   const rowListeners = new Map<string, RowListener>();
   let failed = false;
+  let isFull = false;
   let flushing = false;
   let flushAgain = false;
   let pulling = false;
@@ -63,6 +68,9 @@ export async function openSyncStore(remote: Remote, uid: string, showStatus: (st
         ? `Offline · ${waiting} ${plural(waiting, 'change')} waiting`
         : 'Offline · saved on this device';
       return showStatus({ text, tone: 'err' });
+    }
+    if (isFull) {
+      return showStatus({ text: 'Not synced — your online storage is full', tone: 'err' });
     }
     if (settled && failed) {
       return showStatus({ text: 'Sync paused — retrying', tone: 'err' });
@@ -134,11 +142,12 @@ export async function openSyncStore(remote: Remote, uid: string, showStatus: (st
             onDevice(STORES.outbox, (s) => s.delete(key));
           }
         }
-        failed = false;
+        failed = isFull = false;
       }
       await pull();
-    } catch {
+    } catch (e) {
       failed = true;
+      isFull = /storage_full/.test((e as Error).message);
       setTimeout(() => void flush(), RETRY_MS);
     } finally {
       flushing = false;

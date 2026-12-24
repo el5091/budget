@@ -133,8 +133,8 @@ body.locked {
   min-height: 22px;
   accent-color: var(--v);
 }
-#lk-err,
-.lkerr {
+#lock #lk-err,
+#lock .lkerr {
   color: #ff8a6b;
   min-height: 0;
 }
@@ -150,6 +150,17 @@ body.locked {
   min-height: 44px;
   text-align: left;
   text-decoration: underline;
+}
+#lock a {
+  color: inherit;
+}
+#lock form [hidden] {
+  display: none;
+}
+.lks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
 }
 .lka {
   font-size: 14px;

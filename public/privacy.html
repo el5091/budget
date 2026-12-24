@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" type="image/png" href="icons/icon-192.png" />
+    <title>Privacy and terms · Budget tracker</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <main class="legal">
+      <h1>Privacy and terms</h1>
+      <p class="mute">
+        Budget tracker is a small, invitation-only app run by one person. Last changed December 24, 2026.
+      </p>
+
+      <h2>In short</h2>
+      <ul>
+        <li>Your budget is encrypted on your device before it is sent. We cannot read it.</li>
+        <li>There are no ads and no tracking, and nothing is sold or shared for marketing.</li>
+        <li>If you lose your passphrase and your recovery key, nobody can open your budget again.</li>
+        <li>You can delete your account, and everything in it, at any time.</li>
+      </ul>
+
+      <h2>What we can and cannot see</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>We can see</th>
+            <th>We cannot see</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Your email address</td>
+            <td>Amounts, balances and income</td>
+          </tr>
+          <tr>
+            <td>How many entries you have of each kind, and when they changed</td>
+            <td>What an entry says: shops, people, accounts, notes</td>
+          </tr>
+          <tr>
+            <td>When you signed in, and your internet address</td>
+            <td>Your passphrase or recovery key</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        Your account password is sent when you sign in and stored only in a scrambled form. Your passphrase
+        and recovery key never leave your device.
+      </p>
+      <p>
+        One honest limit: the app is a web page, so you trust us to send your browser the app we say we send.
+        Its code is public, so anyone can check it.
+      </p>
+
+      <h2>Who else is involved</h2>
+      <ul>
+        <li><b>Supabase</b> stores your email and the encrypted entries, and runs the sign-in.</li>
+        <li>
+          <b>The web host</b> sends the app to your browser, so it sees your internet address, but none of
+          your data.
+        </li>
+        <li><b>An email service</b> sends you codes, so it sees your email address.</li>
+        <li>
+          <b>Finnhub</b> supplies share prices if that is turned on. It is sent ticker symbols from our
+          server, never who asked or how much they own.
+        </li>
+      </ul>
+
+      <h2>What is kept on your device</h2>
+      <p>
+        An encrypted copy of your budget, so it works offline, your email, and a few settings. Signing out
+        removes them. If you choose “Stay unlocked on this device”, the key is kept there too.
+      </p>
+
+      <h2>Leaving</h2>
+      <p>
+        <b>My account → Delete account</b> removes your sign-in and all your entries from the server right
+        away. Copies in the server’s own backups are gone within about a week. Any other device you use keeps
+        its encrypted copy until you remove it there: open the app and tap <b>Remove it</b> on the sign-in
+        screen.
+      </p>
+      <p>To take your data with you, save a backup first in <b>My account → Backup &amp; restore</b>.</p>
+
+      <h2>Terms</h2>
+      <ul>
+        <li>
+          The app is free and comes as it is, with no promise that it is always available or free of mistakes.
+        </li>
+        <li>It helps you keep track. It is not financial advice. Check important numbers with your bank.</li>
+        <li>Save a backup now and then. We cannot restore what you lose.</li>
+        <li>You need to be 18 or older, and to use your own account only.</li>
+        <li>Do not try to break in, overload the service or get at other people’s data.</li>
+        <li>If the app has to close, you will hear at least 30 days before, so you can save your data.</li>
+        <li>If this page changes in a way that matters, you will be told before it applies.</li>
+      </ul>
+
+      <h2>Questions</h2>
+      <p>Ask the person who invited you.</p>
+      <p><a href="./">Open Budget tracker</a></p>
+    </main>
+  </body>
+</html>

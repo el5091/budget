@@ -52,3 +52,54 @@ begin
     alter publication supabase_realtime add table public.records;
   end if;
 end $$;
+
+-- Limits, so that one account cannot fill up the database. Far above what a budget needs: a busy month is
+-- about 100 records of half a kilobyte. Going over refuses the new change; what is stored stays as it is.
+alter table public.records drop constraint if exists records_size;
+alter table public.records add constraint records_size check (
+  length(coll) <= 20 and length(id) <= 100 and (data is null or octet_length(data::text) <= 65536)
+);
+
+create or replace function public.records_limit() returns trigger
+language plpgsql set search_path = '' as $$
+declare
+  used record;
+begin
+  if auth.uid() is null then
+    return null; -- the SQL editor
+  end if;
+  select count(*) as items, coalesce(sum(pg_column_size(data)), 0) as bytes into used
+    from public.records where user_id = auth.uid();
+  if used.items > 50000 or used.bytes > 25 * 1024 * 1024 then
+    raise exception 'storage_full';
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists records_limit_insert on public.records;
+create trigger records_limit_insert after insert on public.records
+  for each statement execute function public.records_limit();
+drop trigger if exists records_limit_update on public.records;
+create trigger records_limit_update after update on public.records
+  for each statement execute function public.records_limit();
+
+-- Lets people delete their own account, and with it (on delete cascade) all their records. It takes nothing to
+-- say whose, and works only within 10 minutes of typing the password, so an unattended device is not enough.
+create or replace function public.delete_account() returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  me uuid := auth.uid();
+begin
+  if me is null or not exists (
+    select 1 from jsonb_array_elements(coalesce(auth.jwt() -> 'amr', '[]'::jsonb)) as sign_in(how)
+    where how ->> 'method' = 'password'
+      and to_timestamp((how ->> 'timestamp')::double precision) > now() - interval '10 minutes'
+  ) then
+    raise exception 'sign_in_again';
+  end if;
+  delete from auth.users where id = me;
+end;
+$$;
+revoke all on function public.delete_account() from public, anon;
+grant execute on function public.delete_account() to authenticated;
