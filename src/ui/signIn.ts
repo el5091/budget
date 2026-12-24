@@ -1,4 +1,5 @@
 import { LAST_USER, openAccount } from '../app/start.ts';
+import { removeDeviceUnlock } from '../app/deviceUnlock.ts';
 import { lock } from '../app/vault.ts';
 import { removeLocal } from '../lib/deviceStorage.ts';
 import { $, $button, $input, confirmTwice } from '../lib/dom.ts';
@@ -105,6 +106,7 @@ async function submit() {
 async function signOut() {
   await wipeDeviceKeys();
   removeKeyRecordCopy();
+  removeDeviceUnlock();
   await session.store?.wipe();
   await session.remote?.signOut();
   removeLocal(LAST_USER);
@@ -130,7 +132,7 @@ export function initSignIn() {
   for (const id of ['#lockb', '#lockf']) {
     $(id).addEventListener('click', () => {
       lock();
-      toast('Locked — this device will ask for your passphrase next time');
+      toast('Locked');
     });
   }
 }

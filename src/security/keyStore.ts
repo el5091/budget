@@ -4,7 +4,7 @@ import { openDatabase, requestResult } from '../lib/indexedDb.ts';
 import { readLocalJson, removeLocal, writeLocal } from '../lib/deviceStorage.ts';
 import { session, userId } from '../state/session.ts';
 import { keyIdOf } from './crypto.ts';
-import type { KeyRecord } from './crypto.ts';
+import type { KeyRecord, Sealed } from './crypto.ts';
 
 const DATABASE = 'bt-keys';
 const STORE = 'k';
@@ -13,6 +13,20 @@ const copyName = () => `bt-vault:${userId()}`;
 export const keepKeyRecordCopy = (record: KeyRecord) => writeLocal(copyName(), JSON.stringify(record));
 export const readKeyRecordCopy = () => readLocalJson<KeyRecord>(copyName());
 export const removeKeyRecordCopy = () => removeLocal(copyName());
+
+/** The data key wrapped by this device's passkey. It is never sent anywhere. */
+export interface DeviceUnlock {
+  /** The passkey's id. */
+  id: string;
+  salt: string;
+  /** The passphrase it was set up under. */
+  kid: string;
+  wk: Sealed;
+}
+const unlockName = () => `bt-passkey:${userId()}`;
+export const keepDeviceUnlock = (saved: DeviceUnlock) => writeLocal(unlockName(), JSON.stringify(saved));
+export const readDeviceUnlock = () => readLocalJson<DeviceUnlock>(unlockName());
+export const removeDeviceUnlock = () => removeLocal(unlockName());
 
 export const KEY_RECORD = { collection: 'vault', id: 'meta' } as const;
 export function saveKeyRecord(record: KeyRecord) {

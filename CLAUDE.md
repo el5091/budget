@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (1046 checks, see Testing)
+- [x] App complete and tested (1087 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -132,7 +132,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 
 ## Data and crypto (do not weaken)
 
-- **Lists in `records`:** `acct`, `pay`, `exp`, `owed`, `cfg` (settings: `targets`, `setup`, `words`), `rec`, `hold`, `mkt`. Each item is one record `{coll, id, data}`.
+- **Lists in `records`:** `acct`, `pay`, `exp`, `owed`, `cfg` (settings: `targets`, `setup`, `words`), `rec`, `hold`, `mkt`, `goal`. Each item is one record `{coll, id, data}`.
 - **Per-record encryption:** AES-256-GCM with additional data `"{coll}/{id}"`, so a sealed record can't be swapped between slots. Stored shape `{v, iv, ct}`.
 - **Key setup:**
   - A random 32-byte data key (DEK) encrypts everything.
@@ -144,6 +144,12 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - New passwords and passphrases must pass `passwordProblem` (12+ characters, no common words, keyboard runs, sequences, repeats or email, and at least "Good"). Existing ones still unlock.
   - v1 vaults (passphrase-derived key used directly) upgrade on unlock.
 - **Remembered unlock:** a non-extractable `CryptoKey` in IndexedDB `bt-keys`, keyed `bt:{uid}:{kid}`.
+- **Device unlock** (Face ID, Touch ID, Windows Hello; `src/app/deviceUnlock.ts`, `src/security/passkey.ts`):
+  - A passkey's PRF secret goes through HKDF-SHA256 (random salt, account id in `info`) to an AES key that wraps the DEK.
+  - The result `{id, salt, kid, wk}` lives only in `localStorage` `bt-passkey:{uid}`. Never sync it or put it in a backup.
+  - It is offered only while its `kid` matches the vault's. A passphrase changed elsewhere, signing out, erasing or turning it off removes it; changing the passphrase on the same device carries it over.
+  - The passkey holds a random user id (a fixed one would replace the passkey of the person's other phone) and no email.
+  - Setting it up takes the passphrase, because the unlocked key cannot be read back out. The passphrase always keeps working.
 - **Backups:** `{app:'budget-tracker-backup', v:1, vault:{...}, data: sealed(records, 'backup')}`. They open with the passphrase that was active when the backup was made.
 - **The server sees:** email, record counts, list names, timestamps. Never amounts, names or passphrases.
 
@@ -200,6 +206,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `categories_test.py` (55): choosing, sorting the past, the breakdown, your list, bank import, repeating entries.
 - `goals_test.js` (32): filling in order, what to leave out, pace and dates.
 - `goals_test.py` (40): adding, order, dates, correcting, a deleted account.
+- `device_unlock_test.py` (41): Face ID with Chromium's pretend authenticator: setup, unlocking, tampering, and everything that must end it.
 - `prices_test.js` (23): the Supabase price function, run in Node with stand-ins.
 - `layout_test.py` (25): Owed to me, account bars and small-phone forms do not overlap or get crushed.
 
@@ -209,7 +216,7 @@ Run the whole suite before every push. When you add a feature, add checks to the
 
 ## Ideas not built yet (from Edwin's list)
 
-bills whose amount varies (ask when due, like paychecks) · savings goals with ETA · IOU reminder text to copy · spending alerts ("80% of Wants used, 12 days left") · Face ID unlock via passkey (WebAuthn PRF) · CSV export.
+bills whose amount varies (ask when due, like paychecks) · IOU reminder text to copy · spending alerts ("80% of Wants used, 12 days left") · CSV export.
 
 ## Edwin's preferences
 

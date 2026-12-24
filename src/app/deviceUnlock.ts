@@ -1,0 +1,81 @@
+/* Unlocking with the device itself. This device keeps a second wrapped copy of the data key that only its
+   passkey opens. The copy never leaves the device and stops working when the passphrase changes elsewhere. */
+import { importDataKey, keyIdOf, unwrapWithSecret, verifyKey, wrapWithSecret } from '../security/crypto.ts';
+import type { Bytes } from '../security/crypto.ts';
+import {
+  keepDeviceUnlock,
+  readDeviceUnlock,
+  removeDeviceUnlock as removeSaved,
+} from '../security/keyStore.ts';
+import { askPasskey, createPasskey, forgetPasskey } from '../security/passkey.ts';
+import type { Passkey } from '../security/passkey.ts';
+import { session, userId } from '../state/session.ts';
+import { openWith, rememberAndUnlock } from './vault.ts';
+
+const isSetUpFor = (kid: string | null | undefined) => !!kid && readDeviceUnlock()?.kid === kid;
+export const isDeviceUnlockOn = () => isSetUpFor(keyIdOf(session.keyRecord));
+
+export function removeDeviceUnlock() {
+  const saved = readDeviceUnlock();
+  if (saved) {
+    removeSaved();
+    void forgetPasskey(saved.id);
+  }
+}
+
+/** Returns false if the passkey did not open it. Throws if the person cancels. */
+export async function unlockWithDevice(remember: boolean) {
+  const saved = readDeviceUnlock();
+  const secret = saved && (await askPasskey(saved));
+  // the passphrase may have been changed elsewhere, or the person signed out, while the device was asking
+  if (!secret || session.key || !isDeviceUnlockOn()) {
+    return false;
+  }
+  try {
+    const key = await importDataKey(await unwrapWithSecret(secret, saved, userId()));
+    await verifyKey(session.keyRecord!, key);
+    await rememberAndUnlock(key, remember);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Turning it on takes the passphrase, then one or two taps the browser insists on. */
+export interface DeviceSetup {
+  /** 'again' when one more tap is needed; 'unable' when this device cannot do it. */
+  next(): Promise<'done' | 'again' | 'unable'>;
+}
+/** Null if the passphrase is wrong. */
+export async function startDeviceSetup(passphrase: string): Promise<DeviceSetup | null> {
+  const record = session.keyRecord!;
+  const opened = await openWith(passphrase, record);
+  if (!opened) {
+    return null;
+  }
+  const kid = keyIdOf(record)!;
+  let passkey: Passkey | null = null;
+  const finish = async (secret: Bytes) => {
+    if (!session.key || keyIdOf(session.keyRecord) !== kid) {
+      return 'unable' as const; // locked or changed in the meantime
+    }
+    const { id, salt } = passkey!;
+    removeDeviceUnlock();
+    keepDeviceUnlock({ id, salt, kid, wk: await wrapWithSecret(secret, opened.dataKey, salt, userId()) });
+    return isDeviceUnlockOn() ? ('done' as const) : ('unable' as const);
+  };
+  return {
+    async next() {
+      if (!passkey) {
+        const created = await createPasskey();
+        if (!created) {
+          return 'unable';
+        }
+        passkey = created;
+        return created.secret ? finish(created.secret) : 'again';
+      }
+      const secret = await askPasskey(passkey);
+      return secret ? finish(secret) : 'unable';
+    },
+  };
+}

@@ -13,8 +13,10 @@ import {
 import type { KeyRecord } from '../security/crypto.ts';
 import {
   KEY_RECORD,
+  keepDeviceUnlock,
   keepKeyRecordCopy,
   readDeviceKey,
+  readDeviceUnlock,
   readKeyRecordCopy,
   removeKeyRecordCopy,
   saveDeviceKey,
@@ -23,6 +25,7 @@ import {
 } from '../security/keyStore.ts';
 import { clearRecords, deleteAllSealed, hasSealedRecords, openAllCollections } from '../state/records.ts';
 import { session } from '../state/session.ts';
+import { isDeviceUnlockOn, removeDeviceUnlock } from './deviceUnlock.ts';
 import { hideLockScreen, showLockScreen } from '../ui/lockScreen.ts';
 
 /** This device's copy of the key record, used while the server's is missing. */
@@ -68,6 +71,7 @@ export async function onKeyRecordChange() {
     }
     if (record) {
       removeKeyRecordCopy();
+      removeDeviceUnlock();
     }
     return lock(record ? 'Your passphrase was changed on another device. Enter the new one.' : undefined);
   }
@@ -77,6 +81,9 @@ export async function onKeyRecordChange() {
       return finishUnlock(remembered);
     }
     void wipeDeviceKeys();
+    if (!isDeviceUnlockOn()) {
+      removeDeviceUnlock();
+    }
   }
   askForPassphrase();
 }
@@ -107,7 +114,7 @@ export function lock(message?: string) {
 export function lockIfIdle() {
   const expired = !!session.key && isIdleTooLong();
   if (expired) {
-    lock('Locked after a while without use. Enter your passphrase to continue.');
+    lock('Locked after a while without use.');
   }
   return expired;
 }
@@ -135,7 +142,7 @@ export async function unlock(passphrase: string, remember: boolean) {
   return true;
 }
 
-async function rememberAndUnlock(key: CryptoKey, remember: boolean) {
+export async function rememberAndUnlock(key: CryptoKey, remember: boolean) {
   if (remember) {
     await saveDeviceKey(key);
   }
@@ -163,7 +170,12 @@ export async function changePassphrase(current: string, next: string) {
   }
   const wasRemembered = !!(await readDeviceKey());
   // a new key id makes every other device ask again
-  storeKeyRecord(await wrapDataKey(next, opened.dataKey, { kid: newId(), check: record.check }));
+  const deviceUnlock = isDeviceUnlockOn() ? readDeviceUnlock() : null;
+  const kid = newId();
+  storeKeyRecord(await wrapDataKey(next, opened.dataKey, { kid, check: record.check }));
+  if (deviceUnlock) {
+    keepDeviceUnlock({ ...deviceUnlock, kid });
+  }
   await wipeDeviceKeys();
   if (wasRemembered && session.key) {
     await saveDeviceKey(session.key);
@@ -177,5 +189,6 @@ export function eraseEverything() {
   session.keyRecord = null;
   repairCopy = null;
   removeKeyRecordCopy();
+  removeDeviceUnlock();
   showLockScreen('create');
 }

@@ -25,9 +25,9 @@ const KEY_LABEL = 'dek';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
-type Bytes = Uint8Array<ArrayBuffer>;
+export type Bytes = Uint8Array<ArrayBuffer>;
 
-function toBase64(data: ArrayBuffer | Bytes) {
+export function toBase64(data: ArrayBuffer | Bytes) {
   const bytes = new Uint8Array(data);
   let binary = '';
   for (let i = 0; i < bytes.length; i += 8192) {
@@ -35,8 +35,8 @@ function toBase64(data: ArrayBuffer | Bytes) {
   }
   return btoa(binary);
 }
-const fromBase64 = (text: string): Bytes => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
-const randomBytes = (length: number): Bytes => crypto.getRandomValues(new Uint8Array(length));
+export const fromBase64 = (text: string): Bytes => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+export const randomBytes = (length: number): Bytes => crypto.getRandomValues(new Uint8Array(length));
 
 const importPassphrase = (passphrase: string) =>
   crypto.subtle.importKey('raw', encoder.encode(passphrase), 'PBKDF2', false, ['deriveKey', 'deriveBits']);
@@ -106,4 +106,26 @@ export async function wrapDataKey(
   const wk = await seal({ k: toBase64(dataKey) }, KEY_LABEL, wrappingKey);
   return { ...extra, v: 2, salt, it: PBKDF2_ITERATIONS, wk };
 }
+/* The same data key, wrapped by a secret from this device's passkey. `owner` ties it to one account. */
+const DEVICE_LABEL = 'dek-device';
+const deriveDeviceKey = async (secret: Bytes, salt: string, owner: string) =>
+  crypto.subtle.deriveKey(
+    {
+      name: 'HKDF',
+      hash: 'SHA-256',
+      salt: fromBase64(salt),
+      info: encoder.encode(`${DEVICE_LABEL}/${owner}`),
+    },
+    await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']),
+    { name: AES, length: 256 },
+    false,
+    ['encrypt', 'decrypt'],
+  );
+export const wrapWithSecret = async (secret: Bytes, dataKey: Bytes, salt: string, owner: string) =>
+  seal({ k: toBase64(dataKey) }, DEVICE_LABEL, await deriveDeviceKey(secret, salt, owner));
+export async function unwrapWithSecret(secret: Bytes, wrapped: { salt: string; wk: Sealed }, owner: string) {
+  const key = await deriveDeviceKey(secret, wrapped.salt, owner);
+  return fromBase64(((await unseal(wrapped.wk, DEVICE_LABEL, key)) as { k: string }).k);
+}
+
 export const keyIdOf = (record: KeyRecord | null | undefined) => record && (record.kid || record.salt);

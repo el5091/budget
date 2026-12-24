@@ -423,9 +423,7 @@
               <div class="set">
                 <div>
                   <b>Lock automatically</b>
-                  <p class="mute">
-                    Asks for your passphrase after this long without use. Applies to this device.
-                  </p>
+                  <p class="mute">Locks after this long without use. Applies to this device.</p>
                 </div>
                 <select id="al" aria-label="Lock automatically after">
                   <option value="5">After 5 minutes</option>
@@ -438,7 +436,7 @@
               <div class="set">
                 <div>
                   <b>Lock now</b>
-                  <p class="mute">This device will ask for your passphrase next time.</p>
+                  <p class="mute">This device will ask you to unlock next time.</p>
                 </div>
                 <button id="lockf">Lock this device</button>
               </div>
@@ -448,6 +446,13 @@
                   <p class="mute">Encrypts your budget. Nobody can recover it for you.</p>
                 </div>
                 <button id="cpb">Change passphrase</button>
+              </div>
+              <div class="set">
+                <div>
+                  <b id="pk-n"></b>
+                  <p class="mute" id="pk-m"></p>
+                </div>
+                <button id="pk-on" hidden>Turn on</button><button id="pk-off" hidden>Turn off</button>
               </div>
             </div>
             <div>
@@ -661,6 +666,8 @@
         </form>
         <form id="lk-f" hidden autocomplete="on">
           <input type="text" autocomplete="username" value="Budget tracker" hidden aria-hidden="true" />
+          <button type="button" class="pri" id="lk-pk" hidden></button>
+          <p id="lk-or" hidden>or type your passphrase</p>
           <label>Passphrase<input id="lk-p1" type="password" autocomplete="current-password" /></label>
           <label id="lk-l2" hidden
             >Type it again<input id="lk-p2" type="password" autocomplete="new-password"
@@ -736,6 +743,18 @@
           <button class="pri" id="cp-s">Change passphrase</button><button id="cp-c">Cancel</button>
         </div>
       </div>
+    </dialog>
+    <dialog id="pk">
+      <form class="dg" id="pk-f">
+        <h2 id="pk-h"></h2>
+        <p class="mute" id="pk-t" style="font-size: 14px"></p>
+        <input type="text" autocomplete="username" value="Budget tracker" hidden aria-hidden="true" />
+        <label id="pk-l">Passphrase<input id="pk-p" type="password" autocomplete="current-password" /></label>
+        <p class="err" id="pk-e"></p>
+        <div class="row">
+          <button class="pri" id="pk-go">Continue</button><button type="button" id="pk-c">Cancel</button>
+        </div>
+      </form>
     </dialog>
     <dialog id="bk">
       <div class="dg">

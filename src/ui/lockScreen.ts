@@ -4,6 +4,7 @@ import { $, $$, $button, $input, confirmTwice } from '../lib/dom.ts';
 import { onSubmit } from '../lib/forms.ts';
 import { passwordProblem } from '../security/passwordRules.ts';
 import { emailParts, session } from '../state/session.ts';
+import { drawUnlockButton } from './deviceUnlock.ts';
 import { drawAutoLock } from './autoLock.ts';
 import { hideAllPasswords } from './passwordToggle.ts';
 import { updateStrength } from './passwordStrength.ts';
@@ -59,6 +60,7 @@ export function showLockScreen(next: LockMode, message?: string) {
   $('#lk-acct').hidden = !session.user || next === 'auth' || next === 'config';
   $('#lk-f').hidden = !asksPassphrase;
   $('#lk-l2').hidden = next !== 'create';
+  const offersDevice = drawUnlockButton(next === 'unlock');
   $('#lk-reset').hidden = next !== 'unlock' && next !== 'lost';
   $('#lk-err').textContent = '';
   $('#lk-go').textContent = next === 'create' ? BUTTON.create : BUTTON.unlock;
@@ -67,6 +69,8 @@ export function showLockScreen(next: LockMode, message?: string) {
   if (next === 'auth') {
     drawSignIn();
     focusField('#au-e');
+  } else if (offersDevice) {
+    focusField('#lk-pk');
   } else if (asksPassphrase) {
     focusField('#lk-p1');
   }

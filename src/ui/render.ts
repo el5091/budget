@@ -13,6 +13,7 @@ import { drawStockForm } from './addStock.ts';
 import { drawBackupStatus } from './backup.ts';
 import { drawBreakdown } from './breakdown.ts';
 import { drawChecklist } from './checklist.ts';
+import { drawDeviceUnlock } from './deviceUnlock.ts';
 import { drawGoals } from './goals.ts';
 import { drawInvestments } from './investments.ts';
 import { drawIous } from './iouList.ts';
@@ -63,6 +64,7 @@ export function render() {
   drawBackupStatus();
   drawSortWords();
   drawSubcategorySettings();
+  drawDeviceUnlock();
   if (session.key && isLoaded()) {
     setTimeout(catchUp, 0);
   }

@@ -42,7 +42,7 @@ function addEye(input: HTMLInputElement) {
 
 export function initPasswordToggle() {
   $$<HTMLInputElement>('input[type=password]').forEach(addEye);
-  for (const dialog of ['#cp', '#bk']) {
+  for (const dialog of ['#cp', '#pk', '#bk']) {
     $(dialog).addEventListener('close', hideAllPasswords);
   }
 }
