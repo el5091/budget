@@ -1,5 +1,6 @@
 /* The Add window and its tabs. */
-import { $, $$, $dialog, closest } from '../lib/dom.ts';
+import { $, $$, $dialog, $select, closest } from '../lib/dom.ts';
+import type { Frequency } from '../model/types.ts';
 import { onLockScreen } from './lockScreen.ts';
 
 /** The first box of each tab. */
@@ -27,7 +28,17 @@ function showTab(tab: string) {
   }
   showAddError('');
 }
-export function openAddDialog(tab: AddTab) {
+let isRepeatPreset = false;
+/** "Add a bill" starts on every month. Any other way in must not keep that. */
+function presetRepeat(freq: Frequency | undefined) {
+  if (freq || isRepeatPreset) {
+    $select('#e-rep').value = freq ?? '';
+  }
+  isRepeatPreset = !!freq;
+}
+
+export function openAddDialog(tab: AddTab, repeat?: Frequency) {
+  presetRepeat(repeat);
   showTab(tab);
   if (!isAddOpen()) {
     $dialog('#add').showModal();
@@ -45,7 +56,7 @@ export function initAddDialog() {
   document.addEventListener('click', (event) => {
     const button = closest(event, '[data-add]');
     if (button) {
-      openAddDialog(button.dataset.add as AddTab);
+      openAddDialog(button.dataset.add as AddTab, button.dataset.repeat as Frequency | undefined);
     }
   });
   $('#add-x').addEventListener('click', closeAddDialog);

@@ -21,6 +21,7 @@ import { drawPlan } from './plan.ts';
 import { drawRepeating } from './repeatingList.ts';
 import { drawSortWords } from './sortWordSettings.ts';
 import { drawTrends } from './trends.ts';
+import { drawUpcoming } from './upcoming.ts';
 
 function drawUnreadableNotice() {
   const count = session.key ? unreadableCount() : 0;
@@ -52,6 +53,7 @@ export function render() {
   drawPaydayCard();
   drawInvestments();
   drawOverview(month);
+  drawUpcoming();
   drawChecklist();
   drawBackupStatus();
   drawSortWords();

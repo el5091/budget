@@ -38,6 +38,7 @@ import { initToast } from './ui/toast.ts';
 import { initTooltip } from './ui/tooltip.ts';
 import { initTour } from './ui/tour.ts';
 import { drawTrends, initTrends } from './ui/trends.ts';
+import { initUpcoming } from './ui/upcoming.ts';
 
 const MINUTE_MS = 60_000;
 
@@ -58,6 +59,7 @@ initSplitEditor();
 initPaydayCard();
 initPlan();
 initTrends();
+initUpcoming();
 initInvestments();
 initAddForms();
 initAddStock();

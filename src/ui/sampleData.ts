@@ -42,6 +42,8 @@ const EXPENSES: SampleExpense[] = [
   ['Roth IRA contribution', 300, 'invest', 2, 'everyday', 'roth'],
   ['Brokerage auto-invest', 200, 'invest', 16, 'everyday', 'brokerage'],
 ];
+/** The ones that come back next month. */
+const BILLS = ['Rent', 'Electric bill', 'Phone bill', 'Car loan payment'];
 
 function buildSample() {
   const entries: { collection: Collection; record: RecordOf<Collection> }[] = [];
@@ -92,6 +94,17 @@ function buildSample() {
     active: true,
     t: { desc: 'Netflix', amt: 15.49, cat: 'wants', from: ids.card, to: '' },
   });
+  const next = addMonths(clock.month, 1);
+  for (const [desc, amt, cat, day, from, to] of EXPENSES.filter(([name]) => BILLS.includes(name))) {
+    add('rec', {
+      kind: 'exp',
+      freq: 'monthly',
+      start: `${next}-${String(day).padStart(2, '0')}`,
+      day,
+      active: true,
+      t: { desc, amt, cat, from: ids[from], to: to ? ids[to] : '' },
+    });
+  }
   add('owed', { who: 'Marcus', amt: 60, date: on(clock.month, 5), note: 'Concert ticket', paid: false });
   add('owed', { who: 'Jess', amt: 35, date: on(last, 20), note: 'Dinner split', paid: false });
   add('owed', {

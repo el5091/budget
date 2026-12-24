@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (729 checks, see Testing)
+- [x] App complete and tested (806 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -98,6 +98,11 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - Logged when the app opens, with deterministic IDs `r{ruleId}_{yyyymmdd}`, so two devices never create duplicates.
   - Pause/resume: resume skips missed dates and does not backfill.
   - Editable next date; a past next date logs the missed ones.
+- **Coming up** (`#up` on Overview, current month only; `src/model/upcoming.ts`, `src/ui/upcoming.ts`): what is due in the next 14 or 30 days, and whether each account can cover it.
+  - Built from `rec` plus entries dated ahead; nothing extra is saved. Entries dated ahead are taken out of the balance shown there, since `balanceOf` already counts them.
+  - Judged by the balance at the end of each day money leaves. Money in on the same day counts.
+  - A paycheck that varies counts as the lowest of its last three, else its typical amount, else nothing. If an account relies on that guess, it says so.
+  - "Bills" in the summary are Needs and Wants; transfers and saving are listed but not added up, or card payments would count twice.
 - **Security:** passphrase lock screen; show/hide eye on every password box (hides again on lock, unlock or dialog close); strength bar and "Suggest a strong one" (six random words from the 1,063-word list in `src/security/wordList.ts`, about 60 bits, `crypto.getRandomValues`) wherever a password or passphrase is created; `passwordProblem` refuses anything under 12 characters, common, sequential, repeated or rated below Good; "Stay unlocked on this device"; Lock; Change passphrase; Backup & restore (encrypted JSON file, or copy text); Erase everything from the lock screen; Sign out (wipes this device's copy).
 - **Month navigation;** midnight rollover while open; light and dark themes.
 
@@ -172,6 +177,8 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `security_test.py` (56): forged, swapped and malformed records, missing key record, passphrase change across devices, password rules.
 - `paycheck_test.py` (40): splits, varying amounts, the payday card and early paydays, on a pretend clock.
 - `invest_test.py` (55): holdings, balances, buying, selling, price failures, past months, privacy and sizes.
+- `upcoming_test.js` (38): which dates count as coming, guesses for pay that varies, how low an account gets.
+- `upcoming_test.py` (39): the Coming up section on a pretend clock, at every width, light and dark.
 - `prices_test.js` (23): the Supabase price function, run in Node with stand-ins.
 - `layout_test.py` (25): Owed to me, account bars and small-phone forms do not overlap or get crushed.
 
@@ -181,7 +188,7 @@ Run the whole suite before every push. When you add a feature, add checks to the
 
 ## Ideas not built yet (from Edwin's list)
 
-upcoming bills (next 7–14 days vs checking balance) · savings goals with ETA · categories inside buckets (groceries, dining…) · IOU reminder text to copy · spending alerts ("80% of Wants used, 12 days left") · Face ID unlock via passkey (WebAuthn PRF) · CSV export.
+bills whose amount varies (ask when due, like paychecks) · savings goals with ETA · categories inside buckets (groceries, dining…) · IOU reminder text to copy · spending alerts ("80% of Wants used, 12 days left") · Face ID unlock via passkey (WebAuthn PRF) · CSV export.
 
 ## Edwin's preferences
 
