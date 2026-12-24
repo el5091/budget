@@ -234,11 +234,19 @@ const iou: Editor<Iou> = {
 const account: Editor<Account> = {
   title: () => 'Edit account',
   fields: ['name', 'type', 'bal'],
-  values: (a) => ({ ...a, bal: roundCents(balanceOf(a)) }),
-  note: (a) =>
-    isLiability(a)
-      ? 'Set what you owe right now; past entries stay as they are.'
-      : 'Set the actual balance right now, for interest, market moves or anything you did not log. Past entries stay as they are.',
+  values: (a) => ({ ...a, bal: roundCents(balanceToday(a)) }),
+  note(a) {
+    const withAhead = roundCents(balanceOf(a));
+    const ahead =
+      withAhead === roundCents(balanceToday(a))
+        ? ''
+        : ` Accounts shows ${money(withAhead)} because it counts entries dated ahead too.`;
+    return `${
+      isLiability(a)
+        ? 'Set what you owe right now; past entries stay as they are.'
+        : 'Set the actual balance right now, for interest, market moves or anything you did not log. Past entries stay as they are.'
+    }${ahead}`;
+  },
   setUp() {
     const type = $select(idOf('type'));
     const label = $(idOf('bal')).closest('label')!.firstChild!;
@@ -251,7 +259,7 @@ const account: Editor<Account> = {
   read(old) {
     const changed = { ...old, name: text('name') || old.name, type: text('type') as AccountType };
     // the opening balance that makes today's balance come out as typed
-    return { ...changed, open: roundCents(amount('bal') - balanceOf({ ...changed, open: 0 })) };
+    return { ...changed, open: roundCents(amount('bal') - balanceToday({ ...changed, open: 0 })) };
   },
 };
 
