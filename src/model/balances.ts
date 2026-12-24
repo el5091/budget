@@ -15,13 +15,17 @@ export const liabilityAccounts = () => records.acct.filter(isLiability);
 export const paycheckAccountNames = (paycheck: PaycheckTemplate) =>
   paidAccountIds(paycheck).map(accountName).filter(Boolean).join(' + ');
 
-/** Money that went in and out of an account on the days `counts` picks. */
+export const isRefund = (expense: { amt: number }) => expense.amt < 0;
+
+/** Money that went in and out of an account on the days `counts` picks. `back` is the part of `in` from refunds. */
 export function accountFlow(accountId: string, counts: (date: IsoDate | undefined) => boolean) {
   const paid = sumBy(records.pay, (p) => (counts(p.date) ? amountPaidTo(p, accountId) : 0));
   const movedIn = sumBy(records.exp, (e) => (e.to === accountId && counts(e.date) ? e.amt : 0));
   const repaid = sumBy(records.owed, (o) => (o.paid && o.to === accountId && counts(o.paidDate) ? o.amt : 0));
-  const out = sumBy(records.exp, (e) => (e.from === accountId && counts(e.date) ? e.amt : 0));
-  return { in: paid + movedIn + repaid, out };
+  const spent = records.exp.filter((e) => e.from === accountId && counts(e.date));
+  const out = sumBy(spent, (e) => Math.max(0, e.amt));
+  const back = sumBy(spent, (e) => Math.max(0, -e.amt));
+  return { in: paid + movedIn + repaid + back, out, back };
 }
 
 /** What is in an account, or for cards and loans what is owed, now or at the end of an earlier day. */

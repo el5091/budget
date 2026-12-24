@@ -54,6 +54,7 @@ export interface Paycheck extends Saved {
 export interface Expense extends Saved {
   date: IsoDate;
   desc: string;
+  /** Less than zero for a refund: money that came back to `from`. */
   amt: number;
   cat: Category;
   /** Category inside the bucket, by name. */

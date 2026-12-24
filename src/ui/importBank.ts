@@ -15,13 +15,20 @@ import {
   setHtml,
 } from '../lib/dom.ts';
 import { clearInputs, whileBusy } from '../lib/forms.ts';
-import { money, plural } from '../lib/format.ts';
+import { money, plural, spentMoney } from '../lib/format.ts';
 import { newId, roundCents, sumBy } from '../lib/numbers.ts';
 import { isLiability } from '../model/accountTypes.ts';
-import { balanceOf, defaultAccountId, findAccount, liabilityAccounts } from '../model/balances.ts';
+import { balanceOf, defaultAccountId, findAccount, isRefund, liabilityAccounts } from '../model/balances.ts';
 import { isSpendingPositive, readBankFile } from '../model/bankFile.ts';
 import type { BankFile } from '../model/bankFile.ts';
-import { findLogged, pastExpense, shopKey, tidyDescription } from '../model/bankMatch.ts';
+import {
+  findLogged,
+  isSameShop,
+  pastExpense,
+  refundChance,
+  shopKey,
+  tidyDescription,
+} from '../model/bankMatch.ts';
 import { bucketInfo, categoryOptions } from '../model/buckets.ts';
 import { subcategoriesOf, subcategoryName, withSubcategory } from '../model/subcategories.ts';
 import type { Account, Category, Expense } from '../model/types.ts';
@@ -36,10 +43,15 @@ import { toast } from './toast.ts';
 const MAX_BYTES = 5_000_000;
 const MAX_ROWS = 2000;
 
-type Group = 'unsure' | 'sorted' | 'logged';
+type Group = 'unsure' | 'sorted' | 'back' | 'logged';
 const GROUPS: { key: Group; title: string; hint?: string }[] = [
   { key: 'unsure', title: 'Check these', hint: 'Not sure where these go, so they start as Wants.' },
   { key: 'sorted', title: 'Sorted for you' },
+  {
+    key: 'back',
+    title: 'Money back',
+    hint: 'A refund lowers what you spent. Untick anything that is not one.',
+  },
   { key: 'logged', title: 'Already logged' },
 ];
 interface Item {
@@ -100,8 +112,29 @@ function buildItems() {
   }
   const from = accountId();
   const account = findAccount(from);
-  const isOutPositive = isSpendingPositive(file, !!account && isLiability(account)) !== isSwapped;
-  const rows = file.rows.filter((row) => row.amount > 0 === isOutPositive);
+  const isCard = !!account && isLiability(account);
+  const isOutPositive = isSpendingPositive(file, isCard) !== isSwapped;
+  const all = file.rows.map((row) => ({ ...row, amount: isOutPositive ? row.amount : -row.amount }));
+  const spent = all.filter((row) => row.amount > 0);
+  const paid = records.exp.filter((e) => !isRefund(e) && e.cat !== 'xfer').map((e) => e.desc);
+  const shops = [...new Set([...spent.map((row) => row.desc), ...paid].map(shopKey))];
+  const refunds = new Map(
+    all
+      .filter((row) => row.amount < 0)
+      .map((row) => {
+        const shop = shopKey(row.desc);
+        return [
+          row,
+          refundChance(
+            row,
+            isCard,
+            shops.some((s) => isSameShop(shop, s)),
+          ),
+        ] as const;
+      })
+      .filter(([, chance]) => chance !== 'none'),
+  );
+  const rows = [...spent, ...refunds.keys()];
   const logged = findLogged(rows, records.exp, from);
   const newestFirst = [...records.exp].sort((a, b) => b.date.localeCompare(a.date));
   const guessSub = subcategoryGuesser();
@@ -110,30 +143,32 @@ function buildItems() {
       const match = pastExpense(row.desc, newestFirst);
       const guess = match ? null : guessBankCategory(row.desc, row.kind);
       const copy = logged.get(row);
-      const cat = match?.past.cat ?? guess?.category ?? 'wants';
+      const refund = refunds.get(row);
+      const found = match?.past.cat ?? guess?.category ?? 'wants';
+      const cat = refund && found === 'xfer' ? 'wants' : found;
       const pastTo =
         match?.past.to && match.past.to !== from && findAccount(match.past.to) ? match.past.to : '';
       const expense: Expense = {
         id: newId(),
         date: row.date,
         desc: match?.name ?? tidyDescription(row.desc),
-        amt: Math.abs(row.amount),
+        amt: row.amount,
         cat,
         ...withSubcategory(pastSubcategory(match?.past) || guessSub(row.desc, cat, row.kind)),
         from,
-        to: pastTo || guessDestination(cat, row.desc, from),
+        to: refund ? '' : pastTo || guessDestination(cat, row.desc, from),
       };
       return {
         expense,
         shop: shopKey(row.desc),
         kind: row.kind,
-        group: copy ? 'logged' : match || guess ? 'sorted' : 'unsure',
+        group: copy ? 'logged' : refund ? 'back' : match || guess ? 'sorted' : 'unsure',
         note: copy
           ? `${copy.desc}, ${shortDate(copy.date)}`
           : match
             ? 'like last time'
             : (guess?.reason ?? ''),
-        isChosen: !copy,
+        isChosen: !copy && refund !== 'maybe',
         isByHand: false,
         isSubByHand: false,
       };
@@ -144,7 +179,7 @@ function buildItems() {
 function itemHtml(item: Item, index: number) {
   const { expense, note, isChosen } = item;
   const name = esc(expense.desc);
-  const into = bucketInfo(expense.cat)?.accountType || expense.cat === 'xfer';
+  const into = !isRefund(expense) && (bucketInfo(expense.cat)?.accountType || expense.cat === 'xfer');
   const others = records.acct.filter((a) => a.id !== expense.from);
   const destination = into
     ? `<select id="im-t${index}" data-im="to" aria-label="Moves into"><option value="">To: not tracked</option>${accountOptions(others, expense.to)}</select>`
@@ -152,7 +187,7 @@ function itemHtml(item: Item, index: number) {
   const sub = subcategoriesOf(expense.cat).length
     ? `<select id="im-s${index}" data-im="sub" aria-label="Category">${subcategoryOptions(expense.cat, expense.sub)}</select>`
     : '';
-  return `<div class="imr" data-i="${index}"><input type="checkbox" id="im-k${index}" data-im="on" aria-label="Import ${name}"${isChosen ? ' checked' : ''}><label for="im-k${index}"><b>${name}</b><small>${shortDate(expense.date)}${note ? ` · ${esc(note)}` : ''}</small></label><span class="num">${money(expense.amt)}</span><div class="ims"><select id="im-c${index}" data-im="cat" aria-label="Bucket">${categoryOptions(expense.cat)}</select>${sub}${destination}</div></div>`;
+  return `<div class="imr" data-i="${index}"><input type="checkbox" id="im-k${index}" data-im="on" aria-label="Import ${name}"${isChosen ? ' checked' : ''}><label for="im-k${index}"><b>${name}</b><small>${shortDate(expense.date)}${note ? ` · ${esc(note)}` : ''}</small></label><span class="num${isRefund(expense) ? ' up' : ''}">${spentMoney(expense.amt)}</span><div class="ims"><select id="im-c${index}" data-im="cat" aria-label="Bucket">${categoryOptions(expense.cat)}</select>${sub}${destination}</div></div>`;
 }
 function draw() {
   $('#im-r').hidden = !file;
@@ -167,12 +202,12 @@ function draw() {
       return rows
         ? `<h3>${title} <small>${count}</small></h3>${hint ? `<p class="mute">${hint}</p>` : ''}${rows}`
         : '';
-    }).join('') || '<p class="mute">No money going out was found in this file.</p>',
+    }).join('') || '<p class="mute">No spending was found in this file.</p>',
   );
   const received = file.rows.length - items.length;
   const leftOut = [
     received &&
-      `${received} ${plural(received, 'deposit, refund or payment', 'deposits, refunds or payments')} received left out. Log paychecks with + Add.`,
+      `${received} ${plural(received, 'deposit or payment', 'deposits or payments')} received left out. Log paychecks with + Add.`,
     file.unreadable && `${file.unreadable} ${plural(file.unreadable, 'line')} could not be read.`,
   ];
   $('#im-o').textContent = leftOut.filter(Boolean).join(' ');
@@ -195,14 +230,13 @@ function drawTotals() {
   }
   const now = balanceNow(account);
   const after = isLiability(account) ? now + total : now - total;
-  const signed = (n: number) => (n < 0 ? `−${money(-n)}` : money(n));
   const hint = file?.balance
-    ? ` The file ends at ${signed(file.balance.amount)} on ${shortDate(file.balance.date)}.`
+    ? ` The file ends at ${money(file.balance.amount)} on ${shortDate(file.balance.date)}.`
     : '';
   $('#im-bq').textContent =
-    `${account.name} shows ${signed(now)}. Does that already count these expenses?${hint}`;
-  $('#im-by').textContent = `Yes, keep ${signed(now)}`;
-  $('#im-bn').textContent = `No, make it ${signed(roundCents(after))}`;
+    `${account.name} shows ${money(now)}. Does that already count these expenses?${hint}`;
+  $('#im-by').textContent = `Yes, keep ${money(now)}`;
+  $('#im-bn').textContent = `No, make it ${money(roundCents(after))}`;
   for (const answer of ['#im-by', '#im-bn']) {
     $(answer).setAttribute('aria-pressed', String(isCounted === (answer === '#im-by')));
   }
@@ -291,7 +325,7 @@ function onChange(event: Event) {
     if (other === item || (item.shop && other.shop === item.shop && !other.isByHand)) {
       other.expense.cat = cat;
       setSubcategory(other.expense, guessSub(other.expense.desc, cat, other.kind));
-      other.expense.to = guessDestination(cat, other.shop, other.expense.from);
+      other.expense.to = isRefund(other.expense) ? '' : guessDestination(cat, other.shop, other.expense.from);
     }
   }
   draw();

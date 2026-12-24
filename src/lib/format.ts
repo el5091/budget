@@ -3,20 +3,21 @@ import { shortDate } from './dates.ts';
 /** The one place that decides currency and number style. */
 const LOCALE = 'en-US';
 const currency = (options: Intl.NumberFormatOptions = {}) =>
-  new Intl.NumberFormat(LOCALE, { style: 'currency', currency: 'USD', ...options });
+  new Intl.NumberFormat(LOCALE, { style: 'currency', currency: 'USD', signDisplay: 'negative', ...options });
 const exact = currency();
 const whole = currency({ maximumFractionDigits: 0 });
 const compact = currency({ notation: 'compact', maximumFractionDigits: 1 });
 
 const MINUS = '−';
 
-export const money = (n: number) => exact.format(n || 0);
-export const moneyWhole = (n: number) => whole.format(Math.round(n || 0));
-export const moneyCompact = (n: number) => compact.format(n || 0);
+const write = (format: Intl.NumberFormat, n: number) => format.format(n || 0).replace('-', MINUS);
+export const money = (n: number) => write(exact, n);
+export const moneyWhole = (n: number) => write(whole, Math.round(n || 0));
+export const moneyCompact = (n: number) => write(compact, n);
 export const signedMoney = (n: number) => (n < 0 ? MINUS : '+') + money(Math.abs(n));
 export const formatShares = (n: number) => String(Number(n.toFixed(6)));
-/** Whole dollars with a proper minus sign. */
-export const balanceWhole = (n: number) => (n < 0 ? MINUS : '') + moneyWhole(Math.abs(n));
+/** What an expense cost, or with a plus what a refund gave back. */
+export const spentMoney = (n: number) => (n < 0 ? signedMoney(-n) : money(n));
 
 export const plural = (n: number, one: string, many = `${one}s`) => (n === 1 ? one : many);
 

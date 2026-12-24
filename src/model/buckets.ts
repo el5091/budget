@@ -51,3 +51,7 @@ export function categoryChip(key: string) {
     ? `<span class="chip"><i style="background:none;box-shadow:inset 0 0 0 2px var(--mute)"></i>${name}</span>`
     : chip(color, name);
 }
+
+/** How full a bucket's bar is; without a target, full once anything was spent. */
+export const barPercent = (spent: number, target: number | null) =>
+  spent <= 0 ? 0 : target ? Math.min(100, (spent / target) * 100) : 100;

@@ -1,6 +1,6 @@
 import { monthName, monthOf } from '../lib/dates.ts';
 import { $, accountOptions, esc, setHtml } from '../lib/dom.ts';
-import { balanceWhole, money, moneyWhole } from '../lib/format.ts';
+import { money, moneyWhole } from '../lib/format.ts';
 import { sumBy, wholePercents } from '../lib/numbers.ts';
 import {
   ACCOUNT_TYPES,
@@ -21,12 +21,10 @@ export function drawAccounts() {
   const accounts = records.acct
     .map((a) => ({ ...a, balance: balanceOf(a) }))
     .sort((a, b) => accountRank(a.type) - accountRank(b.type) || a.name.localeCompare(b.name));
-  $('#k-nw').textContent = balanceWhole(netWorth());
+  $('#k-nw').textContent = moneyWhole(netWorth());
   const assets = sumBy(accounts, (a) => (isLiability(a) ? 0 : a.balance));
   const debts = sumBy(accounts, (a) => (isLiability(a) ? a.balance : 0));
-  $('#k-nwp').textContent = debts
-    ? `${balanceWhole(assets)} you have, minus ${balanceWhole(debts)} you owe`
-    : '';
+  $('#k-nwp').textContent = debts ? `${moneyWhole(assets)} you have, minus ${moneyWhole(debts)} you owe` : '';
   drawBars(accounts);
   setHtml(
     $('#cards'),
@@ -70,10 +68,12 @@ function drawBars(accounts: AccountWithBalance[]) {
 
 /** What moved in the month on screen. Money that helps is green: coming in, or paying off a debt. */
 function monthHtml(account: Account) {
-  const { in: received, out } = accountFlow(account.id, inViewedMonth);
+  const { in: received, out, back } = accountFlow(account.id, inViewedMonth);
   const owed = isLiability(account);
   const moves = [
-    received > 0 && `<b class="up">${owed ? '−' : '+'}${moneyWhole(received)} ${owed ? 'paid' : 'in'}</b>`,
+    !owed && received > 0 && `<b class="up">+${moneyWhole(received)} in</b>`,
+    owed && received > back && `<b class="up">−${moneyWhole(received - back)} paid</b>`,
+    owed && back > 0 && `<b class="up">−${moneyWhole(back)} refunded</b>`,
     out > 0 && `<b>${owed ? '+' : '−'}${moneyWhole(out)} ${owed ? 'charged' : 'out'}</b>`,
   ].filter(Boolean);
   const label = clock.month === monthOf(clock.today) ? 'This month' : monthName(clock.month);

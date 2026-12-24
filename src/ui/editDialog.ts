@@ -9,7 +9,14 @@ import { formatShares, money } from '../lib/format.ts';
 import { PRECISE_DIGITS, numberBox, settleAll } from '../lib/numberBox.ts';
 import { roundCents, roundShares } from '../lib/numbers.ts';
 import { accountTypeOptions, isLiability, isOwedType } from '../model/accountTypes.ts';
-import { accountName, assetAccounts, balanceOf, balanceToday, findAccount } from '../model/balances.ts';
+import {
+  accountName,
+  assetAccounts,
+  balanceOf,
+  balanceToday,
+  findAccount,
+  isRefund,
+} from '../model/balances.ts';
 import { categoryOptions } from '../model/buckets.ts';
 import { goalProgress, lastRank } from '../model/goals.ts';
 import { costPerShare, editHolding, quoteFor } from '../model/holdings.ts';
@@ -63,6 +70,7 @@ const FIELDS = {
   by: { label: 'By (optional)', control: 'optionalDate' },
   desc: { label: 'Description', control: 'text', wide: true },
   amt: { label: 'Amount', control: 'money' },
+  back: { label: 'This is a refund: the money came back', control: 'check' },
   cat: { label: 'Bucket', control: 'category' },
   sub: { label: 'Category', control: 'subcategory' },
   from: { label: 'Paid from', control: 'account', wide: true },
@@ -132,6 +140,16 @@ function followBucket(values: Values) {
   fill(subcategoryName({ cat: text('cat'), sub: String(values.sub ?? '') }));
   $(idOf('cat')).addEventListener('change', () => fill(guessSubcategory(text('desc'), text('cat'))));
 }
+/** A refund goes back to where it was paid from, and nowhere else. */
+function followRefund() {
+  const update = () => {
+    const isBack = checked('back');
+    $(idOf('from')).closest('label')!.firstChild!.textContent = isBack ? 'Paid back to' : FIELDS.from.label;
+    $(idOf('to')).closest('label')!.hidden = isBack;
+  };
+  $(idOf('back')).addEventListener('change', update);
+  update();
+}
 function replaceSubcategory<T extends { sub?: string }>(entry: T) {
   const { sub: _old, ...rest } = entry;
   return { ...rest, ...withSubcategory(text('sub')) } as T;
@@ -166,15 +184,19 @@ const loggedByRule = (entry: { rec?: string }) =>
   entry.rec ? 'This was logged by a repeating entry — edits change only this one.' : '';
 
 const expense: Editor<Expense> = {
-  title: () => 'Edit expense',
-  fields: ['date', 'desc', 'amt', 'cat', 'sub', 'from', 'to'],
-  setUp: followBucket,
-  values: (e) => ({ ...e }),
+  title: (e) => (isRefund(e) ? 'Edit refund' : 'Edit expense'),
+  fields: ['date', 'desc', 'amt', 'cat', 'sub', 'from', 'to', 'back'],
+  setUp(values) {
+    followBucket(values);
+    followRefund();
+  },
+  values: (e) => ({ ...e, amt: Math.abs(e.amt), back: isRefund(e) }),
   note: loggedByRule,
   read(old) {
     const fields = readExpenseFields();
+    const refund = checked('back') ? { amt: -fields.amt, to: '' } : {};
     return fields.desc && fields.amt > 0
-      ? replaceSubcategory({ ...old, date: text('date'), ...fields })
+      ? replaceSubcategory({ ...old, date: text('date'), ...fields, ...refund })
       : NEEDS_AMOUNT;
   },
 };

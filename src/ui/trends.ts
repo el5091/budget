@@ -78,7 +78,7 @@ function drawSpending(months: TrendPoint[]) {
   const bars = months.map((m, i) => {
     const x = SIZE.left + step * i + step / 2;
     let top = chart.baseline;
-    const blocks = BUCKETS.filter((b) => m.byBucket[b.key]).map((b) => {
+    const blocks = BUCKETS.filter((b) => m.byBucket[b.key] > 0).map((b) => {
       const amount = m.byBucket[b.key];
       const height = (amount / scale.high) * chart.plotHeight;
       top -= height;

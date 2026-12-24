@@ -1,9 +1,9 @@
 /* Activity: this month's expenses and paychecks. */
 import { shortDate, yearOf } from '../lib/dates.ts';
 import { $, $$, $input, esc, pressOnly, setHtml } from '../lib/dom.ts';
-import { money, moneyWhole } from '../lib/format.ts';
+import { money, moneyWhole, spentMoney } from '../lib/format.ts';
 import { sumBy } from '../lib/numbers.ts';
-import { accountName, paycheckAccountNames, viewedMonthExpenses } from '../model/balances.ts';
+import { accountName, isRefund, paycheckAccountNames, viewedMonthExpenses } from '../model/balances.ts';
 import type { MonthStats } from '../model/balances.ts';
 import { BUCKETS, categoryChip } from '../model/buckets.ts';
 import { subcategoryName } from '../model/subcategories.ts';
@@ -23,7 +23,7 @@ function expenseRow(expense: Expense) {
   const ref = refTo('exp', expense);
   const sub = subcategoryName(expense);
   const accounts = [accountName(expense.from), expense.to ? `→ ${accountName(expense.to)}` : ''];
-  return `<tr data-ed="${ref}">${dateCell(expense)}<td class="a"><b>${esc(expense.desc)}</b></td><td class="m">${categoryChip(expense.cat)}${sub ? ` <span class="sbn">${esc(sub)}</span>` : ''}</td><td class="m mute">${esc(accounts.filter(Boolean).join(' '))}</td><td class="r b"><b>${money(expense.amt)}</b></td>${deleteCell(ref)}</tr>`;
+  return `<tr data-ed="${ref}">${dateCell(expense)}<td class="a"><b>${esc(expense.desc)}</b>${isRefund(expense) ? ' <span class="sbn">Refund</span>' : ''}</td><td class="m">${categoryChip(expense.cat)}${sub ? ` <span class="sbn">${esc(sub)}</span>` : ''}</td><td class="m mute">${esc(accounts.filter(Boolean).join(' '))}</td><td class="r b"><b${isRefund(expense) ? ' class="up"' : ''}>${spentMoney(expense.amt)}</b></td>${deleteCell(ref)}</tr>`;
 }
 export function drawExpenses() {
   const search = $input('#xq').value.trim().toLowerCase();

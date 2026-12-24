@@ -7,7 +7,7 @@ import { clearInputs, numberOf, onSubmit, textOf } from '../lib/forms.ts';
 import { money, moneyWhole, nextDateNote } from '../lib/format.ts';
 import { newId } from '../lib/numbers.ts';
 import { accountTypeOptions, isOwedType } from '../model/accountTypes.ts';
-import { assetAccounts, defaultAccountId, liabilityAccounts } from '../model/balances.ts';
+import { assetAccounts, defaultAccountId, isRefund, liabilityAccounts } from '../model/balances.ts';
 import { BUCKETS, bucketInfo, categoryInfo, categoryOptions } from '../model/buckets.ts';
 import { fillPaycheck, splitAmounts, withSplit } from '../model/paychecks.ts';
 import type { PayAmounts } from '../model/paychecks.ts';
@@ -84,6 +84,15 @@ function drawSubcategory() {
   fillSubcategorySelect(select, bucket, isKept ? select.value : guess);
 }
 
+const isRefundTicked = () => $input('#e-back').checked;
+function drawRefund() {
+  const isBack = isRefundTicked();
+  $('#e-frl').textContent = isBack ? 'Paid back to' : 'Paid from';
+  $('#e-repw').hidden = isBack;
+  $('#e-go').textContent = isBack ? 'Add refund' : 'Add expense';
+  drawDestination();
+}
+
 /** Which accounts the money can go to, and what that means, for the chosen bucket. */
 function destinationChoices(category: string) {
   const cards = liabilityAccounts();
@@ -103,7 +112,7 @@ function destinationChoices(category: string) {
 function drawDestination() {
   const category = $select('#e-cat').value;
   const select = $select('#e-to');
-  const choices = destinationChoices(category);
+  const choices = isRefundTicked() ? null : destinationChoices(category);
   $('#e-tow').hidden = !choices;
   if (!choices) {
     select.value = '';
@@ -125,7 +134,9 @@ function sortIntoBucket() {
   const description = textOf('#e-desc');
   const hint = $('#e-hint');
   const lower = description.toLowerCase();
-  const past = description ? records.exp.findLast((e) => e.desc.toLowerCase() === lower) : undefined;
+  const past = description
+    ? records.exp.findLast((e) => !isRefund(e) && e.desc.toLowerCase() === lower)
+    : undefined;
   const guess = past ? null : guessCategory(description);
   if (past) {
     $input('#e-amt').value ||= String(past.amt);
@@ -151,32 +162,37 @@ function sortIntoBucket() {
 }
 
 async function addExpense() {
+  const isBack = isRefundTicked();
+  const size = numberOf('#e-amt');
   const template: ExpenseTemplate = {
     desc: textOf('#e-desc'),
-    amt: numberOf('#e-amt'),
+    amt: isBack ? -size : size,
     cat: $select('#e-cat').value as Category,
     ...withSubcategory($select('#e-sub').value),
     from: $select('#e-from').value,
     to: $('#e-tow').hidden ? '' : $select('#e-to').value,
   };
-  if (!template.desc || !(template.amt > 0)) {
+  if (!template.desc || !(size > 0)) {
     return showAddError('Add a description and an amount');
   }
   const date = $input('#e-date').value || clock.today;
-  const repeats = $select('#e-rep').value as Frequency | '';
+  const repeats = isBack ? '' : ($select('#e-rep').value as Frequency | '');
   closeAddDialog();
   clearInputs('#e-desc', '#e-amt', '#e-rep');
   showAddError('');
   $('#e-hint').textContent = '';
   hasChosenBucket = hasChosenSubcategory = false;
   destinationFor = '';
+  $input('#e-back').checked = false;
+  drawRefund();
   drawSubcategory();
   if (repeats) {
     const next = await addRepeating(repeats, date, { kind: 'exp', t: template });
     toast(`${template.desc} ${repeatNote(repeats, next)}`);
   } else {
     void saveRecord('exp', { id: newId(), date, ...template });
-    toast(`Added ${money(template.amt)} to ${categoryInfo(template.cat).name}`);
+    const { name } = categoryInfo(template.cat);
+    toast(isBack ? `${money(size)} back, taken off ${name}` : `Added ${money(size)} to ${name}`);
   }
 }
 
@@ -344,6 +360,7 @@ export function initAddForms() {
   $('#e-sub').addEventListener('change', () => {
     hasChosenSubcategory = true;
   });
+  $('#e-back').addEventListener('change', drawRefund);
   $('#e-desc').addEventListener('input', sortByDescription);
   onSubmit('#f-exp', addExpense, showAddError);
 

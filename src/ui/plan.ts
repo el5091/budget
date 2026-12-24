@@ -6,7 +6,7 @@ import { moneyWhole } from '../lib/format.ts';
 import { clamp, roundCents, sumBy, toNumber } from '../lib/numbers.ts';
 import { planningIncome } from '../model/balances.ts';
 import type { MonthStats } from '../model/balances.ts';
-import { BUCKETS, chip } from '../model/buckets.ts';
+import { BUCKETS, barPercent, chip } from '../model/buckets.ts';
 import type { BucketInfo } from '../model/buckets.ts';
 import { monthPlan, planTotal } from '../model/plans.ts';
 import type { MonthPlan } from '../model/plans.ts';
@@ -53,8 +53,11 @@ function drawRing(stats: MonthStats) {
   const circle = (extra: string) =>
     `<circle cx="100" cy="100" r="${RING.radius}" fill="none" stroke-width="${RING.width}" ${extra}/>`;
   let start = 0;
-  const parts = BUCKETS.filter((b) => stats.byBucket[b.key]).map(({ key, color }) => {
-    const length = (stats.byBucket[key] / stats.spent) * around;
+  // a bucket with more refunded than spent has no part in the ring
+  const drawn = BUCKETS.filter((b) => stats.byBucket[b.key] > 0);
+  const whole = sumBy(drawn, (b) => stats.byBucket[b.key]);
+  const parts = drawn.map(({ key, color }) => {
+    const length = (stats.byBucket[key] / whole) * around;
     const gap = length > 4 ? 2 : 0;
     const part = circle(
       `stroke="${color}" stroke-dasharray="${length - gap} ${around - length + gap}" stroke-dashoffset="${-start}" transform="rotate(-90 100 100)"`,
@@ -63,7 +66,7 @@ function drawRing(stats: MonthStats) {
     return part;
   });
   $('#donut').innerHTML =
-    `${stats.spent ? parts.join('') : circle('stroke="var(--line)"')}<text x="100" y="104" text-anchor="middle" class="d-v">${moneyWhole(stats.spent)}</text><text x="100" y="126" text-anchor="middle" class="d-l">spent</text>`;
+    `${drawn.length ? parts.join('') : circle('stroke="var(--line)"')}<text x="100" y="104" text-anchor="middle" class="d-v">${moneyWhole(stats.spent)}</text><text x="100" y="126" text-anchor="middle" class="d-l">spent</text>`;
 }
 
 function drawUsual({ key }: BucketInfo, targets: Targets) {
@@ -90,7 +93,7 @@ function drawRow({ key, accountType }: BucketInfo, spent: number, target: number
   part('t').textContent = target === null ? '' : `of ${moneyWhole(target)}`;
   // a full bar is the target; past it, the bar is all that was spent and the tick marks the target
   const isPast = target !== null && spent > target;
-  part('f').style.width = `${target ? Math.min(100, (spent / target) * 100) : spent ? 100 : 0}%`;
+  part('f').style.width = `${barPercent(spent, target)}%`;
   part('k').style.left = isPast ? `calc(${(target / spent) * 100}% - 1px)` : '';
   part('k').hidden = !isPast || !target;
 

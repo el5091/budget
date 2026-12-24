@@ -24,7 +24,8 @@ export const shopKey = (desc: string) =>
 
 const startsWithName = (longer: string, name: string) =>
   name.length >= SHORTEST_NAME && longer.startsWith(`${name} `);
-const isSameShop = (a: string, b: string) => !!a && (a === b || startsWithName(a, b) || startsWithName(b, a));
+export const isSameShop = (a: string, b: string) =>
+  !!a && (a === b || startsWithName(a, b) || startsWithName(b, a));
 
 /** The bank's text made readable: no long reference numbers, and no shouting. */
 export function tidyDescription(desc: string) {
@@ -41,6 +42,21 @@ export function tidyDescription(desc: string) {
     .replace(/ [a-z]{2}$/i, (state) => state.toUpperCase());
 }
 
+const NOT_A_REFUND = /\btax\b|payment|autopay|thank you|\bpymt\b/i;
+const REFUND = /\b(refund|return|returns|reversal|reversed|cash ?back|(statement|merchandise) credit)\b/i;
+const OTHER_MONEY_IN = /transfer|xfer|payroll|salary|direct dep|deposit|interest|dividend/i;
+/** Whether money that came in is a refund. On a card, whatever is not a payment is one. */
+export function refundChance({ desc, kind }: BankRow, isCard: boolean, isKnownShop: boolean) {
+  const text = `${desc} ${kind.replaceAll('_', ' ')}`;
+  if (NOT_A_REFUND.test(text)) {
+    return 'none';
+  }
+  if (REFUND.test(text)) {
+    return 'sure';
+  }
+  return OTHER_MONEY_IN.test(text) ? 'none' : isCard ? 'sure' : isKnownShop ? 'maybe' : 'none';
+}
+
 /** The newest expense at the same shop, with the name to use for this one. */
 export function pastExpense(desc: string, newestFirst: Expense[]) {
   const key = shopKey(desc);
@@ -50,7 +66,7 @@ export function pastExpense(desc: string, newestFirst: Expense[]) {
 }
 
 /**
- * For each bank row, the logged expense it is a copy of. Each expense is used up once, so two equal coffees
+ * For each bank row, the logged expense it is a copy of. Amounts are what was spent, less than zero for refunds. Each expense is used up once, so two equal coffees
  * on one day need two logged ones. The same day and shop goes before the same amount a few days apart.
  */
 export function findLogged(rows: BankRow[], expenses: Expense[], accountId: string) {
@@ -61,8 +77,7 @@ export function findLogged(rows: BankRow[], expenses: Expense[], accountId: stri
       if (found.has(row)) {
         continue;
       }
-      const size = Math.abs(row.amount);
-      const match = [...free].find((e) => Math.abs(e.amt - size) < 0.005 && isMatch(row, e));
+      const match = [...free].find((e) => Math.abs(e.amt - row.amount) < 0.005 && isMatch(row, e));
       if (match) {
         free.delete(match);
         found.set(row, match);

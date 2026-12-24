@@ -47,6 +47,12 @@ const EXAMPLE: MonthStats = {
   byBucket: perBucket((b) => (78 * b.startPercent) / 100),
 };
 
+/** A band cannot be thinner than nothing: a bucket with more refunded than spent is left out. */
+function withoutNegatives(stats: MonthStats): MonthStats {
+  const byBucket = perBucket((b) => Math.max(0, stats.byBucket[b.key]));
+  return { ...stats, byBucket, spent: sumBy(BUCKETS, (b) => byBucket[b.key]) };
+}
+
 function buildFlow(stats: MonthStats) {
   const fromBalances = Math.max(0, stats.spent - stats.net);
   const unassigned = Math.max(0, stats.net - stats.spent);
@@ -115,7 +121,7 @@ export function drawMoneyFlow() {
   const width = Math.max(280, svg.clientWidth || 600);
   const isNarrow = width < NARROW;
   const height = Math.round(Math.min(460, Math.max(isNarrow ? 360 : 280, width * 0.56)));
-  const month = viewedMonthStats();
+  const month = withoutNegatives(viewedMonthStats());
   const isEmpty = !month.gross && !month.spent;
   note.hidden = !isEmpty;
   note.textContent = !isEmpty

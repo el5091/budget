@@ -480,6 +480,7 @@ textarea {
   }
 }
 #p-rx .ck,
+#f-exp .ck,
 #f-hold .ck:not([hidden]) {
   display: flex;
   align-items: center;

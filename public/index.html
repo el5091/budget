@@ -561,15 +561,21 @@
         <label>Amount<input id="e-amt" data-num="2" inputmode="decimal" placeholder="0.00" /></label>
         <label>Bucket<select id="e-cat"></select></label>
         <label>Category<select id="e-sub"></select></label>
-        <label>Paid from<select id="e-from"></select></label>
+        <label
+          ><span id="e-frl">Paid from</span
+          ><select id="e-from"></select
+        ></label>
         <label id="e-tow" hidden
           ><span id="e-tol">Moves into</span
           ><select id="e-to"></select
         ></label>
-        <label>Repeats<select id="e-rep"></select></label>
+        <label id="e-repw">Repeats<select id="e-rep"></select></label>
+        <label class="ck full"
+          ><input type="checkbox" id="e-back" />This is a refund: the money came back</label
+        >
         <p class="hint" id="e-hint"></p>
         <div class="acts">
-          <button class="pri" type="submit">Add expense</button
+          <button class="pri" type="submit" id="e-go">Add expense</button
           ><button type="button" class="sg" data-import>Import from bank</button>
         </div>
         <datalist id="e-hist"></datalist>

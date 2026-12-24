@@ -1,7 +1,7 @@
 // Bank files: columns, signs, dates, and rows that are already logged. The layouts are made up after common banks.
 import { parseCsv } from '../src/lib/csv.ts';
 import { isSpendingPositive, parseAmount, readBankFile } from '../src/model/bankFile.ts';
-import { findLogged, pastExpense, shopKey, tidyDescription } from '../src/model/bankMatch.ts';
+import { findLogged, pastExpense, refundChance, shopKey, tidyDescription } from '../src/model/bankMatch.ts';
 let fail = 0;
 let n = 0;
 const eq = (got, want, name) => {
@@ -58,7 +58,7 @@ const e = (id, date, desc, amt, from = 'c') => ({ id, date, desc, amt, from, to:
 eq(pastExpense('WEGMANS #12 ROCHESTER NY', [e(1, '2026-11-01', 'Wegmans', 5)])?.name, 'Wegmans', 'your own name for it');
 eq(pastExpense('STARBUCKS 456', [e(1, '2026-11-01', 'Starbucks 123', 5)])?.name, 'Starbucks 456', 'same shop, other store');
 eq(pastExpense('GASTRO PUB', [e(1, '2026-11-01', 'Gas', 5)]), null, 'only whole words');
-const row = (date, desc, size) => ({ date, desc, kind: '', amount: -size });
+const row = (date, desc, size) => ({ date, desc, kind: '', amount: size });
 const logged = (rows, list, acct = 'c') => { const m = findLogged(rows, list, acct); return rows.map((r) => m.get(r)?.id ?? 0); };
 eq(logged([row('2026-12-03', 'CAFE', 5), row('2026-12-03', 'CAFE', 5)], [e(1, '2026-12-03', 'Cafe', 5)]), [1, 0], 'two coffees, one logged');
 eq(logged([row('2026-12-05', 'RENT CO', 900)], [e(1, '2026-12-01', 'Rent', 900)]), [1], 'posted days later');
@@ -67,5 +67,13 @@ eq(logged([row('2026-12-03', 'CAFE', 5)], [e(1, '2026-12-03', 'Cafe', 5, 'other'
 eq(logged([row('2026-12-03', 'CAFE', 5)], [e(1, '2026-12-03', 'Cafe', 5, '')]), [1], 'no account given');
 eq(logged([1, 2, 3, 4, 5].map((d) => row(`2026-12-0${d}`, 'SUBWAY', 2.9)), [1, 2, 3].map((d) => e(d, `2026-12-0${d}`, 'Subway', 2.9))), [1, 2, 3, 0, 0], 'daily fares');
 eq(logged([row('2026-12-03', 'BOOKS', 5), row('2026-12-03', 'CAFE', 5)], [e(1, '2026-12-03', 'Cafe', 5)]), [0, 1], 'the right shop first');
+eq(logged([row('2026-12-03', 'CAFE', -5), row('2026-12-03', 'CAFE', 5)], [e(1, '2026-12-03', 'Cafe', 5)]), [0, 1], 'a refund is not a copy of the purchase');
+eq(logged([row('2026-12-03', 'CAFE', -5)], [e(1, '2026-12-03', 'Cafe', -5)]), [1], 'a refund logged before');
+const back = (desc, card, known = false, kind = '') => refundChance({ date: '2026-12-03', desc, kind, amount: -5 }, card, known);
+eq(['AMAZON REFUND', 'Merchandise return', 'POS REVERSAL 12/03', 'CASH BACK REWARD'].map((d) => back(d, false)), ['sure', 'sure', 'sure', 'sure'], 'says so');
+eq(['ONLINE PAYMENT THANK YOU', 'AUTOPAY 1234', 'RETURNED PAYMENT', 'INTEREST CREDIT'].map((d) => back(d, true, true)), ['none', 'none', 'none', 'none'], 'payments to a card are not refunds');
+eq(back('TARGET 0042', true), 'sure', 'a shop crediting a card'); eq(back('TARGET 0042', true, false, 'Payment'), 'none', 'the bank calls it a payment');
+eq(['ACME PAYROLL', 'IRS TREAS 310 TAX REFUND', 'ZELLE FROM SAM', 'Transfer from savings'].map((d) => back(d, false)), ['none', 'none', 'none', 'none'], 'income is not a refund');
+eq(back('TARGET 0042', false, true), 'maybe', 'a shop you know'); eq(back('SAM', false, true, 'ACCT_XFER'), 'none', 'a transfer');
 console.log(`${n - fail}/${n} bank file checks passed`);
 process.exit(fail ? 1 : 0);

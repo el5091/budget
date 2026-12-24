@@ -15,7 +15,7 @@ function sliceHtml(bucket: SplitBucket, slice: Slice, longest: number) {
   const { name, amount, usual } = slice;
   const compare = usual === null ? '' : usual >= 0.5 ? `usually ${moneyWhole(usual)}` : 'new this month';
   const label = name || 'No category';
-  return `<button type="button" class="bds" data-sl="${bucket}" data-name="${esc(name)}"><span class="slt"><span>${esc(label)}${compare ? `<small>${compare}</small>` : ''}</span><b class="num">${moneyWhole(amount)}</b></span><span class="trk"><span class="f" style="width:${(amount / longest) * 100}%;background:${name ? categoryInfo(bucket).color : 'var(--g)'}"></span></span></button>`;
+  return `<button type="button" class="bds" data-sl="${bucket}" data-name="${esc(name)}"><span class="slt"><span>${esc(label)}${compare ? `<small>${compare}</small>` : ''}</span><b class="num">${moneyWhole(amount)}</b></span><span class="trk"><span class="f" style="width:${(Math.max(0, amount) / longest) * 100}%;background:${name ? categoryInfo(bucket).color : 'var(--g)'}"></span></span></button>`;
 }
 function bucketHtml(bucket: SplitBucket) {
   const slices = breakdown(records.exp, bucket, clock.month);
