@@ -3,6 +3,7 @@ import { $, esc, setHtml } from '../lib/dom.ts';
 import { money } from '../lib/format.ts';
 import { accountName, paycheckAccountNames } from '../model/balances.ts';
 import { categoryInfo } from '../model/buckets.ts';
+import { isExtra, nameOfPay } from '../model/moneyIn.ts';
 import { FREQUENCIES, lastHandled, nextDate, paydayFor } from '../model/schedule.ts';
 import type { Repeating } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
@@ -13,9 +14,9 @@ import { toast } from './toast.ts';
 function describe(rule: Repeating) {
   if (rule.kind === 'pay') {
     return {
-      name: rule.t.src || 'Paycheck',
+      name: nameOfPay(rule.t),
       amount: rule.vary ? 'Varies' : `+${money(rule.t.net)}`,
-      kind: 'paycheck',
+      kind: isExtra(rule.t) ? 'money in' : 'paycheck',
       from: '',
       to: paycheckAccountNames(rule.t),
     };
@@ -58,7 +59,7 @@ export function drawRepeating() {
   setHtml(
     $('#recl'),
     sorted.map(rowHtml).join('') ||
-      '<p class="mute">Nothing repeats yet. When you add an expense or paycheck, choose how often under Repeats.</p>',
+      '<p class="mute">Nothing repeats yet. When you add an expense, paycheck or other money in, choose how often under Repeats.</p>',
   );
 }
 

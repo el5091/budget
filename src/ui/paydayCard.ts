@@ -1,13 +1,14 @@
 /* Asks how much came in when a paycheck that varies is due. */
 import { countWaiting, waitingFor } from '../app/repeating.ts';
 import { shortDate } from '../lib/dates.ts';
-import { $, $button, $input, $select, esc, pauseButtons } from '../lib/dom.ts';
+import { $, $button, $input, $select, accountOptions, esc, pauseButtons } from '../lib/dom.ts';
 import { numberOf } from '../lib/forms.ts';
 import { money } from '../lib/format.ts';
 import { numberBox, settleAll } from '../lib/numberBox.ts';
 import { roundCents } from '../lib/numbers.ts';
 import { assetAccounts } from '../model/balances.ts';
 import { splitAmounts, withSplit } from '../model/paychecks.ts';
+import { isExtra, isPlanned, moneyIn, nameOfPay } from '../model/moneyIn.ts';
 import { matchingPlan, savedPlans } from '../model/plans.ts';
 import { entryIdFor, isWeekend, paydayFor } from '../model/schedule.ts';
 import type { IsoDate, RepeatingPaycheck } from '../model/types.ts';
@@ -52,34 +53,62 @@ export function drawPaydayCard() {
     arrived === scheduled
       ? ''
       : `, paid ${shortDate(arrived)} because ${shortDate(scheduled)} is a ${isWeekend(scheduled) ? 'weekend' : 'bank holiday'}`;
+  const isOther = isExtra(rule.t);
   const amountInput = (id: string, placeholder: string) => numberBox(id, { placeholder });
-  card.innerHTML = `<h2>Payday. How much came in?</h2>
-    <p class="mute">${esc(rule.t.src || 'Paycheck')} for ${shortDate(scheduled)}${moved}.${more > 0 ? ` ${more} more to enter after this.` : ''}</p>
-    <div class="pdf"><label>Take-home${amountInput('pd-net', rule.t.net ? `about ${rule.t.net}` : '0.00')}</label><label>Before taxes (optional)${amountInput('pd-gross', '0.00')}</label><label>Date it arrived<input id="pd-date" type="date" value="${arrived}"></label><label>Plan<select id="pd-plan"></select></label>${split.html(rule.t.to)}</div>
+  const { net, to } = rule.t;
+  const into = `<option value="">Not tracked</option>${accountOptions(accounts, to)}`;
+  const fields = isOther
+    ? `<label>Amount${amountInput('pd-net', net ? `about ${net}` : '0.00')}</label><label>Date it arrived<input id="pd-date" type="date" value="${arrived}"></label><label>Went into<select id="pd-to">${into}</select></label>`
+    : `<label>Take-home${amountInput('pd-net', net ? `about ${net}` : '0.00')}</label><label>Before taxes (optional)${amountInput('pd-gross', '0.00')}</label><label>Date it arrived<input id="pd-date" type="date" value="${arrived}"></label><label>Plan<select id="pd-plan"></select></label>${split.html(to)}`;
+  card.innerHTML = `<h2>${isOther ? 'How much came in?' : 'Payday. How much came in?'}</h2>
+    <p class="mute">${esc(nameOfPay(rule.t))} for ${shortDate(scheduled)}${moved}.${more > 0 ? ` ${more} more to enter after this.` : ''}</p>
+    <div class="pdf">${fields}</div>
     <p class="neg" id="pd-e" role="alert"></p>
-    <div class="row"><button type="button" class="pri" id="pd-go">Add paycheck</button><button type="button" id="pd-skip">Skip this one</button></div>`;
+    <div class="row"><button type="button" class="pri" id="pd-go">${isOther ? 'Add money in' : 'Add paycheck'}</button><button type="button" id="pd-skip">Skip this one</button></div>`;
   if (isNext) {
     pauseButtons(card);
   }
-  split.load(rule.t.split);
-  fillPlanSelect($select('#pd-plan'), matchingPlan(rule.t.plan, rule.t.net, savedPlans())?.id);
-  $('#pd-go').addEventListener('click', () => void add(rule, scheduled));
+  if (!isOther) {
+    split.load(rule.t.split);
+    fillPlanSelect($select('#pd-plan'), matchingPlan(rule.t.plan, net, savedPlans())?.id);
+  }
+  $('#pd-go').addEventListener('click', () => void (isOther ? addOther : add)(rule, scheduled));
   $('#pd-skip').addEventListener('click', () => void skip(rule, scheduled));
 }
 
-function problemWith(net: number, gross: number, date: IsoDate) {
+function problemWithBasics(net: number, date: IsoDate) {
   if (!(net > 0)) {
     return 'Enter how much came in.';
   }
-  if (gross && gross < net) {
+  return !date || date > clock.today ? 'Pick the day it arrived.' : '';
+}
+function problemWith(net: number, gross: number, date: IsoDate) {
+  if (net > 0 && gross && gross < net) {
     return 'Before taxes should be more than take-home.';
   }
-  if (!date || date > clock.today) {
-    return 'Pick the day it arrived.';
-  }
-  return split.problem(net);
+  return problemWithBasics(net, date) || split.problem(net);
 }
 
+async function addOther(rule: RepeatingPaycheck, scheduled: IsoDate) {
+  const unreadable = settleAll($('#pdc'));
+  const net = roundCents(numberOf('#pd-net'));
+  const date = $input('#pd-date').value;
+  const problem = unreadable || problemWithBasics(net, date);
+  if (problem) {
+    $('#pd-e').textContent = problem;
+    return;
+  }
+  $button('#pd-go').disabled = true;
+  const { src } = rule.t;
+  const id = entryIdFor(rule, scheduled);
+  const template = moneyIn(src, net, $select('#pd-to').value, isPlanned(rule.t));
+  await saveRecord('pay', { id, date, ...template, rec: rule.id });
+  await saveRecord('rec', { ...rule, last: scheduled });
+  toast(`${src} added · ${money(net)}`, () => {
+    deleteRecord('pay', id);
+    return saveRecord('rec', rule);
+  });
+}
 async function add(rule: RepeatingPaycheck, scheduled: IsoDate) {
   const unreadable = settleAll($('#pdc'));
   const net = roundCents(numberOf('#pd-net'));

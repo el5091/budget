@@ -1,6 +1,7 @@
 /* The starter checklist on Overview. */
 import { recoveryKeyDate } from '../app/recovery.ts';
 import { $, $button, closest, setHtml } from '../lib/dom.ts';
+import { isExtra } from '../model/moneyIn.ts';
 import { TARGETS_ID } from '../model/targets.ts';
 import { isLoaded, records } from '../state/records.ts';
 import { session } from '../state/session.ts';
@@ -29,7 +30,8 @@ const ITEMS: Item[] = [
   {
     key: 'pay',
     text: 'Set up your paycheck',
-    isDone: () => records.pay.length > 0 || records.rec.some((r) => r.kind === 'pay'),
+    isDone: () =>
+      records.pay.some((p) => !isExtra(p)) || records.rec.some((r) => r.kind === 'pay' && !isExtra(r.t)),
     open: () => openAddDialog('pay'),
   },
   {

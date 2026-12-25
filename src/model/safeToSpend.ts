@@ -5,6 +5,7 @@ import { clock } from '../state/clock.ts';
 import { records } from '../state/records.ts';
 import { balanceToday, findAccount, monthStats } from './balances.ts';
 import { goalProgress } from './goals.ts';
+import { isExtra } from './moneyIn.ts';
 import { monthPlan } from './plans.ts';
 import { getTargets, isAmountTarget } from './targets.ts';
 import type { Account, IsoDate } from './types.ts';
@@ -65,12 +66,16 @@ function brings(item: Coming) {
     return 0;
   }
   const accounts = Object.keys(item.moves);
+  if (item.amount === null && item.extra) {
+    return 0; // interest of an unknown size is not worth stopping for
+  }
   if (item.amount === null) {
     return !accounts.length || accounts.some(isSpendingId) ? null : 0;
   }
   return accounts.length ? sumBy(accounts, (id) => (isSpendingId(id) ? item.moves[id]! : 0)) : item.amount;
 }
-function findPayday(coming: Coming[]) {
+function findPayday(all: Coming[]) {
+  const coming = all.filter((item) => !item.extra);
   const biggest = Math.max(0, ...coming.map((item) => brings(item) ?? 0));
   const isPayday = (item: Coming) => {
     const amount = brings(item);
@@ -99,7 +104,7 @@ function planLeft(untilPayday: Coming[], restOfMonth: Coming[]): SafeToSpend['pl
   const targets = getTargets();
   const stats = monthStats(monthOf(clock.today));
   const arrived = stats.paychecks.filter((p) => p.date <= clock.today);
-  const isKnown = EVERYDAY.every((key) => isAmountTarget(targets, key)) || arrived.length > 0;
+  const isKnown = EVERYDAY.every((key) => isAmountTarget(targets, key)) || arrived.some((p) => !isExtra(p));
   if (!isKnown) {
     return null;
   }

@@ -129,6 +129,9 @@ p {
   justify-content: space-between;
   margin-bottom: 22px;
 }
+.lst + .hd {
+  margin-top: 56px;
+}
 button,
 input,
 select {
@@ -492,6 +495,7 @@ textarea {
 }
 #p-rx .ck,
 #f-exp .ck,
+#f-in .ck:not([hidden]),
 #f-hold .ck:not([hidden]) {
   display: flex;
   align-items: center;

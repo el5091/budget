@@ -55,3 +55,7 @@ export function categoryChip(key: string) {
 /** How full a bucket's bar is; without a target, full once anything was spent. */
 export const barPercent = (spent: number, target: number | null) =>
   spent <= 0 ? 0 : target ? Math.min(100, (spent / target) * 100) : 100;
+
+/** Shown where someone logs a refund in Savings or Investments, which would make what they saved negative. */
+export const NOT_A_REFUND =
+  'Got interest or a dividend? Use Money in instead. Moved money to another account? That is not a refund: untick it and pick the bucket Transfer.';

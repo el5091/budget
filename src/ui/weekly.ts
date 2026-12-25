@@ -52,7 +52,7 @@ function noticesOf({ higher }: WeekReview) {
   const waiting = countWaiting('exp') + countWaiting('pay');
   return [
     ...(waiting
-      ? [`${waiting} ${plural(waiting, 'amount')} to enter on Overview: bills or paychecks that vary.`]
+      ? [`${waiting} ${plural(waiting, 'amount')} to enter on Overview: bills or money in that varies.`]
       : []),
     ...alerts().map(alertText),
     ...higher.map((b) => `${b.name} was ${money(b.amount)}. It is usually about ${moneyWhole(b.usual)}.`),

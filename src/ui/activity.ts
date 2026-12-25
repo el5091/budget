@@ -1,4 +1,4 @@
-/* Activity: this month's expenses and paychecks. */
+/* Activity: this month's expenses, paychecks and other money in. */
 import { shortDate, yearOf } from '../lib/dates.ts';
 import { $, $$, $input, esc, pressOnly, setHtml } from '../lib/dom.ts';
 import { money, moneyWhole, plural, spentMoney } from '../lib/format.ts';
@@ -12,6 +12,8 @@ import {
 } from '../model/balances.ts';
 import type { MonthStats } from '../model/balances.ts';
 import { BUCKETS, categoryChip } from '../model/buckets.ts';
+import { isExtra, isPlanned, nameOfPay } from '../model/moneyIn.ts';
+import { newestFirst } from '../model/order.ts';
 import { subcategoryName } from '../model/subcategories.ts';
 import type { Expense, Paycheck } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
@@ -80,12 +82,18 @@ function paycheckRow(paycheck: Paycheck) {
   const onPhone = (label: string) => `<span class="mo">${label} </span>`;
   return `<tr data-ed="${ref}">${dateCell(paycheck)}<td class="a"><b>${esc(paycheck.src || 'Paycheck')}</b></td><td class="r m">${onPhone('Gross')}${money(gross)}</td><td class="r m">${onPhone('Taxes')}${money(tax)}${deductions}</td><td class="r b"><b>${money(net)}</b></td><td class="r m">${gross ? taxRate(tax, gross) : '—'}</td><td class="m mute">${accounts ? onPhone('→') : ''}${esc(accounts)}</td>${deleteCell(ref)}</tr>`;
 }
+function extraRow(entry: Paycheck) {
+  const ref = refTo('pay', entry);
+  const outside = isPlanned(entry) ? '' : ' <span class="sbn">Not in plan</span>';
+  return `<tr data-ed="${ref}">${dateCell(entry)}<td class="a"><b>${esc(nameOfPay(entry))}</b>${outside}</td><td class="m mute">${esc(paycheckAccountNames(entry))}</td><td class="r b"><b class="up">+${money(entry.net)}</b></td>${deleteCell(ref)}</tr>`;
+}
 export function drawPaychecks(stats: MonthStats) {
-  const sorted = [...stats.paychecks].sort((a, b) => b.date.localeCompare(a.date));
+  const sorted = newestFirst(stats.paychecks.filter((p) => !isExtra(p)));
   setHtml($('#pt'), sorted.map(paycheckRow).join('') || emptyRow(8, 'No paychecks logged this month.'));
 
   const year = yearOf(clock.month);
-  const thisYear = records.pay.filter((p) => yearOf(p.date) === year);
+  const inYear = records.pay.filter((p) => yearOf(p.date) === year);
+  const thisYear = inYear.filter((p) => !isExtra(p));
   const gross = sumBy(thisYear, (p) => p.gross);
   const tax = sumBy(thisYear, (p) => p.tax);
   const ded = sumBy(thisYear, (p) => p.ded ?? 0);
@@ -93,6 +101,13 @@ export function drawPaychecks(stats: MonthStats) {
   $('#p-ytd').textContent = thisYear.length
     ? `${year} so far: ${moneyWhole(gross)} gross · ${moneyWhole(tax)} taxes (${gross ? taxRate(tax, gross) : '0%'}) · ${ded ? `${moneyWhole(ded)} deductions · ` : ''}${moneyWhole(net)} take-home ·`
     : '';
+
+  setHtml(
+    $('#it'),
+    newestFirst(stats.extras).map(extraRow).join('') || emptyRow(5, 'No other money in this month.'),
+  );
+  const extras = inYear.filter(isExtra);
+  $('#i-ytd').textContent = extras.length ? `${year} so far: ${money(sumBy(extras, (p) => p.net))} ·` : '';
 }
 
 const filterButtons = () => $$('#xf button[data-f]');
@@ -144,6 +159,7 @@ export function initActivity() {
 }
 
 export interface RecentEntry {
+  id: string;
   ref: string;
   date: string;
   name: string;

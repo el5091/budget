@@ -5,6 +5,7 @@ import { sumBy } from '../lib/numbers.ts';
 import { viewedMonthStats } from '../model/balances.ts';
 import type { MonthStats } from '../model/balances.ts';
 import { BUCKETS, perBucket } from '../model/buckets.ts';
+import { isExtra } from '../model/moneyIn.ts';
 import { amountPaidTo } from '../model/paychecks.ts';
 import { isLoaded, records } from '../state/records.ts';
 
@@ -39,6 +40,7 @@ interface Placed extends FlowNode {
 /** A made-up month, drawn in grey while there is nothing to show. */
 const EXAMPLE: MonthStats = {
   paychecks: [],
+  extras: [],
   gross: 100,
   tax: 22,
   ded: 0,
@@ -57,7 +59,13 @@ function buildFlow(stats: MonthStats) {
   const fromBalances = Math.max(0, stats.spent - stats.net);
   const unassigned = Math.max(0, stats.net - stats.spent);
   const nodes: FlowNode[] = [
-    { id: 'gross', column: 0, value: stats.gross, name: 'Gross pay', fill: 'var(--ink)' },
+    {
+      id: 'gross',
+      column: 0,
+      value: stats.gross,
+      name: stats.paychecks.some(isExtra) ? 'Money in' : 'Gross pay',
+      fill: 'var(--ink)',
+    },
     { id: 'tax', column: 1, value: stats.tax, name: 'Taxes', fill: HATCH, linkFill: 'var(--tax)' },
     { id: 'ded', column: 1, value: stats.ded, name: 'Deductions', fill: 'var(--ded)' },
     { id: 'net', column: 1, value: stats.net, name: 'Take-home', fill: 'var(--net)' },

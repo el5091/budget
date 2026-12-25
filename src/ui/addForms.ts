@@ -8,7 +8,8 @@ import { money, moneyWhole, nextDateNote } from '../lib/format.ts';
 import { newId } from '../lib/numbers.ts';
 import { accountTypeOptions, isOwedType } from '../model/accountTypes.ts';
 import { assetAccounts, defaultAccountId, isRefund, liabilityAccounts } from '../model/balances.ts';
-import { BUCKETS, bucketInfo, categoryInfo, categoryOptions } from '../model/buckets.ts';
+import { NOT_A_REFUND, BUCKETS, bucketInfo, categoryInfo, categoryOptions } from '../model/buckets.ts';
+import { isExtra } from '../model/moneyIn.ts';
 import { fillPaycheck, splitAmounts, withSplit } from '../model/paychecks.ts';
 import type { PayAmounts } from '../model/paychecks.ts';
 import { readQuickEntry } from '../model/quickEntry.ts';
@@ -33,7 +34,7 @@ import { SplitEditor } from './splitEditor.ts';
 import { fillSubcategorySelect } from './subcategorySelect.ts';
 import { toast } from './toast.ts';
 
-const DATE_INPUTS = ['#e-date', '#p-date', '#o-date'];
+const DATE_INPUTS = ['#e-date', '#p-date', '#i-date', '#o-date'];
 const paycheckSplit = new SplitEditor('p');
 let splitAccounts = '';
 
@@ -122,7 +123,9 @@ function destinationChoices(category: string) {
 function drawDestination() {
   const category = $select('#e-cat').value;
   const select = $select('#e-to');
-  const choices = isRefundTicked() ? null : destinationChoices(category);
+  const isBack = isRefundTicked();
+  $('#e-nr').textContent = isBack && bucketInfo(category)?.accountType ? NOT_A_REFUND : '';
+  const choices = isBack ? null : destinationChoices(category);
   $('#e-tow').hidden = !choices;
   if (!choices) {
     select.value = '';
@@ -325,7 +328,8 @@ function onPayInput(changed: keyof PayAmounts) {
   }
   drawPaycheckHint();
 }
-const lastPaycheck = () => [...records.pay].sort((a, b) => b.date.localeCompare(a.date))[0];
+const lastPaycheck = () =>
+  records.pay.filter((p) => !isExtra(p)).sort((a, b) => b.date.localeCompare(a.date))[0];
 function copyLastPaycheck() {
   const last = lastPaycheck();
   if (!last) {
@@ -429,7 +433,7 @@ export function initAddForms() {
   $('#p-where').innerHTML = paycheckSplit.html();
   setHtml($('#e-cat'), categoryOptions());
   setHtml($('#a-type'), accountTypeOptions());
-  for (const selector of ['#e-rep', '#p-rep']) {
+  for (const selector of ['#e-rep', '#p-rep', '#i-rep']) {
     setHtml($(selector), `<option value="">Just once</option>${frequencyOptions()}`);
   }
   for (const selector of DATE_INPUTS) {

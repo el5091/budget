@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (1725 checks, see Testing)
+- [x] App complete and tested (1835 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -81,6 +81,11 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - Expense: auto-sorted by keyword rules and by past entries with the same description, which also fill in amount and account.
   - Quick add (`#e-quick`, `readQuickEntry` in `src/model/quickEntry.ts`): "coffee 4.50 yesterday with visa" fills in the form below it. Nothing is saved until Add. Boxes changed by hand are left alone. What it does not recognize stays in the description.
   - Refund: an expense with a **negative** `amt` (`isRefund`), so every total follows by itself. Boxes always show it as a plain amount with the refund tick. It has no `to` and never repeats. A bucket can go below zero: bars and charts must cope.
+- **Money in** (`moneyIn.ts`, `addMoneyIn.ts`): interest, dividends, gifts. Saved in `pay` with `extra` and no taxes, so balances, repeats and trends count it by themselves.
+  - `extra: 'plan'` joins take-home and the month's plan; `'kept'` only raises its account. Savings and investment accounts start as `kept`.
+  - It is never payday, never "the first paycheck", and never the only income a plan goes by.
+  - "Make it money in" in a refund's edit window converts what was logged as a refund before this existed. Refunds in Savings or Investments show `NOT_A_REFUND`.
+- **Order of lists** (`order.ts`): newest day first, then added last first, from the time in the id. Use `newestFirst`, never a sort by date alone.
   - Paycheck: gross, taxes, deductions and take-home fill each other (`fillPaycheck`); "Fill in from my last paycheck". `ded` is optional: older entries have deductions inside `tax`.
   - Every number box also takes a sum (`=12.50+8`, `(2+3)*4`). They are text boxes marked `data-num="<decimals>"`: build them with `numberBox()`, read them with `numberOf`/`toNumber`, and call `settleAll(form)` before saving so nonsense is refused, not read as 0. `src/lib/arithmetic.ts` parses by hand; never use `eval`. On touch, `#calc` offers the operators the number pad lacks.
   - IOU, and Account.
@@ -238,6 +243,8 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `alerts_test.js` (23): when an account or bucket is worth a warning.
 - `week_test.js` (20) / `weekly_test.py` (67): the week, the usual one, higher bills; the check-in and alerts on screen.
 - `recovery_test.js` (14) / `recovery_test.py` (71): the key's shape and typing mistakes; making, using, replacing and removing it across devices, a missing key record, backups.
+- `money_in_test.js` (20): what other money in raises and leaves alone; `money_in_test.py` (84): logged, repeating, varying, edited, made from an old refund, and transfers.
+- `order_test.js` (6): newest day first, then what was added last.
 - `refunds_test.py` (35): by hand, edited, imported, and what they do to every total.
 - `safe_test.js` (42) / `safe_test.py` (37): what counts and until when; the number, its explanation, hiding and locking.
 - `quick_test.js` (33) / `quick_test.py` (32): reading a line; filling in the form.

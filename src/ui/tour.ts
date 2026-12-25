@@ -15,7 +15,7 @@ const STEPS = [
   {
     target: '#nv-add',
     title: 'Log it here',
-    text: 'Expenses, paychecks, money you lent and new accounts. Bills can repeat, so you only enter them once.',
+    text: 'Expenses, paychecks, other money in, money you lent and new accounts. Bills can repeat, so you only enter them once.',
   },
   {
     target: '[data-go=activity]',

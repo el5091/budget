@@ -74,6 +74,7 @@ const paycheckFields = {
   to: text,
   split,
   plan: (value: unknown) => (value == null ? undefined : readPlan(value)),
+  extra: (value: unknown) => (value === 'plan' || value === 'kept' ? value : undefined),
 };
 const repeatingFields = {
   freq: frequency,

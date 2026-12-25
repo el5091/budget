@@ -6,6 +6,7 @@ import { money } from '../lib/format.ts';
 import { numberAttributes } from '../lib/numberBox.ts';
 import { newId, roundCents } from '../lib/numbers.ts';
 import type { MonthStats } from '../model/balances.ts';
+import { isPlanned, nameOfPay } from '../model/moneyIn.ts';
 import { BUCKETS, chip } from '../model/buckets.ts';
 import {
   SAVED_PLAN_PREFIX,
@@ -47,14 +48,13 @@ export function pickedPlan(select: HTMLSelectElement, net: number): Plan | undef
 
 /* ---- The month's paychecks ---- */
 
-const nameOf = (p: Paycheck) => p.src || 'Paycheck';
 const boxHtml = (bucket: Bucket, name: string, color: string) =>
   `<label>${chip(color, name)}<input ${numberAttributes()} data-ppb="${bucket}" aria-label="${name}"></label>`;
 
 function cardHtml(paycheck: Paycheck) {
   const boxes = BUCKETS.map(({ key, name, color }) => boxHtml(key, name, color)).join('');
   return `<div class="pp" data-pp="${esc(paycheck.id)}">
-    <div class="pph"><p><b>${esc(nameOf(paycheck))}</b><small>${shortDate(paycheck.date)}</small></p><span class="num">${money(paycheck.net)}</span></div>
+    <div class="pph"><p><b>${esc(nameOfPay(paycheck))}</b><small>${shortDate(paycheck.date)}</small></p><span class="num">${money(paycheck.net)}</span></div>
     <label class="ppl">Plan<select data-pps>${optionHtml(USUAL, 'Usual plan')}${savedOptions()}${optionHtml(OWN, 'Its own amounts')}</select></label>
     <div class="ppb">${boxes}</div>
     <div class="ppf"><span data-ppn></span><button type="button" class="sg" data-ppk>Save as a plan</button></div>
@@ -116,7 +116,9 @@ function cardOf(event: Event) {
   if (!card || !paycheck) {
     return null;
   }
-  const sameMonth = records.pay.filter((p) => p.date.slice(0, 7) === paycheck.date.slice(0, 7));
+  const sameMonth = records.pay.filter(
+    (p) => isPlanned(p) && p.date.slice(0, 7) === paycheck.date.slice(0, 7),
+  );
   const plan = monthPlan(sameMonth, getTargets()).plans[sameMonth.indexOf(paycheck)]!;
   return { card, paycheck, plan };
 }

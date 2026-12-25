@@ -191,7 +191,7 @@
         <div class="band" style="padding-bottom: 0">
           <div class="wrap flt parts" id="av" role="group" aria-label="Show" style="margin-bottom: 0">
             <button aria-pressed="true" data-s="expenses">Expenses</button
-            ><button aria-pressed="false" data-s="paychecks">Paychecks</button
+            ><button aria-pressed="false" data-s="paychecks">Money in</button
             ><button aria-pressed="false" data-s="repeats">Repeating</button>
           </div>
         </div>
@@ -244,6 +244,23 @@
               </thead>
               <tbody id="pt"></tbody>
             </table>
+            <div class="hd" id="i-hd">
+              <h2>Other money in</h2>
+              <p class="mute"><span id="i-ytd"></span> Interest, dividends, gifts and the like.</p>
+            </div>
+            <table class="lst">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>What</th>
+                  <th>Went into</th>
+                  <th class="r">Amount</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="it"></tbody>
+            </table>
+            <button type="button" class="sg" data-add="in">Add money in</button>
           </div>
         </section>
 
@@ -579,6 +596,7 @@
       <div class="tabs" role="tablist">
         <button role="tab" data-t="exp" aria-selected="true">Expense</button
         ><button role="tab" data-t="pay" aria-selected="false">Paycheck</button
+        ><button role="tab" data-t="in" aria-selected="false">Money in</button
         ><button role="tab" data-t="owed" aria-selected="false">IOU</button
         ><button role="tab" data-t="acct" aria-selected="false">Account</button
         ><button role="tab" data-t="hold" aria-selected="false">Stock</button>
@@ -622,6 +640,7 @@
         <label class="ck full"
           ><input type="checkbox" id="e-back" />This is a refund: the money came back</label
         >
+        <p class="hint" id="e-nr" role="status"></p>
         <p class="hint" id="e-hint"></p>
         <div class="acts">
           <button class="pri" type="submit" id="e-go">Add expense</button
@@ -655,6 +674,30 @@
         <div class="acts">
           <button class="pri" type="submit">Add paycheck</button>
         </div>
+      </form>
+      <form class="frm" id="f-in" autocomplete="off">
+        <label>Date<input type="date" id="i-date" /></label>
+        <label class="wide"
+          >What is it?<input
+            id="i-src"
+            data-list="i-hist"
+            role="combobox"
+            aria-autocomplete="list"
+            placeholder="Dividend, interest, gift, sold a bike…"
+        /></label>
+        <label
+          ><span id="i-aml">Amount</span
+          ><input id="i-amt" data-num="2" inputmode="decimal" placeholder="0.00"
+        /></label>
+        <label>Goes into<select id="i-to"></select></label>
+        <label>Repeats<select id="i-rep"></select></label>
+        <label class="ck full" id="i-rx" hidden
+          ><input type="checkbox" id="i-vary" />The amount varies — ask me each time</label
+        >
+        <label class="ck full"><input type="checkbox" id="i-plan" />Count it in my plan</label>
+        <p class="hint" id="i-hint"></p>
+        <div class="acts"><button class="pri" type="submit">Add money in</button></div>
+        <datalist id="i-hist"></datalist>
       </form>
       <form class="frm" id="f-owed" autocomplete="off">
         <label>Who owes you<input id="o-who" placeholder="Name" /></label>
@@ -772,7 +815,7 @@
         <p class="err" role="alert" id="ed-e"></p>
         <div class="row">
           <button class="pri" id="ed-s">Save</button><button id="ed-c">Cancel</button
-          ><button id="ed-d" class="dang">Delete</button>
+          ><button id="ed-mv" hidden>Make it money in</button><button id="ed-d" class="dang">Delete</button>
         </div>
       </div>
     </dialog>

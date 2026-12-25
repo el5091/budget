@@ -3,6 +3,7 @@
 import { DAY_MS, addDays, parseDate } from '../lib/dates.ts';
 import { groupBy, roundCents, sumBy } from '../lib/numbers.ts';
 import { isSameShop, shopKey } from './bankMatch.ts';
+import { nameOfPay } from './moneyIn.ts';
 import { amountPaidTo, paidAccountIds, splitAmounts } from './paychecks.ts';
 import { entryIdFor, nextDate, nextDateAfter, paydayFor } from './schedule.ts';
 import type {
@@ -31,6 +32,8 @@ export interface Coming {
   estimated: boolean;
   /** The day it was due, for what still waits for its amount. It counts as coming today. */
   due?: IsoDate;
+  /** Money in that is not pay. */
+  extra?: Paycheck['extra'];
   /** What it adds to each account; negative when money leaves. */
   moves: Record<string, number>;
   /** What to open when it is tapped. */
@@ -77,7 +80,8 @@ function comingPaycheck(
   };
   const accounts = paidAccountIds(paycheck).filter(Boolean);
   const moves = Object.fromEntries(accounts.map((id) => [id, amountPaidTo(paycheck, id)]));
-  return { date, name: template.src || 'Paycheck', kind: 'pay', amount: net, estimated, moves, ref };
+  const extra = template.extra ? { extra: template.extra } : {};
+  return { date, name: nameOfPay(template), kind: 'pay', amount: net, estimated, moves, ref, ...extra };
 }
 
 /** The last few entries a rule logged, newest first. */

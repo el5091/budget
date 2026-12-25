@@ -1,14 +1,17 @@
 /* Overview: the month in numbers, buckets at a glance, and the latest entries. */
-import { monthName, yearOf } from '../lib/dates.ts';
+import { monthName, monthOf, yearOf } from '../lib/dates.ts';
 import { $, setHtml } from '../lib/dom.ts';
 import { money, moneyWhole, spentMoney } from '../lib/format.ts';
-import { isRefund, viewedMonthExpenses } from '../model/balances.ts';
+import { isRefund } from '../model/balances.ts';
 import type { MonthStats } from '../model/balances.ts';
 import { BUCKETS, barPercent, categoryInfo, chip } from '../model/buckets.ts';
+import { isExtra, nameOfPay } from '../model/moneyIn.ts';
 import { monthPlan } from '../model/plans.ts';
+import { newestFirst } from '../model/order.ts';
 import { subcategoryName } from '../model/subcategories.ts';
 import { getTargets } from '../model/targets.ts';
 import { clock } from '../state/clock.ts';
+import { records } from '../state/records.ts';
 import { recentRow } from './activity.ts';
 import type { RecentEntry } from './activity.ts';
 import { refTo } from './entryRow.ts';
@@ -40,20 +43,24 @@ export function drawOverview(stats: MonthStats) {
   });
   setHtml($('#ov-b'), bars.join(''));
 
-  const paychecks = stats.paychecks.map((p): RecentEntry => ({
+  const month = records.exp.filter((e) => monthOf(e.date) === clock.month);
+  const pay = [...stats.paychecks.filter((p) => !isExtra(p)), ...stats.extras];
+  const paychecks = pay.map((p): RecentEntry => ({
+    id: p.id,
     ref: refTo('pay', p),
     date: p.date,
-    name: p.src || 'Paycheck',
-    kind: 'Paycheck',
+    name: nameOfPay(p),
+    kind: isExtra(p) ? 'Money in' : 'Paycheck',
     amount: `+${money(p.net)}`,
   }));
-  const expenses = viewedMonthExpenses().map((e): RecentEntry => ({
+  const expenses = month.map((e): RecentEntry => ({
+    id: e.id,
     ref: refTo('exp', e),
     date: e.date,
     name: e.desc,
     kind: `${isRefund(e) ? 'Refund · ' : ''}${subcategoryName(e) || categoryInfo(e.cat).name}`,
     amount: spentMoney(e.amt),
   }));
-  const recent = [...paychecks, ...expenses].sort((a, b) => b.date.localeCompare(a.date)).slice(0, RECENT);
+  const recent = newestFirst([...paychecks, ...expenses]).slice(0, RECENT);
   setHtml($('#ov-r'), recent.map(recentRow).join('') || '<p class="mute">Nothing logged this month.</p>');
 }

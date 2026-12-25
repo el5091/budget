@@ -9,6 +9,7 @@ import { session } from '../state/session.ts';
 import { drawAccounts } from './accounts.ts';
 import { drawExpenses, drawPaychecks } from './activity.ts';
 import { drawAddForms, followNewDay } from './addForms.ts';
+import { drawAddMoneyIn } from './addMoneyIn.ts';
 import { drawStockForm } from './addStock.ts';
 import { drawAlerts } from './alerts.ts';
 import { drawBackupStatus } from './backup.ts';
@@ -51,6 +52,7 @@ export function render() {
   drawMonthSummary(month);
   drawAccounts();
   drawAddForms();
+  drawAddMoneyIn();
   drawStockForm();
   drawMoneyFlow();
   drawPlan(month);

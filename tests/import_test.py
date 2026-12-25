@@ -48,7 +48,7 @@ try:
     ck('logged one is left out and says why',[row('Green Market','input'),'Green Market, Dec 10' in row('Green Market','small')[0]],[[False],True])
     ck('sorted like last time',[row('Corner Deli','select'),row('Corner Deli','small')],[['Wants'],['Nov 28 · like last time']]);ck('by keyword',row('Netflix','select'),['Wants'])
     ck('card payment is a transfer to the card',[row('Payment to Visa','select'),row('Payment to Visa','[data-im=to]')],[['Transfer / card payment'],['Visa']])
-    ck('money in is left out',txt('#im-o'),'1 deposit or payment received left out. Log paychecks with + Add.');ck('button',txt('#im-go'),'Import 6 · $180.00')
+    ck('money in is left out',txt('#im-o'),'1 deposit or payment received left out. Log paychecks and other money in with + Add.');ck('button',txt('#im-go'),'Import 6 · $180.00')
     p.select_option('#im-c0','needs');ck('same shop follows',row('Lantern','select'),['Needs','Needs']);p.select_option('#im-c1','wants');p.select_option('#im-c0','savings');ck('but not one changed by hand',row('Lantern','select'),['Savings','Wants']);p.select_option('#im-c0','needs')
     p.click('#im-l .imr:has-text("Zqx") label');ck('untick',txt('#im-go'),'Import 5 · $175.00')
     ck('balance question',txt('#im-bq'),'Chase shows $1,452.00. Does that already count these expenses? The file ends at $1,325.00 on Dec 20.');ck('answers',[txt('#im-by'),txt('#im-bn')],['Yes, keep $1,452.00','No, make it $1,277.00'])

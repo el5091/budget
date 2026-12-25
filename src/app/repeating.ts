@@ -110,7 +110,8 @@ type NewRule =
 /** Starts a repeating entry and returns when it comes next. */
 export async function addRepeating(freq: Frequency, start: IsoDate, details: NewRule) {
   const rule: Repeating = { id: newId(), freq, start, day: dayOf(start), active: true, ...details };
-  if (rule.kind === 'pay' && start <= clock.today) {
+  const isUnknown = rule.vary && rule.kind === 'pay' && !rule.t.net;
+  if (rule.kind === 'pay' && !isUnknown && start <= clock.today) {
     // the check just entered counts as typed; the rule covers the ones after it
     const paycheck = { ...paycheckFrom(rule.t), id: entryIdFor(rule, start), date: start, rec: rule.id };
     await saveRecord('pay', paycheck);

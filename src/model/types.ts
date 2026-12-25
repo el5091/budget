@@ -47,6 +47,9 @@ export interface Paycheck extends Saved {
   split?: SplitPart[];
   /** What this check is for, in dollars. Without one it follows the usual targets. */
   plan?: Plan;
+  /** Other money in, such as interest or a gift, rather than pay. "plan" is planned with like pay; "kept"
+      only raises the balance of its account. It has no taxes: gross and net are the same. */
+  extra?: 'plan' | 'kept';
   /** Id of the repeating entry that logged this one. */
   rec?: string;
 }

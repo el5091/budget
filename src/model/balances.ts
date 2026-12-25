@@ -5,8 +5,10 @@ import { records } from '../state/records.ts';
 import { isLiability } from './accountTypes.ts';
 import { isBucket, perBucket } from './buckets.ts';
 import { marketChange } from './holdings.ts';
+import { isExtra, isPlanned } from './moneyIn.ts';
+import { newestFirst } from './order.ts';
 import { amountPaidTo, paidAccountIds } from './paychecks.ts';
-import type { Account, Bucket, Expense, IsoDate, IsoMonth, Paycheck, PaycheckTemplate } from './types.ts';
+import type { Account, Bucket, IsoDate, IsoMonth, Paycheck, PaycheckTemplate } from './types.ts';
 
 export const findAccount = (id: string | undefined) => records.acct.find((a) => a.id === id);
 export const accountName = (id: string | undefined) => findAccount(id)?.name ?? '';
@@ -46,7 +48,10 @@ export const netWorth = (upTo?: IsoDate) =>
   sumBy(records.acct, (a) => (isLiability(a) ? -1 : 1) * balanceOf(a, upTo));
 
 export interface MonthStats {
+  /** Pay, and other money in that is planned with. */
   paychecks: Paycheck[];
+  /** All other money in, planned with or not. */
+  extras: Paycheck[];
   gross: number;
   tax: number;
   ded: number;
@@ -55,7 +60,8 @@ export interface MonthStats {
   spent: number;
 }
 export function monthStats(month: IsoMonth): MonthStats {
-  const paychecks = records.pay.filter((p) => monthOf(p.date) === month);
+  const all = records.pay.filter((p) => monthOf(p.date) === month);
+  const paychecks = all.filter(isPlanned);
   const byBucket = perBucket(() => 0);
   let spent = 0;
   for (const expense of records.exp) {
@@ -66,6 +72,7 @@ export function monthStats(month: IsoMonth): MonthStats {
   }
   return {
     paychecks,
+    extras: all.filter(isExtra),
     gross: sumBy(paychecks, (p) => p.gross),
     tax: sumBy(paychecks, (p) => p.tax),
     ded: sumBy(paychecks, (p) => p.ded ?? 0),
@@ -75,16 +82,18 @@ export function monthStats(month: IsoMonth): MonthStats {
   };
 }
 export const viewedMonthStats = () => monthStats(clock.month);
-const newestFirst = (a: Expense, b: Expense) => b.date.localeCompare(a.date);
 export const viewedMonthExpenses = () =>
-  records.exp.filter((e) => monthOf(e.date) === clock.month).sort(newestFirst);
-export const allExpenses = () => [...records.exp].sort(newestFirst);
+  newestFirst(records.exp.filter((e) => monthOf(e.date) === clock.month));
+export const allExpenses = () => newestFirst(records.exp);
 
 /** Take-home to plan with: this month's, or the last month that had a paycheck. */
 export function planningIncome() {
-  const thisMonth = viewedMonthStats().net;
-  const latest = records.pay.reduce((last, p) => (p.date > last ? p.date : last), '');
-  return thisMonth || (latest ? monthStats(monthOf(latest)).net : 0);
+  const month = viewedMonthStats();
+  const pay = records.pay.filter((p) => !isExtra(p));
+  const latest = pay.reduce((last, p) => (p.date > last ? p.date : last), '');
+  // a gift before the first paycheck says nothing about the month's income
+  const hasPay = month.paychecks.some((p) => !isExtra(p));
+  return hasPay || !latest ? month.net : monthStats(monthOf(latest)).net;
 }
 
 export interface TrendPoint extends MonthStats {

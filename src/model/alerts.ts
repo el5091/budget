@@ -4,6 +4,7 @@ import { roundCents, sumBy } from '../lib/numbers.ts';
 import { clock } from '../state/clock.ts';
 import { records } from '../state/records.ts';
 import { assetAccounts, balanceToday, monthStats } from './balances.ts';
+import { isExtra } from './moneyIn.ts';
 import { monthPlan, planFor, sharesOf, withPlan } from './plans.ts';
 import { getTargets, isAmountTarget } from './targets.ts';
 import type { IsoDate, IsoMonth, Paycheck } from './types.ts';
@@ -45,10 +46,13 @@ function shortAccounts(coming: Coming[]): Alert[] {
 function paychecksAhead(coming: Coming[], month: IsoMonth) {
   const ahead: Paycheck[] = [];
   let isKnown = true;
-  for (const { kind, ref, amount, date, due } of coming) {
+  for (const { kind, ref, amount, date, due, extra } of coming) {
     const rule = records.rec.find((r) => r.id === ref.id);
     if (kind !== 'pay' || rule?.kind !== 'pay' || monthOf(due ?? date) !== month) {
       continue; // one dated ahead is already among the month's paychecks
+    }
+    if (extra === 'kept' || (extra && amount === null)) {
+      continue;
     }
     isKnown &&= amount !== null;
     const { plan, net } = rule.t;
@@ -64,13 +68,15 @@ function bucketAlerts(coming: Coming[]): Alert[] {
   const targets = getTargets();
   const stats = monthStats(month);
   const { ahead, isKnown } = paychecksAhead(coming, month);
-  const { total } = monthPlan([...stats.paychecks, ...ahead], targets);
+  const paychecks = [...stats.paychecks, ...ahead];
+  const hasPay = paychecks.some((p) => !isExtra(p));
+  const { total } = monthPlan(paychecks, targets);
   const lastDay = dayOf(monthEnd(month));
   const days = lastDay - dayOf(clock.today) + 1;
 
   return (['needs', 'wants'] as const).flatMap((bucket): Alert[] => {
     const planned = total[bucket];
-    if (planned <= 0 || (!isKnown && !isAmountTarget(targets, bucket))) {
+    if (planned <= 0 || (!(isKnown && hasPay) && !isAmountTarget(targets, bucket))) {
       return [];
     }
     const spent = stats.byBucket[bucket];

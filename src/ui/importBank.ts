@@ -230,7 +230,7 @@ function draw() {
   const received = file.rows.length - items.length;
   const leftOut = [
     received &&
-      `${received} ${plural(received, 'deposit or payment', 'deposits or payments')} received left out. Log paychecks with + Add.`,
+      `${received} ${plural(received, 'deposit or payment', 'deposits or payments')} received left out. Log paychecks and other money in with + Add.`,
     file.unreadable && `${file.unreadable} ${plural(file.unreadable, 'line')} could not be read.`,
   ];
   $('#im-o').textContent = leftOut.filter(Boolean).join(' ');

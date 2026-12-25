@@ -7,7 +7,7 @@ import { $, $button, $dialog, $input, $select, accountOptions, confirmTwice, esc
 import { numberOf } from '../lib/forms.ts';
 import { formatShares, money } from '../lib/format.ts';
 import { PRECISE_DIGITS, numberBox, settleAll } from '../lib/numberBox.ts';
-import { roundCents, roundShares } from '../lib/numbers.ts';
+import { newId, roundCents, roundShares } from '../lib/numbers.ts';
 import { accountTypeOptions, isLiability, isOwedType } from '../model/accountTypes.ts';
 import {
   accountName,
@@ -17,9 +17,10 @@ import {
   findAccount,
   isRefund,
 } from '../model/balances.ts';
-import { categoryOptions } from '../model/buckets.ts';
+import { NOT_A_REFUND, bucketInfo, categoryOptions } from '../model/buckets.ts';
 import { goalProgress, lastRank } from '../model/goals.ts';
 import { costPerShare, editHolding, quoteFor } from '../model/holdings.ts';
+import { isExtra, isPlanned, moneyIn, startsPlanned } from '../model/moneyIn.ts';
 import { planFor, sharesOf, withPlan } from '../model/plans.ts';
 import { fillPaycheck, splitAmounts, withSplit } from '../model/paychecks.ts';
 import { subcategoryName, withSubcategory } from '../model/subcategories.ts';
@@ -35,12 +36,13 @@ import type {
   Holding,
   Iou,
   Paycheck,
+  PaycheckTemplate,
   RecordOf,
   Repeating,
   SplitPart,
 } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
-import { deleteRecord, findRecord, records, saveRecords } from '../state/records.ts';
+import { deleteRecord, findRecord, records, saveRecord, saveRecords } from '../state/records.ts';
 import type { Entry } from '../state/records.ts';
 import { deleteWithUndo } from './entryRow.ts';
 import { onLockScreen } from './lockScreen.ts';
@@ -76,6 +78,9 @@ const FIELDS = {
   from: { label: 'Paid from', control: 'account', wide: true },
   to: { label: 'Moves into or pays down', control: 'account', wide: true },
   src: { label: 'Source', control: 'text', wide: true },
+  what: { label: 'What is it?', control: 'text', wide: true },
+  into: { label: 'Goes into', control: 'account', wide: true },
+  inplan: { label: 'Count it in my plan', control: 'check' },
   gross: { label: 'Gross', control: 'money' },
   tax: { label: 'Taxes', control: 'money' },
   ded: { label: 'Deductions', control: 'money' },
@@ -191,7 +196,7 @@ const expense: Editor<Expense> = {
     followRefund();
   },
   values: (e) => ({ ...e, amt: Math.abs(e.amt), back: isRefund(e) }),
-  note: loggedByRule,
+  note: (e) => (isRefund(e) && bucketInfo(e.cat)?.accountType ? NOT_A_REFUND : loggedByRule(e)),
   read(old) {
     const fields = readExpenseFields();
     const refund = checked('back') ? { amt: -fields.amt, to: '' } : {};
@@ -213,6 +218,25 @@ const paycheck: Editor<Paycheck> = {
     return error
       ? { error }
       : replaceSplit({ ...old, date: text('date'), ...fields }, splitAmounts(split.read(), fields.net));
+  },
+};
+
+const extraValues = (t: PaycheckTemplate) => ({
+  what: t.src,
+  amt: t.net || '',
+  into: t.to,
+  inplan: isPlanned(t),
+});
+const readExtraFields = () => moneyIn(text('what'), amount('amt'), text('into'), checked('inplan'));
+const NEEDS_NAME = { error: 'Say what it is and add an amount.' };
+const extraMoney: Editor<Paycheck> = {
+  title: () => 'Edit money in',
+  fields: ['date', 'what', 'amt', 'into', 'inplan'],
+  values: (p) => ({ date: p.date, ...extraValues(p) }),
+  note: loggedByRule,
+  read(old) {
+    const fields = readExtraFields();
+    return fields.src && fields.net > 0 ? { ...old, date: text('date'), ...fields } : NEEDS_NAME;
   },
 };
 
@@ -393,16 +417,33 @@ const repeatingPaycheck: Editor<Repeating> = {
   },
 };
 
+const repeatingExtra: Editor<Repeating> = {
+  title: () => 'Edit repeating entry',
+  fields: ['what', 'amt', 'into', 'freq', 'next', 'inplan', 'vary', 'active'],
+  values: (r) => ({ ...(r.kind === 'pay' ? extraValues(r.t) : {}), ...scheduleValues(r), vary: r.vary }),
+  note: () => RULE_NOTE,
+  read(old) {
+    const fields = readExtraFields();
+    const vary = checked('vary');
+    if (old.kind !== 'pay' || !fields.src || !(fields.net > 0 || (vary && fields.net === 0))) {
+      return NEEDS_NAME;
+    }
+    return { ...readSchedule(old), vary, t: { ...old.t, ...fields } };
+  },
+};
+
 /** The editor for an entry, or undefined for what is not edited here. */
+const ruleEditor = (rule: Repeating) =>
+  rule.kind === 'exp' ? repeatingExpense : isExtra(rule.t) ? repeatingExtra : repeatingPaycheck;
 function editorFor(collection: Collection, entry: RecordOf<Collection>) {
   const editors: Partial<Record<Collection, unknown>> = {
     exp: expense,
-    pay: paycheck,
+    pay: isExtra(entry as Paycheck) ? extraMoney : paycheck,
     owed: iou,
     acct: account,
     hold: holding,
     goal: savingGoal,
-    rec: (entry as Repeating).kind === 'pay' ? repeatingPaycheck : repeatingExpense,
+    rec: collection === 'rec' ? ruleEditor(entry as Repeating) : undefined,
   };
   return editors[collection] as Editor<RecordOf<Collection>> | undefined;
 }
@@ -466,6 +507,7 @@ function show(collection: Collection, entry: RecordOf<Collection>, isNew: boolea
   }
   editing = { collection, entry, isNew };
   $('#ed-d').hidden = isNew;
+  $('#ed-mv').hidden = !(collection === 'exp' && canBeMoneyIn(entry as Expense));
   const values = editor.values(entry);
   resetDelete();
   $('#ed-t').textContent = editor.title(entry);
@@ -505,7 +547,30 @@ function save() {
   });
 }
 
+/** Before there was "Money in", a refund was the only way to log interest or a gift. */
+const canBeMoneyIn = (entry: Expense) => {
+  const account = findAccount(entry.from);
+  return isRefund(entry) && !(account && isLiability(account));
+};
+/** Turns a refund into money in, on the same day and account. */
+function makeMoneyIn() {
+  const old = editing?.collection === 'exp' ? (editing.entry as Expense) : null;
+  if (!old) {
+    return;
+  }
+  const planned = startsPlanned(findAccount(old.from));
+  const entry = { id: newId(), date: old.date, ...moneyIn(old.desc, -old.amt, old.from, planned) };
+  void saveRecord('pay', entry);
+  deleteRecord('exp', old.id);
+  close();
+  toast(`${old.desc} is now money in`, async () => {
+    await saveRecord('exp', old);
+    deleteRecord('pay', entry.id);
+  });
+}
+
 export function initEditDialog() {
+  $('#ed-mv').addEventListener('click', makeMoneyIn);
   $('#ed-c').addEventListener('click', close);
   $('#ed-s').addEventListener('click', save);
   const ask = () =>

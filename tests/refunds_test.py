@@ -104,7 +104,7 @@ def steps(t):
     page.wait_for_selector('#im-l .imr')
     check('groups', t.texts('#im-l h3'), ['Check these 1', 'Money back 3'])
     check('an unknown shop has to be ticked', page.evaluate("[...document.querySelectorAll('#im-l .imr')].filter(r=>!r.querySelector('input').checked).map(r=>r.querySelector('b').textContent)"), ['Old Mill'])
-    check('only the payment is left out', text('#im-o'), '1 deposit or payment received left out. Log paychecks with + Add.')
+    check('only the payment is left out', text('#im-o'), '1 deposit or payment received left out. Log paychecks and other money in with + Add.')
     check('total is what it cost', text('#im-go'), 'Import 3 · $27.00')
     if t.shots:
         page.locator('#im').screenshot(path=f'{t.shots}/import.png')

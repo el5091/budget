@@ -7,6 +7,7 @@ import { onLockScreen } from './lockScreen.ts';
 const FIRST_FIELD = {
   exp: '#e-quick',
   pay: '#p-src',
+  in: '#i-src',
   owed: '#o-who',
   acct: '#a-name',
   hold: '#h-sym',
@@ -21,7 +22,11 @@ export const showAddError = (message: string) => {
 
 function showTab(tab: string) {
   for (const button of $$('.tabs button')) {
-    button.setAttribute('aria-selected', String(button.dataset.t === tab));
+    const isChosen = button.dataset.t === tab;
+    button.setAttribute('aria-selected', String(isChosen));
+    if (isChosen) {
+      button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
   }
   for (const form of $$('.frm')) {
     form.classList.toggle('on', form.id === `f-${tab}`);
@@ -43,10 +48,10 @@ function presetRepeat(freq: Frequency | undefined) {
 
 export function openAddDialog(tab: AddTab, repeat?: Frequency) {
   presetRepeat(repeat);
-  showTab(tab);
   if (!isAddOpen()) {
     $dialog('#add').showModal();
   }
+  showTab(tab);
   if (matchMedia('(pointer:fine)').matches) {
     $(FIRST_FIELD[tab]).focus();
   }
