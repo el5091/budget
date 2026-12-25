@@ -1,3 +1,4 @@
+/* A second lock: the service worker already gives the reader load rules that keep it from connecting. */
 const NOT_NEEDED = [
   'fetch',
   'XMLHttpRequest',
@@ -9,6 +10,11 @@ const NOT_NEEDED = [
   'indexedDB',
   'caches',
 ];
-for (const name of NOT_NEEDED) {
-  Object.defineProperty(self, name, { value: undefined });
+for (let scope = self as object; scope !== Object.prototype; scope = Object.getPrototypeOf(scope)) {
+  for (const name of NOT_NEEDED) {
+    if (scope === self || Object.hasOwn(scope, name)) {
+      Object.defineProperty(scope, name, { value: undefined });
+    }
+  }
 }
+Object.defineProperty(navigator, 'storage', { value: undefined });

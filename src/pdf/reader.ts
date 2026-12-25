@@ -16,8 +16,11 @@ export async function readPieces(data: ArrayBuffer, port: Worker): Promise<Piece
     useWasm: false,
     verbosity: 0,
   }).promise;
+  if (pdf.numPages > MAX_PAGES) {
+    throw Object.assign(new Error('Too many pages'), { name: 'TooLong' });
+  }
   const pieces: Piece[] = [];
-  for (let n = 1; n <= Math.min(pdf.numPages, MAX_PAGES); n++) {
+  for (let n = 1; n <= pdf.numPages; n++) {
     const page = await pdf.getPage(n);
     const { transform } = page.getViewport({ scale: 1 });
     const { items } = await page.getTextContent();

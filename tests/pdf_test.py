@@ -1,6 +1,8 @@
 """Importing PDF statements in the browser: real PDF files, the check against the balances, and files that cannot be read."""
 import re
 import sys
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from playwright.sync_api import sync_playwright
 
@@ -39,6 +41,26 @@ def raw_pdf(content='', trailer='', objects=()):
     return (out + f'trailer<</Size {len(parts) + 1}/Root 1 0 R{trailer}>>\nstartxref\n{start}\n%%EOF').encode('latin-1')
 
 
+reached = []
+
+
+class Elsewhere(BaseHTTPRequestHandler):
+    """Another server, which should never hear from the reader."""
+    def do_GET(self):
+        reached.append(self.path)
+        self.send_response(200)
+        self.send_header('content-type', 'text/javascript')
+        self.send_header('access-control-allow-origin', '*')
+        self.end_headers()
+
+    def log_message(self, *_):
+        pass
+
+
+elsewhere = HTTPServer(('127.0.0.1', 0), Elsewhere)
+threading.Thread(target=elsewhere.serve_forever, daemon=True).start()
+
+
 def steps(t):
     page, check, text, texts, tap = t.page, t.check, t.text, t.texts, t.tap
     printer = page.context.browser.new_page()
@@ -73,6 +95,7 @@ def steps(t):
     tap('#expenses [data-import]')
     choose(good, 'chase-dec.pdf')
     shot('review')
+    check('the year is shown if it is not this one', any('Dec 3, 2026' in n for n in texts('#im-l .imr label')))
     check('three lines', sorted(amounts()), ['$100.00', '$15.00', '$45.10'])
     check('readable name', any(n.startswith('Blue Lantern #12 Rochester NY') for n in names()))
     check('text stays text', [page.evaluate('window.hacked'), page.locator('#im-l img').count()], [None, 0])
@@ -95,6 +118,9 @@ def steps(t):
     choose(pdf(statement(ROWS[:2] + ROWS[3:])))
     check('a missing line', [text('#im-v').startswith('These are off by $1,000.00'), page.locator('#im-v.bad').count()], [True, 1])
     shot('off')
+    choose(good)
+    tap('#im-sw')
+    check('swapping ends the check', text('#im-v').startswith('You swapped money in and out'))
     csv = 'Date,Description,Amount\n12/14/2026,CAFE,-7.50\n12/13/2026,PAY,12\n'
     choose(csv.encode(), 'x.csv')
     check('a CSV file has no such line', [text('#im-v'), len(names())], ['', 1])
@@ -108,7 +134,7 @@ def steps(t):
     lines += put(40, 660, '12/03') + put(100, 660, 'BLUE') + put(130, 660, 'LANTERN') + put(405, 660, '- $4') + put(422.5, 660, '5.10')
     choose(raw_pdf(lines))
     check('built-in font, text in pieces', [len(names()), amounts()], [1, ['$45.10']])
-    check('no balances to check against', text('#im-v').startswith('The statement’s balances were not found'))
+    check('no balances to check against', 'The statement’s balances were not found' in text('#im-v'))
     choose(raw_pdf(lines.replace('BT /F1 10 Tf ', 'BT /F1 10 Tf 0 1 -1 0 0 0 Tm ')).replace(b'/Rotate 0', b'/Rotate 90'))
     check('a page on its side', amounts(), ['$45.10'])
 
@@ -143,6 +169,7 @@ def steps(t):
     tap('#expenses [data-import]')
     choose(good)
     check('works offline once it was used', len(names()), 3)
+    page.context.new_cdp_session(page).send('Network.clearBrowserCache')
     page.evaluate("caches.keys().then(ks=>Promise.all(ks.map(async k=>{const c=await caches.open(k);for(const r of await c.keys())if(/pdf-/.test(r.url))await c.delete(r)})))")
     page.reload()
     page.wait_for_timeout(1500)
@@ -158,6 +185,10 @@ def steps(t):
     page.wait_for_timeout(800)
     left = page.workers[-1].evaluate("['fetch','XMLHttpRequest','WebSocket','EventSource','indexedDB','caches','Worker'].filter(n=>self[n])")
     check('network and storage are off in the reader', left, [])
+    check('no other way to fetch', page.workers[-1].evaluate("[Object.getPrototypeOf(Object.getPrototypeOf(self)).fetch,navigator.storage].map(x=>typeof x)"), ['undefined', 'undefined'])
+    page.workers[-1].evaluate("u=>import(u).catch(()=>0)", f'http://127.0.0.1:{elsewhere.server_port}/x.js')
+    page.wait_for_timeout(300)
+    check('nor to load code from another server', reached, [])
     page.evaluate('window.w.terminate()')
 
     t.shots = SHOTS

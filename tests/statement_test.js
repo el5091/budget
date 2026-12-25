@@ -173,6 +173,51 @@ eq([two.isCombined, two.rows.length, two.balance], [true, 7, null], 'two account
 // the table goes on after a page break, with a footer and header between
 eq(short(read(card.replace('PURCHASE\n', 'PURCHASE\nPage 1 of 2     Call 1-800-555-0100 for questions.\n===\nSAM SMITH   Statement Date: 01/10/27\n'))), [cardRows, 0, 0], 'over two pages');
 
+// the year: how the period is written, offers with later dates, and none at all
+const years = (top) => { const got = read(`${top}\nBeginning balance  $100.00\nEnding balance  $39.90\nDate   Description   Amount\n12/28  WEGMANS  -45.10\n01/02  NETFLIX  -15.00`); return [got.rows.map((r) => r.date), got.isYearKnown]; };
+const known = [['2024-12-28', '2025-01-02'], true];
+for (const top of ['Billing Period: 12/11/24-01/10/25', 'Statement Period: Dec 11 2024-Jan 10 2025', 'December 11, 2024 through January 10, 2025', 'December 11 - January 10, 2025', 'Statement closing date 01/10/2025\nOffer valid 02/01/2025 through 01/31/2026', 'Payment due 02/05/2025\nClosing date 01/10/2025', '2024-12-11 to 2025-01-10'])
+  eq(years(top), known, `period: ${top}`);
+eq(years('January 10, 2025   Page 1 of 4'), [known[0], false], 'only a date at the top');
+eq(years('Hello')[1], false, 'no date at all');
+eq(read(plain).isYearKnown, true, 'years on the lines');
+
+// a bank statement that talks about cards, and the other way round
+const union = (balances) => read(`${balances ? 'Beginning balance  $1,000.00\nEnding balance  $1,954.90' : ''}
+Ask about our Visa: no minimum payment due for 60 days, no cash advance fee, new balance transfers.
+Statement period 12/01/26 - 12/31/26
+Date      Description                Amount
+12/03     WEGMANS                   -45.10
+12/15     ACME PAYROLL            1,000.00`);
+eq([union(true), union(false)].map((u) => [u.rows.map((r) => r.amount), u.difference, u.isWayKnown]), [[[-45.1, 1000], 0, true], [[-45.1, 1000], null, true]], 'not a card');
+eq(read('Statement period 12/01/26 - 12/31/26\nDate   Description   Amount\n12/03   WEGMANS   -45.10\n12/04   ZEBRA   20.00').isWayKnown, false, 'nothing says which way');
+// a credit union calls its balances what a card does
+const shares = read(`Statement period 12/01/26 - 12/31/26\nPrevious balance  $1,000.00\nNew balance  $1,954.90\nDate   Description                          Amount\n12/03   Point of Sale Withdrawal WEGMANS   -45.10\n12/15   Deposit ACME PAYROLL              1,000.00`);
+eq([shares.rows.map((r) => r.amount), shares.difference, shares.isWayKnown], [[-45.1, 1000], 0, true], 'what the lines say outweighs the names');
+// an idle account must not make it look right
+const idle = read(`Statement period 12/01/26 - 12/31/26\nBeginning balance  $1,000.00\nEnding balance  $900.00\nDate   Description   Amount\n12/03   Transfer to savings   -100.00\nSavings\nBeginning balance  $500.00\nEnding balance  $600.00\n12/03   Transfer from checking   100.00\nClub\nBeginning balance  $25.00\nEnding balance  $25.00`);
+eq([idle.isCombined, idle.difference, idle.balance], [true, null, null], 'several accounts are never said to add up');
+
+const table = (rows, head = 'Date     Description                          Amount') => short(read(`Statement period 12/01/26 - 12/31/26\n${head}\n${rows}`))[0].map((r) => r.slice(1));
+eq(table('12/03    CAFE PARIS       18.40            $20.00'), [['CAFE PARIS 18.40', -20]], 'the amount closest to its column');
+eq(table('12/03  GIFT CARD 25.00 STARBUCKS   25.50', ''), [['GIFT CARD 25.00 STARBUCKS', -25.5]], 'an amount inside the text');
+eq(table('12/03    CAFE PARIS       18.40            $20.00', ''), [['CAFE PARIS 18.40', -20]], 'dollars, not the foreign amount');
+eq(table('12/03    WEGMANS     $45.10⧫', ''), [['WEGMANS', -45.1]], 'a sign stuck to the amount');
+eq(read('12/03  WEGMANS  $45.10\n12/05  SHOP  Z15.00Z').unreadable, 1, 'an amount that cannot be read is counted');
+eq(table('12/03        45.10   WEGMANS\n12/05        15.00   NETFLIX.COM', 'Date        Amount   Description'), [['WEGMANS', -45.1], ['NETFLIX.COM', -15]], 'the text after the amount');
+eq(table('12/03    WEGMANS                               45.10\n         NETFLIX.COM                           15.00'), [['WEGMANS', -45.1], ['NETFLIX.COM', -15]], 'one date for two');
+eq(table('12/03    WEGMANS                               45.10          Rewards\n                                                              Deposits\n12/05    NETFLIX.COM                           15.00'), [['WEGMANS', -45.1], ['NETFLIX.COM', -15]], 'headings of a box beside it');
+eq(table('12/03    ZELLE                                 45.10\n         TO SAM\n         REF A\n         DEPOSIT\n12/05    NETFLIX.COM                           15.00').map((r) => r[1]), [-45.1, -15], 'long text is not a heading');
+eq(table('12/03    7-11 ROCHESTER                        45.10\n12/05    MARTINS 12 ROCHESTER                  15.00'), [['7-11 ROCHESTER', -45.1], ['MARTINS 12 ROCHESTER', -15]], 'shops that look like dates');
+eq(read('Statement period 12/01/26 - 12/31/26\nDate     Description                Amount\n12/03    SMUDGED\n\n12/05    BOOKS                       5.00').unreadable, 1, 'the first line without an amount');
+eq(short(read(`Statement period 12/01/26 - 12/31/26
+          Check                               Deposits/    Withdrawals/   Ending daily
+Date     Number   Description                 Additions    Subtractions        balance
+12/08    1234     Check                                          20.00          80.00
+Checks
+Number   Date       Amount
+1234     12/08       20.00`))[0].length, 1, 'a check listed twice');
+
 eq([read(''), read('Dear customer,\nOn December 3, 2026 we change our terms.\nThe fee is $5.00.')], [null, null], 'not a statement');
 eq(read('12/03  WEGMANS  45.10\n12/05  NETFLIX  15.00').rows.map((r) => [r.date, r.amount]), [['2026-12-03', -45.1], ['2026-12-05', -15]], 'no names, years or balances');
 eq(short(read('Dec 2, 2026  SHOP  $5.00\n02/30/2026  SHOP  $5.00')), [[['26-12-02', 'SHOP', -5]], null, 1], 'a day that does not exist');

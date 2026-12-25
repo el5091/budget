@@ -14,7 +14,7 @@ const FEWEST_PIECES = 5;
 
 export const isPdf = async (file: File) => (await file.slice(0, 1024).text()).includes('%PDF-');
 
-export type PdfProblem = 'no-reader' | 'locked' | 'damaged' | 'picture' | 'nothing-found';
+export type PdfProblem = 'no-reader' | 'locked' | 'too-long' | 'damaged' | 'picture' | 'nothing-found';
 
 let running: Worker | null = null;
 /** Stops reading, and forgets the file. */
@@ -48,7 +48,8 @@ export async function readPdfStatement(file: File): Promise<Statement | PdfProbl
     if (hasNoWorker) {
       return 'no-reader';
     }
-    return (e as Error).name === 'PasswordException' ? 'locked' : 'damaged';
+    const { name } = e as Error;
+    return name === 'PasswordException' ? 'locked' : name === 'TooLong' ? 'too-long' : 'damaged';
   } finally {
     worker.terminate();
     if (running === worker) {

@@ -19,6 +19,7 @@ Your iPhone ─┐                                  ┌─ Your PC
 | `public/fonts/` | The app's two fonts, bundled so nothing is requested from Google |
 | `public/config.js` | Where your Supabase details go (step 3) |
 | `public/supabase.js` | Supabase's sign-in and sync library, bundled so the app works offline |
+| `src/pdf/` | Reads PDF bank statements on your device, with Mozilla's PDF.js (Apache 2.0 license) |
 | `public/sw.js` | Lets the app open with no connection |
 | `public/manifest.webmanifest`, `public/icons/` | App name and icons for your home screen and desktop |
 | `supabase-setup.sql` | Creates the sync table and its privacy rules (step 2) |

@@ -3,7 +3,7 @@
 import { isPdf, readPdfStatement, stopReading } from '../app/pdfFile.ts';
 import type { PdfProblem } from '../app/pdfFile.ts';
 import { guessBankCategory, subcategoryGuesser } from '../app/sortWords.ts';
-import { monthOf, shortDate } from '../lib/dates.ts';
+import { monthOf, shortDate, yearOf } from '../lib/dates.ts';
 import {
   $,
   $button,
@@ -34,7 +34,7 @@ import {
 import { bucketInfo, categoryOptions } from '../model/buckets.ts';
 import type { Statement } from '../model/statement.ts';
 import { subcategoriesOf, subcategoryName, withSubcategory } from '../model/subcategories.ts';
-import type { Account, Category, Expense } from '../model/types.ts';
+import type { Account, Category, Expense, IsoDate } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
 import { deleteRecords, records, saveRecords } from '../state/records.ts';
 import { closeAddDialog } from './addDialog.ts';
@@ -76,6 +76,7 @@ const NO_CSV =
 const PDF_PROBLEMS: Record<PdfProblem, string> = {
   'no-reader': 'The PDF reader could not load. Check your connection and try again, or use a CSV file.',
   locked: 'This PDF needs a password to open. Use a copy without one, or a CSV file.',
+  'too-long': 'This PDF has more than 100 pages. Use a shorter statement, or a CSV file.',
   damaged: 'This PDF could not be read. Download it again, or use a CSV file.',
   picture:
     'This PDF is a picture, so there is no text to read. Download the statement from your bank’s website, or use a CSV file.',
@@ -192,6 +193,9 @@ function buildItems() {
     .sort((a, b) => b.expense.date.localeCompare(a.expense.date));
 }
 
+/** The year too, unless it is this one. */
+const dateWithYear = (date: IsoDate) =>
+  yearOf(date) === yearOf(clock.today) ? shortDate(date) : `${shortDate(date)}, ${yearOf(date)}`;
 function itemHtml(item: Item, index: number) {
   const { expense, note, isChosen } = item;
   const name = esc(expense.desc);
@@ -203,7 +207,7 @@ function itemHtml(item: Item, index: number) {
   const sub = subcategoriesOf(expense.cat).length
     ? `<select id="im-s${index}" data-im="sub" aria-label="Category">${subcategoryOptions(expense.cat, expense.sub)}</select>`
     : '';
-  return `<div class="imr" data-i="${index}"><input type="checkbox" id="im-k${index}" data-im="on" aria-label="Import ${name}"${isChosen ? ' checked' : ''}><label for="im-k${index}"><b>${name}</b><small>${shortDate(expense.date)}${note ? ` · ${esc(note)}` : ''}</small></label><span class="num${isRefund(expense) ? ' up' : ''}">${spentMoney(expense.amt)}</span><div class="ims"><select id="im-c${index}" data-im="cat" aria-label="Bucket">${categoryOptions(expense.cat)}</select>${sub}${destination}</div></div>`;
+  return `<div class="imr" data-i="${index}"><input type="checkbox" id="im-k${index}" data-im="on" aria-label="Import ${name}"${isChosen ? ' checked' : ''}><label for="im-k${index}"><b>${name}</b><small>${dateWithYear(expense.date)}${note ? ` · ${esc(note)}` : ''}</small></label><span class="num${isRefund(expense) ? ' up' : ''}">${spentMoney(expense.amt)}</span><div class="ims"><select id="im-c${index}" data-im="cat" aria-label="Bucket">${categoryOptions(expense.cat)}</select>${sub}${destination}</div></div>`;
 }
 function draw() {
   $('#im-r').hidden = !file;
@@ -231,23 +235,28 @@ function draw() {
   drawTotals();
 }
 
-/** Whether the lines found add up to the statement's own balances. */
+const COMPARE = 'Compare these with your statement.';
+/** What to look out for in a statement, or '' if everything about it is certain. */
+function doubtsAbout(found: Statement) {
+  const { difference, isCombined, isYearKnown, isWayKnown } = found;
+  const doubts = [
+    isSwapped && 'You swapped money in and out, so the check against the statement no longer applies.',
+    !isYearKnown && 'The year was not clear, so look at the dates.',
+    !isWayKnown && 'Money in and out may be the wrong way round. If so, swap them below.',
+    isCombined && 'This statement seems to cover more than one account. Untick what belongs to another one.',
+    !isCombined &&
+      difference === null &&
+      'The statement’s balances were not found, so nothing could be checked.',
+    !!difference &&
+      `These are off by ${money(difference)} from the statement’s balances. A line may be missing or misread.`,
+  ].filter(Boolean);
+  return doubts.length ? [...doubts, COMPARE].join(' ') : '';
+}
 function drawCheck() {
+  const doubts = statement ? doubtsAbout(statement) : '';
   const line = $('#im-v');
-  line.classList.toggle('bad', !!statement && statement.difference !== 0);
-  if (!statement) {
-    line.textContent = '';
-  } else if (statement.isCombined) {
-    line.textContent =
-      'This statement covers more than one account. Untick what belongs to another one, and compare the rest with your statement.';
-  } else if (statement.difference === null) {
-    line.textContent =
-      'The statement’s balances were not found, so nothing could be checked. Compare these with your statement.';
-  } else if (statement.difference) {
-    line.textContent = `These are off by ${money(statement.difference)} from the statement’s balances. A line may be missing or misread, so compare them with your statement.`;
-  } else {
-    line.textContent = 'Everything adds up to the balances on the statement.';
-  }
+  line.classList.toggle('bad', !!doubts);
+  line.textContent = doubts || (statement ? 'Everything adds up to the balances on the statement.' : '');
 }
 
 const balanceNow = (account: Account) => roundCents(balanceOf(account));

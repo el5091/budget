@@ -26,6 +26,7 @@ export interface Money {
   size: number;
   /** How the bank marked it, if it did. */
   mark: '-' | '+' | 'CR' | 'DR' | '';
+  hasDollar: boolean;
   /** Which words of the line it takes up; `end` is the first one after it. */
   start: number;
   end: number;
@@ -50,7 +51,8 @@ const isJoined = (a: Word, b: Word, height: number) =>
 function wordsOf(piece: Piece): Word[] {
   const perLetter = (piece.right - piece.x) / piece.text.length;
   return [...piece.text.matchAll(/\S+/g)].map(({ 0: text, index }) => ({
-    text: text.replace(/[−–—]/g, '-'),
+    // footnote signs may touch an amount
+    text: text.replace(/[−–—]/g, '-').replace(/(\d)[*†‡\u2190-\u2bff]+$/, '$1'),
     x: piece.x + index * perLetter,
     right: piece.x + (index + text.length) * perLetter,
   }));
@@ -128,6 +130,7 @@ export function amountsOn({ words, height }: Line): Money[] {
     found.push({
       size: Number(text.replace(/[^\d.]/g, '')),
       mark: mark as Money['mark'],
+      hasDollar: text.includes('$'),
       start,
       end,
       x: words[i]!.x,
@@ -139,10 +142,10 @@ export function amountsOn({ words, height }: Line): Money[] {
 }
 
 const isDay = (month: number, day: number) => month >= 1 && month <= 12 && day >= 1 && day <= 31;
+const MONTH_NAME =
+  /^(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)\.?$/i;
 const monthNumber = (word = '') =>
-  /^[a-z]{3,9}\.?$/i.test(word)
-    ? MONTHS.findIndex((m) => m.toLowerCase() === word.slice(0, 3).toLowerCase()) + 1
-    : 0;
+  MONTH_NAME.test(word) ? MONTHS.findIndex((m) => m.toLowerCase() === word.slice(0, 3).toLowerCase()) + 1 : 0;
 const fullYear = (text: string) => Number(text.length === 2 ? `20${text}` : text);
 
 /** 12/03 · 12/03/26 · 2026-12-03 · Dec 3 · December 3, 2026; null if there is no date at this word. */

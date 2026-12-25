@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (1622 checks, see Testing)
+- [x] App complete and tested (1723 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -29,11 +29,11 @@ A single-page web app (PWA) in TypeScript with no framework, installable on iPho
 | `src/lib/` | Small general helpers (dates, numbers, formats, page access) |
 | `src/styles/` | One stylesheet per part, joined in order by `app.css` |
 | `public/` | Copied as is: `index.html` (views `[data-v]`, and the CSP), `config.js` (public values), `sw.js`, `supabase.js` (vendored 2.119.2), fonts, icons, manifest |
-| `scripts/build.mjs` | Builds `dist/`: one `app.js`, one `app.css`, and `public/`. Fills the CSP's server address from `config.js` |
+| `scripts/build.mjs` | Builds `dist/`: one `app.js`, one `app.css`, `pdf-*.js` (the PDF reader and its worker, named after their contents), and `public/`. Fills the CSP's server address from `config.js` |
 | `supabase-setup.sql`, `supabase/` | Table, owner-only rules, clock trigger, realtime (safe to rerun); the `prices` function |
 | `tests/` | See Testing |
 
-`dist/` is generated and not committed. The app has no runtime dependencies beyond `supabase.js`; everything in `package.json` is a build tool.
+`dist/` is generated and not committed. The app has no runtime dependencies beyond `supabase.js` and Mozilla's PDF.js (`pdfjs-dist`, built into two files of its own). Everything else in `package.json` is a build tool.
 
 ### Commands
 
@@ -121,6 +121,8 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - `readBankFile` finds the columns by name (or by their contents) and works out which sign means spending; "Swap them" is the way out if that is wrong. Of money coming in, only refunds are offered (`refundChance`): what says so, or a shop you know crediting a card, starts ticked; other card credits and shops you know start unticked; payments, pay and transfers are left out.
   - `findLogged` spots lines already logged: same amount, same or no account, up to 4 days apart, each entry used once. Those start unticked.
   - Buckets: past entries at the same shop (`shopKey`), own sort words, `BANK_TRANSFER`, shop names, then the bank's category. Card payments must be transfers, or they count twice.
+  - **PDF statements:** `src/app/pdfFile.ts` loads the reader only when a PDF is picked; `src/pdf/worker.ts` takes the file apart. The page's CSP does not reach a worker, so `sw.js` gives these files a CSP of their own, and `noNetwork.ts` removes network and storage as a second lock (the only one before the service worker is in charge); `statementLines.ts` puts loose text back into lines, and `statement.ts` finds the transactions. It goes by columns, headings and signs, not by bank.
+  - A statement is checked against its own start and end balance (`difference`). An unclear year or direction and several accounts are said too, never guessed in silence. Never say it adds up unless it does: lines that cannot be read are counted and shown.
   - The person says whether the balance already counts the expenses; if so, `open` takes the change.
 - **Transfers:** bucket `xfer` moves money between accounts without counting as spending (card payments).
 - **Expenses and paychecks tables:** filter, search over every month (`#xq`; 100 results at a time), tap a row to edit, × to delete, Undo toast.
@@ -215,6 +217,8 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `features_test.py` (180): a scripted month where every balance, KPI, bucket, target and recurring result is checked against hand-computed numbers.
 - `arithmetic_test.js` (52): the sum parser.
 - `bank_test.js` (70): bank file layouts (made up after common banks), shop names, duplicates.
+- `statement_test.js` (60): PDF statement layouts as text: columns, headings, signs, years, balances.
+- `pdf_test.py` (0): real PDF files in the browser: review, warnings, files that cannot be read, lock, offline.
 - `import_test.py` (41): importing by hand: review, balances, undo, lock, phone sizes, 1000 rows.
 - `numbers_test.py` (48): sums in boxes by mouse, keyboard and touch, the paycheck form, deductions, emptied targets.
 - `onboarding_test.py` (45): setup, tour and checklist at phone size, including locking halfway through.

@@ -58,16 +58,19 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (/\/pdf-[^/]*\.js$/.test(url.pathname)) {
-    // The PDF reader: never changes under the same name, and works offline once it was used.
+    // The PDF reader: never changes under the same name, and works offline once it was used. It opens files
+    // from elsewhere, and the page's load rules do not reach a worker, so it gets its own: no connections.
     e.respondWith(
       caches.match(req).then(
         (hit) =>
           hit ||
-          fetch(req).then((res) => {
-            if (res.ok) {
-              const copy = res.clone();
-              e.waitUntil(caches.open(VERSION).then((c) => c.put(req, copy)));
-            }
+          fetch(req).then((net) => {
+            if (!net.ok) return net;
+            const headers = new Headers(net.headers);
+            headers.set('Content-Security-Policy', "default-src 'none'; script-src 'self'");
+            const res = new Response(net.body, { status: net.status, headers });
+            const copy = res.clone();
+            e.waitUntil(caches.open(VERSION).then((c) => c.put(req, copy)));
             return res;
           }),
       ),
