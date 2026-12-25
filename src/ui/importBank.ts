@@ -1,5 +1,7 @@
-/* Importing a bank's CSV file: choose the file, look over what was found, save. The file is read on this
+/* Importing a bank's CSV file or PDF statement: choose the file, look over what was found, save. The file is read on this
    device and never sent anywhere. */
+import { isPdf, readPdfStatement, stopReading } from '../app/pdfFile.ts';
+import type { PdfProblem } from '../app/pdfFile.ts';
 import { guessBankCategory, subcategoryGuesser } from '../app/sortWords.ts';
 import { monthOf, shortDate } from '../lib/dates.ts';
 import {
@@ -30,6 +32,7 @@ import {
   tidyDescription,
 } from '../model/bankMatch.ts';
 import { bucketInfo, categoryOptions } from '../model/buckets.ts';
+import type { Statement } from '../model/statement.ts';
 import { subcategoriesOf, subcategoryName, withSubcategory } from '../model/subcategories.ts';
 import type { Account, Category, Expense } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
@@ -41,6 +44,7 @@ import { subcategoryOptions } from './subcategorySelect.ts';
 import { toast } from './toast.ts';
 
 const MAX_BYTES = 5_000_000;
+const MAX_PDF_BYTES = 25_000_000;
 const MAX_ROWS = 2000;
 
 type Group = 'unsure' | 'sorted' | 'back' | 'logged';
@@ -67,7 +71,20 @@ interface Item {
   isSubByHand: boolean;
 }
 
+const NO_CSV =
+  'No transactions found. Choose the CSV file from your bank: it needs a date, a description and an amount on each line.';
+const PDF_PROBLEMS: Record<PdfProblem, string> = {
+  'no-reader': 'The PDF reader could not load. Check your connection and try again, or use a CSV file.',
+  locked: 'This PDF needs a password to open. Use a copy without one, or a CSV file.',
+  damaged: 'This PDF could not be read. Download it again, or use a CSV file.',
+  picture:
+    'This PDF is a picture, so there is no text to read. Download the statement from your bank’s website, or use a CSV file.',
+  'nothing-found': 'No transactions found in this PDF. Try the CSV file from your bank’s website.',
+};
+
 let file: BankFile | null = null;
+/** What a PDF statement says about itself; null for a CSV file. */
+let statement: Statement | null = null;
 let isSwapped = false;
 let items: Item[] = [];
 /** Whether the account's balance already counts these expenses. The person has to say. */
@@ -203,6 +220,7 @@ function draw() {
         : '';
     }).join('') || '<p class="mute">No spending was found in this file.</p>',
   );
+  drawCheck();
   const received = file.rows.length - items.length;
   const leftOut = [
     received &&
@@ -211,6 +229,25 @@ function draw() {
   ];
   $('#im-o').textContent = leftOut.filter(Boolean).join(' ');
   drawTotals();
+}
+
+/** Whether the lines found add up to the statement's own balances. */
+function drawCheck() {
+  const line = $('#im-v');
+  line.classList.toggle('bad', !!statement && statement.difference !== 0);
+  if (!statement) {
+    line.textContent = '';
+  } else if (statement.isCombined) {
+    line.textContent =
+      'This statement covers more than one account. Untick what belongs to another one, and compare the rest with your statement.';
+  } else if (statement.difference === null) {
+    line.textContent =
+      'The statement’s balances were not found, so nothing could be checked. Compare these with your statement.';
+  } else if (statement.difference) {
+    line.textContent = `These are off by ${money(statement.difference)} from the statement’s balances. A line may be missing or misread, so compare them with your statement.`;
+  } else {
+    line.textContent = 'Everything adds up to the balances on the statement.';
+  }
 }
 
 const balanceNow = (account: Account) => roundCents(balanceOf(account));
@@ -241,6 +278,18 @@ function drawTotals() {
   }
 }
 
+/** What is in the file, or what is wrong with it. */
+async function transactionsIn(chosen: File): Promise<BankFile | Statement | string> {
+  if (!(await isPdf(chosen))) {
+    return (chosen.size <= MAX_BYTES && readBankFile(await chosen.text())) || NO_CSV;
+  }
+  if (chosen.size > MAX_PDF_BYTES) {
+    return 'This PDF is too large. Use a CSV file instead.';
+  }
+  $('#im-fn').textContent = 'Reading…';
+  const found = await readPdfStatement(chosen);
+  return typeof found === 'string' ? PDF_PROBLEMS[found] : found;
+}
 async function readFile() {
   const chosen = $input('#im-f').files?.[0];
   reset();
@@ -248,20 +297,20 @@ async function readFile() {
   if (!chosen) {
     return draw();
   }
-  const found = chosen.size > MAX_BYTES ? null : readBankFile(await chosen.text());
+  const found = await transactionsIn(chosen);
   if ($input('#im-f').files?.[0] !== chosen || !$dialog('#im').open) {
     return; // another file was chosen, or the app was locked, while this one was read
   }
-  if (!found) {
-    showError(
-      'No transactions found. Choose the CSV file from your bank: it needs a date, a description and an amount on each line.',
-    );
+  $('#im-fn').textContent = chosen.name;
+  if (typeof found === 'string') {
+    showError(found);
   } else if (found.rows.length > MAX_ROWS) {
     showError(
       `That is ${found.rows.length} transactions. Download a shorter period, up to ${MAX_ROWS} at a time.`,
     );
   } else {
     file = found;
+    statement = 'difference' in found ? found : null;
     const name = chosen.name.toLowerCase();
     const named = records.acct.filter((a) => a.name && name.includes(a.name.toLowerCase()));
     if (named.length === 1) {
@@ -272,7 +321,9 @@ async function readFile() {
   draw();
 }
 function reset() {
+  stopReading();
   file = null;
+  statement = null;
   items = [];
   isSwapped = false;
   isCounted = null;
@@ -372,7 +423,7 @@ function clear() {
   reset();
   clearInputs('#im-f');
   setHtml($('#im-l'), '');
-  for (const selector of ['#im-o', '#im-bq', '#im-by', '#im-bn', '#im-go']) {
+  for (const selector of ['#im-v', '#im-o', '#im-bq', '#im-by', '#im-bn', '#im-go']) {
     $(selector).textContent = '';
   }
   $('#im-fn').textContent = 'No file chosen';

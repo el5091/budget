@@ -1,6 +1,6 @@
 // Keeps the app working offline. Your budget data is never cached here:
 // it lives encrypted in the app's own on-device storage.
-const VERSION = 'bt-v3';
+const VERSION = 'bt-v4';
 const SHELL = [
   './',
   'index.html',
@@ -54,6 +54,23 @@ self.addEventListener('fetch', (e) => {
           return res;
         })
         .catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match('index.html'))),
+    );
+    return;
+  }
+  if (/\/pdf-[^/]*\.js$/.test(url.pathname)) {
+    // The PDF reader: never changes under the same name, and works offline once it was used.
+    e.respondWith(
+      caches.match(req).then(
+        (hit) =>
+          hit ||
+          fetch(req).then((res) => {
+            if (res.ok) {
+              const copy = res.clone();
+              e.waitUntil(caches.open(VERSION).then((c) => c.put(req, copy)));
+            }
+            return res;
+          }),
+      ),
     );
     return;
   }

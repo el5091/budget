@@ -923,18 +923,21 @@
       <div class="dg">
         <h2>Import from bank</h2>
         <p class="mute" style="font-size: 14px">
-          On your bank’s website, download your transactions as a CSV file. It is read on this device and
-          never uploaded.
+          Download your transactions from your bank’s website: a CSV file is the most reliable, a PDF
+          statement works too. It is read on this device and never uploaded.
         </p>
         <label class="fil"
           ><span>Bank file</span
-          ><input class="vh" id="im-f" type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" /><span
-            class="fb"
-            >Choose file</span
-          ><span class="fn" id="im-fn">No file chosen</span></label
+          ><input
+            class="vh"
+            id="im-f"
+            type="file"
+            accept=".csv,.txt,.tsv,.pdf,text/csv,text/plain,application/pdf"
+          /><span class="fb">Choose file</span><span class="fn" id="im-fn">No file chosen</span></label
         >
         <label>Account it is from<select id="im-a"></select></label>
         <div id="im-r" hidden>
+          <p id="im-v"></p>
           <div id="im-l"></div>
           <p class="mute" id="im-o"></p>
           <button class="sg" id="im-sw">Showing money in instead of out? Swap them</button>
@@ -946,7 +949,7 @@
             </div>
           </div>
         </div>
-        <p class="err" role="alert" id="im-e" role="alert"></p>
+        <p class="err" role="alert" id="im-e"></p>
         <div class="row imf">
           <button class="pri" id="im-go" disabled></button><button id="im-x">Cancel</button>
         </div>

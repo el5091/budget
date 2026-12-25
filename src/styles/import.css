@@ -7,9 +7,19 @@
   gap: 14px;
 }
 #im-r[hidden],
+#im-v:empty,
 #im-o:empty,
 #im-go:empty {
   display: none;
+}
+#im-v {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--soft);
+  font-size: 14px;
+}
+#im-v.bad {
+  box-shadow: inset 0 0 0 2px var(--v);
 }
 #im-r .sg {
   justify-self: start;
