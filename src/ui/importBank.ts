@@ -212,6 +212,8 @@ function itemHtml(item: Item, index: number) {
 function draw() {
   $('#im-r').hidden = !file;
   if (!file) {
+    $button('#im-go').disabled = true;
+    $('#im-go').textContent = '';
     return;
   }
   setHtml(
@@ -302,9 +304,10 @@ async function transactionsIn(chosen: File): Promise<BankFile | Statement | stri
 async function readFile() {
   const chosen = $input('#im-f').files?.[0];
   reset();
+  draw(); // the last file's list goes before the next one is read
   $('#im-fn').textContent = chosen?.name ?? 'No file chosen';
   if (!chosen) {
-    return draw();
+    return;
   }
   const found = await transactionsIn(chosen);
   if ($input('#im-f').files?.[0] !== chosen || !$dialog('#im').open) {

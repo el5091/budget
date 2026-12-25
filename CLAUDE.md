@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (1723 checks, see Testing)
+- [x] App complete and tested (1725 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -218,7 +218,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `arithmetic_test.js` (52): the sum parser.
 - `bank_test.js` (70): bank file layouts (made up after common banks), shop names, duplicates.
 - `statement_test.js` (60): PDF statement layouts as text: columns, headings, signs, years, balances.
-- `pdf_test.py` (0): real PDF files in the browser: review, warnings, files that cannot be read, lock, offline.
+- `pdf_test.py` (43): real PDF files in the browser: review, warnings, files that cannot be read, lock, offline.
 - `import_test.py` (41): importing by hand: review, balances, undo, lock, phone sizes, 1000 rows.
 - `numbers_test.py` (48): sums in boxes by mouse, keyboard and touch, the paycheck form, deductions, emptied targets.
 - `onboarding_test.py` (45): setup, tour and checklist at phone size, including locking halfway through.

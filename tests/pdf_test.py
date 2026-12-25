@@ -125,6 +125,11 @@ def steps(t):
     choose(csv.encode(), 'x.csv')
     check('a CSV file has no such line', [text('#im-v'), len(names())], ['', 1])
 
+    # the last list is gone while the next file is read
+    page.evaluate("""()=>{window.seen=null;document.querySelector('#im-f').addEventListener('change',()=>{window.seen=[document.querySelector('#im-r').hidden,document.querySelector('#im-go').disabled,document.querySelector('#im-go').textContent]},{once:true})}""")
+    choose(good)
+    check('nothing old to import while reading', page.evaluate('window.seen'), [True, True, ''])
+
     # many pages, another font, a page on its side
     many = [(f'{1 + i // 28 % 12:02d}/{1 + i % 28:02d}', f'SHOP {"ABCDEFGHIJ"[i % 10]}BC', '-1.00', '') for i in range(300)]
     choose(pdf(statement(many, 'font-family:Courier New').replace('$1,839.90', '$700.00')))
