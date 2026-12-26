@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (2138 checks, see Testing)
+- [x] App complete and tested (2140 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -108,7 +108,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - In a bank file a refund can only be in Needs or Wants, and follows its shop.
   - The list is `cfg/categories`, saved only once changed. Before Dec 26, 2026 each bucket had its own in `cfg/cats`, which is still read (`joinOld`) but never written. `key` ties a built-in one to its keywords, so guesses survive renaming.
   - `subcategoryGuesser`: your last choice for the same shop, then keywords, then the bank's own label. Make one per batch.
-  - Plan shows where each bucket went (`breakdown`) against the average of up to three earlier months.
+  - Plan shows where each bucket went (`breakdown`) against the average of up to three earlier months, in the same category colors as the flow chart.
 - **Savings goals** (`src/model/goals.ts`): a goal counts real money in one account, never a debt; it is not a pot of its own.
   - Goals in the same account fill in `rank` order, so no dollar counts twice.
   - Money there for other things is `keep` on the account, not on a goal, so changing one goal never moves another.
@@ -244,7 +244,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `plans_test.js` (19): month targets from paycheck plans, sharing what is left, saved plans on other amounts.
 - `plans_test.py` (49): plan cards, saving and applying by name, logging and payday, every width, light and dark.
 - `subcategories_test.js` (83): guesses, colors, your own list, the breakdown, renaming, merging, removing.
-- `flow_split_test.js` (9) / `flow_test.py` (26): the flow chart's categories and their colors, and that no labels collide at any width.
+- `flow_split_test.js` (9) / `flow_test.py` (28): the flow chart's categories and their colors, and that no labels collide at any width.
 - `new_category_test.py` (71): making a category where you pick one, tying one to a bucket and an account, refunds in a bank file.
 - `categories_test.py` (58): choosing, sorting the past, the breakdown, your list, bank import, repeating entries.
 - `goals_test.js` (32): filling in order, money kept for other things, pace and dates.

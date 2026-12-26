@@ -75,6 +75,21 @@ def steps(t):
     page.wait_for_timeout(300)
     green = colors()['Groceries']
 
+    # the bars on Plan
+    chart = colors()
+    t.view('plan')
+    bars = page.evaluate("Object.fromEntries([...document.querySelectorAll('#bd-l .bds')].map(b=>[b.dataset.name,getComputedStyle(b.querySelector('.f')).backgroundColor]))")
+    same = ['Housing', 'Utilities', 'Phone & internet', 'Groceries', 'Dining out', 'Shopping']
+    check('the same colors on Plan', [bars[n] for n in same], [chart[n] for n in same])
+    check('gray without a category', bars[''], chart['Other Needs'])
+    if t.shots:
+        for scheme, width in (('light', 1280), ('dark', 390)):
+            page.emulate_media(color_scheme=scheme)
+            page.set_viewport_size({'width': width, 'height': 1400})
+            page.wait_for_timeout(500)
+            page.locator('#bd').screenshot(path=f'{t.shots}/plan-{width}.png')
+        page.set_viewport_size({'width': 1280, 'height': 900})
+
     # a name of your own is only text
     t.view('me')
     page.evaluate("document.querySelector('#ct').open=true")
