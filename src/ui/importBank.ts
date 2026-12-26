@@ -1,5 +1,6 @@
 /* Importing a bank's CSV file or PDF statement: choose the file, look over what was found, save. The file is read on this
    device and never sent anywhere. */
+import { allWaiting } from '../app/repeating.ts';
 import { isPdf, readPdfStatement, stopReading } from '../app/pdfFile.ts';
 import type { PdfProblem } from '../app/pdfFile.ts';
 import { guessBankCategory, subcategoryGuesser } from '../app/sortWords.ts';
@@ -12,6 +13,7 @@ import {
   $select,
   accountOptions,
   closest,
+  optionHtml,
   esc,
   pressOnly,
   setHtml,
@@ -22,16 +24,32 @@ import { newId, roundCents, sumBy } from '../lib/numbers.ts';
 import { isLiability } from '../model/accountTypes.ts';
 import { balanceOf, defaultAccountId, findAccount, isRefund, liabilityAccounts } from '../model/balances.ts';
 import { isSpendingPositive, readBankFile } from '../model/bankFile.ts';
-import type { BankFile } from '../model/bankFile.ts';
+import type { BankFile, BankRow } from '../model/bankFile.ts';
+import {
+  entryFor,
+  guessSource,
+  incomeKind,
+  isSameButAmount,
+  isSameIncome,
+  namedAccounts,
+} from '../model/bankIncome.ts';
+import type { Income, IncomeKind, NewEntry, SavedAs } from '../model/bankIncome.ts';
 import {
   findLogged,
+  isNearby,
   isSameShop,
+  loggedFor,
   pastExpense,
   refundChance,
   shopKey,
   tidyDescription,
 } from '../model/bankMatch.ts';
+import type { Logged } from '../model/bankMatch.ts';
 import { bucketInfo, categoryOptions } from '../model/buckets.ts';
+import { isExtra, nameOfPay, startsPlanned } from '../model/moneyIn.ts';
+import { newestFirst } from '../model/order.ts';
+import { amountPaidTo, paidAccountIds } from '../model/paychecks.ts';
+import { entryIdFor, paydayFor } from '../model/schedule.ts';
 import type { Statement } from '../model/statement.ts';
 import { subcategoriesOf, subcategoryName, withSubcategory } from '../model/subcategories.ts';
 import type { Account, Category, Expense, IsoDate } from '../model/types.ts';
@@ -47,10 +65,20 @@ const MAX_BYTES = 5_000_000;
 const MAX_PDF_BYTES = 25_000_000;
 const MAX_ROWS = 2000;
 
-type Group = 'unsure' | 'sorted' | 'back' | 'logged';
+type Group = 'unsure' | 'sorted' | 'in' | 'moved' | 'back' | 'logged';
 const GROUPS: { key: Group; title: string; hint?: string }[] = [
   { key: 'unsure', title: 'Check these', hint: 'Not sure where these go, so they start as Wants.' },
   { key: 'sorted', title: 'Sorted for you' },
+  {
+    key: 'in',
+    title: 'Money in',
+    hint: 'Pay, interest and anything else that came into this account. A paycheck is added with its take-home only.',
+  },
+  {
+    key: 'moved',
+    title: 'From your other accounts',
+    hint: 'Moving your own money is neither income nor spending. Choose the account it came from.',
+  },
   {
     key: 'back',
     title: 'Money back',
@@ -59,7 +87,10 @@ const GROUPS: { key: Group; title: string; hint?: string }[] = [
   { key: 'logged', title: 'Already logged' },
 ];
 interface Item {
+  /** The line as an expense; money in is below zero, like a refund. */
   expense: Expense;
+  /** For money in: what to save it as. */
+  income: Income | null;
   shop: string;
   /** What the bank calls this kind of purchase. */
   kind: string;
@@ -107,12 +138,7 @@ function guessDestination(category: Category, desc: string, from: string) {
   if (category !== 'xfer') {
     return '';
   }
-  const text = ` ${shopKey(desc)} `;
-  const named = others.filter((a) =>
-    shopKey(a.name)
-      .split(' ')
-      .some((word) => word.length > 3 && text.includes(` ${word} `)),
-  );
+  const named = namedAccounts(desc, others);
   const cards = liabilityAccounts().filter((a) => a.type === 'credit' && a.id !== from);
   const likely = named.length ? named : /\b(card|crd)\b/i.test(desc) ? cards : [];
   return likely.length === 1 ? likely[0]!.id : '';
@@ -124,73 +150,127 @@ function pastSubcategory(past: Expense | undefined) {
   return subcategoriesOf(past?.cat ?? '').some((s) => s.name === name) ? name : '';
 }
 
+/** Money in that is not a refund: what it is, going by the last one like it, a repeating entry, or its text. */
+function readIncome(row: BankRow, kind: IncomeKind, account: Account | undefined) {
+  const shop = shopKey(row.desc);
+  const isAlike = (name: string) => isSameShop(shop, shopKey(name));
+  const waiting = allWaiting('pay').find(
+    ({ rule, scheduled }) =>
+      paidAccountIds(rule.t).includes(account?.id ?? '') &&
+      isNearby(paydayFor(rule, scheduled), row.date) &&
+      isSameIncome(row, kind, rule.t.src, !isExtra(rule.t)) &&
+      !items.some((item) => item.income?.answers?.id === entryIdFor(rule, scheduled)),
+  );
+  if (waiting) {
+    const { rule, scheduled } = waiting;
+    const income: Income = {
+      as: rule.t.extra ?? 'pay',
+      source: '',
+      ...(rule.t.split ? {} : { answers: { rule, id: entryIdFor(rule, scheduled) } }),
+    };
+    const note = rule.t.split
+      ? 'part of a split paycheck, so enter it on Overview'
+      : 'you were asked for this';
+    return { income, name: nameOfPay(rule.t), note, isSure: !rule.t.split };
+  }
+  const moved = records.exp.findLast((e) => e.to && e.to === account?.id && e.from && isAlike(e.desc));
+  if (moved && kind !== 'pay' && kind !== 'interest' && findAccount(moved.from)) {
+    return { income: { as: 'move', source: moved.from } as Income, note: 'like last time', isSure: true };
+  }
+  const past = kind === 'move' ? undefined : records.pay.findLast((p) => isAlike(p.src));
+  if (past) {
+    return {
+      income: { as: past.extra ?? 'pay', source: '' } as Income,
+      note: 'like last time',
+      isSure: true,
+    };
+  }
+  if (kind === 'move') {
+    const source = guessSource(row.desc, account, records.acct);
+    const note = source ? '' : 'choose where it came from to add it';
+    return { income: { as: 'move', source } as Income, note, isSure: !!source };
+  }
+  const as = kind === 'pay' ? 'pay' : startsPlanned(account) ? 'plan' : 'kept';
+  return { income: { as, source: '' } as Income, note: '', isSure: true };
+}
+
 function buildItems() {
   if (!file) {
     return;
   }
   const from = accountId();
   const account = findAccount(from);
-  const isOutPositive = isSpendingPositive(file, !!account && isLiability(account)) !== isSwapped;
-  const all = file.rows.map((row) => ({ ...row, amount: isOutPositive ? row.amount : -row.amount }));
-  const spent = all.filter((row) => row.amount > 0);
+  const isOwed = !!account && isLiability(account);
+  const isOutPositive = isSpendingPositive(file, isOwed) !== isSwapped;
+  const rows = file.rows.map((row) => ({ ...row, amount: isOutPositive ? row.amount : -row.amount }));
   const paid = records.exp.filter((e) => !isRefund(e) && e.cat !== 'xfer').map((e) => e.desc);
-  const shops = [...new Set([...spent.map((row) => row.desc), ...paid].map(shopKey))];
-  const refunds = new Map(
-    all
-      .filter((row) => row.amount < 0)
-      .map((row) => {
-        const shop = shopKey(row.desc);
-        return [
-          row,
-          refundChance(
-            row,
-            account?.type === 'credit',
-            shops.some((s) => isSameShop(shop, s)),
-          ),
-        ] as const;
-      })
-      .filter(([, chance]) => chance !== 'none'),
+  const spent = rows.filter((row) => row.amount > 0).map((row) => row.desc);
+  const shops = [...new Set([...spent, ...paid].map(shopKey))];
+  const earned = records.pay.filter(isExtra).map((p) => shopKey(p.src));
+  const refundOf = (row: BankRow) => {
+    const shop = shopKey(row.desc);
+    const isKnown = shops.some((s) => isSameShop(shop, s));
+    const chance = refundChance(row, account?.type === 'credit', isKnown);
+    return chance === 'maybe' && earned.some((s) => isSameShop(shop, s)) ? 'none' : chance;
+  };
+  const kindOf = (row: BankRow) => incomeKind(row, isOwed);
+  const logged = findLogged(rows, loggedFor(from, records), (row, entry) =>
+    isSameButAmount(row, kindOf(row), entry),
   );
-  const rows = [...spent, ...refunds.keys()];
-  const logged = findLogged(rows, records.exp, from);
-  const newestFirst = [...records.exp].sort((a, b) => b.date.localeCompare(a.date));
+  const past = newestFirst(records.exp);
   const guessSub = subcategoryGuesser();
-  items = rows
-    .map((row): Item => {
-      const match = pastExpense(row.desc, newestFirst);
-      const guess = match ? null : guessBankCategory(row.desc, row.kind);
-      const copy = logged.get(row);
-      const refund = refunds.get(row);
-      const found = match?.past.cat ?? guess?.category ?? 'wants';
-      const cat = refund && found === 'xfer' ? 'wants' : found;
-      const pastTo =
-        match?.past.to && match.past.to !== from && findAccount(match.past.to) ? match.past.to : '';
-      const expense: Expense = {
-        id: newId(),
-        date: row.date,
-        desc: match?.name ?? tidyDescription(row.desc),
-        amt: row.amount,
-        cat,
-        ...withSubcategory(pastSubcategory(match?.past) || guessSub(row.desc, cat, row.kind)),
-        from,
-        to: refund ? '' : pastTo || guessDestination(cat, row.desc, from),
-      };
-      return {
-        expense,
-        shop: shopKey(row.desc),
-        kind: row.kind,
-        group: copy ? 'logged' : refund ? 'back' : match || guess ? 'sorted' : 'unsure',
-        note: copy
-          ? `${copy.desc}, ${shortDate(copy.date)}`
-          : match
-            ? 'like last time'
-            : (guess?.reason ?? ''),
-        isChosen: !copy && refund !== 'maybe',
-        isByHand: false,
-        isSubByHand: false,
-      };
-    })
-    .sort((a, b) => b.expense.date.localeCompare(a.expense.date));
+  items = [];
+  for (const row of rows) {
+    const copy = logged.get(row);
+    const refund = row.amount < 0 ? refundOf(row) : 'none';
+    const isIncome = row.amount < 0 && refund === 'none';
+    const income = isIncome ? readIncome(row, kindOf(row), account) : null;
+    const match = isIncome ? null : pastExpense(row.desc, past);
+    const guess = match || isIncome ? null : guessBankCategory(row.desc, row.kind);
+    const found = match?.past.cat ?? guess?.category ?? 'wants';
+    const cat = row.amount < 0 && found === 'xfer' ? 'wants' : found;
+    const pastTo =
+      match?.past.to && match.past.to !== from && findAccount(match.past.to) ? match.past.to : '';
+    const expense: Expense = {
+      id: newId(),
+      date: row.date,
+      desc: income?.name ?? match?.name ?? tidyDescription(row.desc),
+      amt: row.amount,
+      cat,
+      ...withSubcategory(pastSubcategory(match?.past) || guessSub(row.desc, cat, row.kind)),
+      from,
+      to: row.amount < 0 ? '' : pastTo || guessDestination(cat, row.desc, from),
+    };
+    const isMove = income?.income.as === 'move';
+    const group = income
+      ? isMove
+        ? 'moved'
+        : 'in'
+      : row.amount < 0
+        ? 'back'
+        : match || guess
+          ? 'sorted'
+          : 'unsure';
+    items.push({
+      expense,
+      income: income?.income ?? (row.amount < 0 ? { as: 'refund', source: '' } : null),
+      shop: shopKey(row.desc),
+      kind: row.kind,
+      group: copy ? 'logged' : group,
+      note: copy
+        ? loggedNote(copy, row.amount)
+        : (income?.note ?? (match ? 'like last time' : (guess?.reason ?? ''))),
+      isChosen: !copy && refund !== 'maybe' && (income?.isSure ?? true),
+      isByHand: false,
+      isSubByHand: false,
+    });
+  }
+  items.sort((a, b) => b.expense.date.localeCompare(a.expense.date));
+}
+/** Which entry a line is a copy of, and its amount if that is not the same. */
+function loggedNote({ desc, date, amt }: Logged, amount: number) {
+  const isEqual = Math.abs(amt - amount) < 0.005;
+  return `${desc}, ${shortDate(date)}${isEqual ? '' : `, as ${money(Math.abs(amt))}`}`;
 }
 
 /** The year too, unless it is this one. */
@@ -199,6 +279,26 @@ const dateWithYear = (date: IsoDate) =>
 function itemHtml(item: Item, index: number) {
   const { expense, note, isChosen } = item;
   const name = esc(expense.desc);
+  const controls = item.income && item.income.as !== 'refund' ? '' : bucketControls(expense, index);
+  return `<div class="imr" data-i="${index}"><input type="checkbox" id="im-k${index}" data-im="on" aria-label="Import ${name}"${isChosen ? ' checked' : ''}><label for="im-k${index}"><b>${name}</b><small>${dateWithYear(expense.date)}${note ? ` · ${esc(note)}` : ''}</small></label><span class="num${expense.amt < 0 ? ' up' : ''}">${spentMoney(expense.amt)}</span><div class="ims">${item.income ? incomeControls(item.income, expense, index) : ''}${controls}</div></div>`;
+}
+const SAVED_AS: { key: SavedAs; name: string }[] = [
+  { key: 'plan', name: 'Money in + plan' },
+  { key: 'kept', name: 'Money in' },
+  { key: 'pay', name: 'Paycheck' },
+  { key: 'move', name: 'Transfer' },
+  { key: 'refund', name: 'Refund' },
+];
+function incomeControls({ as, source }: Income, { from }: Expense, index: number) {
+  const options = SAVED_AS.map(({ key, name }) => optionHtml(key, name, key === as)).join('');
+  const others = records.acct.filter((a) => a.id !== from && !isLiability(a));
+  const sources =
+    as === 'move'
+      ? `<select id="im-o${index}" data-im="source" aria-label="Moved from"><option value="">Not tracked</option>${accountOptions(others, source)}</select>`
+      : '';
+  return `<select id="im-w${index}" data-im="as" aria-label="What it is">${options}</select>${sources}`;
+}
+function bucketControls(expense: Expense, index: number) {
   const into = !isRefund(expense) && (bucketInfo(expense.cat)?.accountType || expense.cat === 'xfer');
   const others = records.acct.filter((a) => a.id !== expense.from);
   const destination = into
@@ -207,7 +307,7 @@ function itemHtml(item: Item, index: number) {
   const sub = subcategoriesOf(expense.cat).length
     ? `<select id="im-s${index}" data-im="sub" aria-label="Category">${subcategoryOptions(expense.cat, expense.sub)}</select>`
     : '';
-  return `<div class="imr" data-i="${index}"><input type="checkbox" id="im-k${index}" data-im="on" aria-label="Import ${name}"${isChosen ? ' checked' : ''}><label for="im-k${index}"><b>${name}</b><small>${dateWithYear(expense.date)}${note ? ` · ${esc(note)}` : ''}</small></label><span class="num${isRefund(expense) ? ' up' : ''}">${spentMoney(expense.amt)}</span><div class="ims"><select id="im-c${index}" data-im="cat" aria-label="Bucket">${categoryOptions(expense.cat)}</select>${sub}${destination}</div></div>`;
+  return `<select id="im-c${index}" data-im="cat" aria-label="Bucket">${categoryOptions(expense.cat)}</select>${sub}${destination}`;
 }
 function draw() {
   $('#im-r').hidden = !file;
@@ -224,16 +324,11 @@ function draw() {
       return rows
         ? `<h3>${title} <small>${count}</small></h3>${hint ? `<p class="mute">${hint}</p>` : ''}${rows}`
         : '';
-    }).join('') || '<p class="mute">No spending was found in this file.</p>',
+    }).join('') || '<p class="mute">Nothing was found in this file.</p>',
   );
   drawCheck();
-  const received = file.rows.length - items.length;
-  const leftOut = [
-    received &&
-      `${received} ${plural(received, 'deposit or payment', 'deposits or payments')} received left out. Log paychecks and other money in with + Add.`,
-    file.unreadable && `${file.unreadable} ${plural(file.unreadable, 'line')} could not be read.`,
-  ];
-  $('#im-o').textContent = leftOut.filter(Boolean).join(' ');
+  const { unreadable } = file;
+  $('#im-o').textContent = unreadable ? `${unreadable} ${plural(unreadable, 'line')} could not be read.` : '';
   drawTotals();
 }
 
@@ -261,6 +356,21 @@ function drawCheck() {
   line.textContent = doubts || (statement ? 'Everything adds up to the balances on the statement.' : '');
 }
 
+const isNotSpending = ({ income }: Item) => !!income && income.as !== 'refund';
+/** "expense", unless something chosen is not one. */
+const nounFor = (chosen: Item[]) =>
+  chosen.some(isNotSpending) ? (['entry', 'entries'] as const) : (['expense', 'expenses'] as const);
+/** Refunds are taken off what was spent; other money in is said apart. */
+function sumText(chosen: Item[]) {
+  const sizeOf = (list: Item[]) => roundCents(sumBy(list, (item) => item.expense.amt));
+  const [received, spent] = [chosen.filter(isNotSpending), chosen.filter((item) => !isNotSpending(item))];
+  if (!received.length) {
+    return money(sizeOf(spent));
+  }
+  const out = spent.length ? `${money(sizeOf(spent))} out, ` : '';
+  return `${out}${money(-sizeOf(received))} in`;
+}
+
 const balanceNow = (account: Account) => roundCents(balanceOf(account));
 /** What changes with every tick: the count, the balance question and the button. */
 function drawTotals() {
@@ -268,7 +378,7 @@ function drawTotals() {
   const total = roundCents(sumBy(chosen, (item) => item.expense.amt));
   const button = $button('#im-go');
   button.disabled = !chosen.length;
-  button.textContent = chosen.length ? `Import ${chosen.length} · ${money(total)}` : 'Nothing to import';
+  button.textContent = chosen.length ? `Import ${chosen.length} · ${sumText(chosen)}` : 'Nothing to import';
 
   const account = findAccount(accountId());
   $('#im-b').hidden = !account || !chosen.length;
@@ -281,7 +391,7 @@ function drawTotals() {
     ? ` The file ends at ${money(file.balance.amount)} on ${shortDate(file.balance.date)}.`
     : '';
   $('#im-bq').textContent =
-    `${account.name} shows ${money(now)}. Does that already count these expenses?${hint}`;
+    `${account.name} shows ${money(now)}. Does that already count these ${nounFor(chosen)[1]}?${hint}`;
   $('#im-by').textContent = `Yes, keep ${money(now)}`;
   $('#im-bn').textContent = `No, make it ${money(roundCents(after))}`;
   for (const answer of ['#im-by', '#im-bn']) {
@@ -364,6 +474,26 @@ function onChange(event: Event) {
     item.expense.to = control.value;
     return;
   }
+  if (item.income && control.dataset.im === 'source') {
+    item.income.source = control.value;
+    item.isChosen = true;
+    draw();
+    document.getElementById(control.id)?.focus();
+    return;
+  }
+  if (item.income && control.dataset.im === 'as') {
+    item.isByHand = true;
+    const as = control.value as SavedAs;
+    for (const other of items) {
+      const isAlike = item.shop && other.shop === item.shop && !other.isByHand;
+      if (other.income && (other === item || isAlike)) {
+        other.income.as = as;
+      }
+    }
+    draw();
+    document.getElementById(control.id)?.focus();
+    return;
+  }
   if (control.dataset.im === 'sub') {
     item.isSubByHand = true;
     for (const other of items) {
@@ -394,39 +524,50 @@ function onChange(event: Event) {
   document.getElementById(control.id)?.focus();
 }
 
+/** What an entry adds to an account; below zero when it takes from it. */
+const addsTo = (id: string, { collection, record }: NewEntry) =>
+  collection === 'pay'
+    ? amountPaidTo(record, id)
+    : (record.to === id ? record.amt : 0) - (record.from === id ? record.amt : 0);
+
 async function importChosen() {
-  const chosen = chosenItems().map((item) => item.expense);
+  const picked = chosenItems();
+  const chosen = picked.map((item) => entryFor(item.expense, item.income, records.acct));
+  const [one, many] = nounFor(picked);
   const account = findAccount(accountId());
   if (account && isCounted === null) {
-    showError(`Say whether ${account.name} already counts these expenses.`);
+    showError(`Say whether ${account.name} already counts these ${many}.`);
     $('#im-by').focus();
     return;
   }
   // to keep a balance as it is, its opening balance takes the change
-  const touched = records.acct.filter((a) => chosen.some((e) => e.from === a.id || e.to === a.id));
+  const touched = records.acct.filter((a) => chosen.some((entry) => addsTo(a.id, entry) !== 0));
   const kept = account && isCounted ? touched : [];
   const adjusted = kept.map((a) => {
-    const out = sumBy(chosen, (e) => (e.from === a.id ? e.amt : 0) - (e.to === a.id ? e.amt : 0));
-    return { ...a, open: roundCents(a.open + (isLiability(a) ? -out : out)) };
+    const added = sumBy(chosen, (entry) => addsTo(a.id, entry));
+    return { ...a, open: roundCents(a.open + (isLiability(a) ? added : -added)) };
   });
   await whileBusy($button('#im-go'), 'Saving…', () =>
-    saveRecords([
-      ...chosen.map((record) => ({ collection: 'exp' as const, record })),
-      ...adjusted.map((record) => ({ collection: 'acct' as const, record })),
-    ]),
+    saveRecords([...chosen, ...adjusted.map((record) => ({ collection: 'acct' as const, record }))]),
   );
   if (!$dialog('#im').open) {
     return; // locked meanwhile
   }
   $dialog('#im').close();
-  clock.month = chosen.reduce((last, e) => (monthOf(e.date) > last ? monthOf(e.date) : last), '');
+  clock.month = chosen.reduce(
+    (last, { record }) => (monthOf(record.date) > last ? monthOf(record.date) : last),
+    '',
+  );
   goTo('activity');
-  toast(`Imported ${chosen.length} ${plural(chosen.length, 'expense')}`, async () => {
+  toast(`Imported ${chosen.length} ${plural(chosen.length, one, many)}`, async () => {
     await saveRecords(kept.map((record) => ({ collection: 'acct' as const, record })));
-    deleteRecords(
-      'exp',
-      chosen.map((e) => e.id),
-    );
+    for (const collection of ['exp', 'pay'] as const) {
+      const added = chosen.filter((entry) => entry.collection === collection);
+      deleteRecords(
+        collection,
+        added.map(({ record }) => record.id),
+      );
+    }
   });
 }
 

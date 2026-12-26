@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (1873 checks, see Testing)
+- [x] App complete and tested (1938 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -123,8 +123,10 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - Selling is part of the edit window (`editHolding`). A new share count is a typing fix on the day it was added, and real (dividends, split) after that.
   - Prices: `remote.prices()` → Supabase function `prices` → Finnhub. At most every 15 minutes, only while unlocked and visible. A typed price works when there is none.
 - **Import from bank** (`#im`, `src/ui/importBank.ts`): reads a CSV on the device, shows every line for review, saves only what is ticked.
-  - `readBankFile` finds the columns by name (or by their contents) and works out which sign means spending; "Swap them" is the way out if that is wrong. Of money coming in, only refunds are offered (`refundChance`): what says so, or a shop you know crediting a card, starts ticked; other card credits and shops you know start unticked; payments, pay and transfers are left out.
+  - `readBankFile` finds the columns by name (or by their contents) and works out which sign means spending; "Swap them" is the way out if that is wrong. Refunds (`refundChance`): what says so, or a shop you know crediting a card, starts ticked; other card credits and shops you know start unticked.
+  - Other money in (`bankIncome.ts`): a paycheck, money in, or a move from another account, each changeable in its row. A move without a known source starts unticked. A payment on a card's own file is a move from checking.
   - `findLogged` spots lines already logged: same amount, same or no account, up to 4 days apart, each entry used once. Those start unticked.
+  - **Never twice:** `loggedFor` lists everything a statement of the account could show: expenses, both sides of transfers, its part of split paychecks, money in, repaid IOUs. Pay and interest near the date match with another amount too, and the note says so. Pay that Overview is asking for is saved under that answer's id, so it stops asking; a split one starts unticked instead.
   - Buckets: past entries at the same shop (`shopKey`), own sort words, `BANK_TRANSFER`, shop names, then the bank's category. Card payments must be transfers, or they count twice.
   - **PDF statements:** `src/app/pdfFile.ts` loads the reader only when a PDF is picked; `src/pdf/worker.ts` takes the file apart. The page's CSP does not reach a worker, so `sw.js` gives these files a CSP of their own, and `noNetwork.ts` removes network and storage as a second lock (the only one before the service worker is in charge); `statementLines.ts` puts loose text back into lines, and `statement.ts` finds the transactions. It goes by columns, headings and signs, not by bank.
   - A statement is checked against its own start and end balance (`difference`). An unclear year or direction and several accounts are said too, never guessed in silence. Never say it adds up unless it does: lines that cannot be read are counted and shown.
@@ -225,7 +227,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `bank_test.js` (70): bank file layouts (made up after common banks), shop names, duplicates.
 - `statement_test.js` (60): PDF statement layouts as text: columns, headings, signs, years, balances.
 - `pdf_test.py` (43): real PDF files in the browser: review, warnings, files that cannot be read, lock, offline.
-- `import_test.py` (41): importing by hand: review, balances, undo, lock, phone sizes, 1000 rows.
+- `import_test.py` (43): importing by hand: review, balances, undo, lock, phone sizes, 1000 rows.
 - `numbers_test.py` (48): sums in boxes by mouse, keyboard and touch, the paycheck form, deductions, emptied targets.
 - `onboarding_test.py` (45): setup, tour and checklist at phone size, including locking halfway through.
 - `security_test.py` (56): forged, swapped and malformed records, missing key record, passphrase change across devices, password rules.
@@ -245,9 +247,10 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `alerts_test.js` (23): when an account or bucket is worth a warning.
 - `week_test.js` (20) / `weekly_test.py` (67): the week, the usual one, higher bills; the check-in and alerts on screen.
 - `recovery_test.js` (14) / `recovery_test.py` (71): the key's shape and typing mistakes; making, using, replacing and removing it across devices, a missing key record, backups.
+- `bank_income_test.js` (28) / `import_income_test.py` (36): what money in on a statement is, and that nothing counts twice across a savings, a checking and a card file.
 - `money_in_test.js` (20): what other money in raises and leaves alone; `money_in_test.py` (84): logged, repeating, varying, edited, made from an old refund, and transfers.
 - `order_test.js` (6): newest day first, then what was added last.
-- `refunds_test.py` (35): by hand, edited, imported, and what they do to every total.
+- `refunds_test.py` (34): by hand, edited, imported, and what they do to every total.
 - `safe_test.js` (42) / `safe_test.py` (37): what counts and until when; the number, its explanation, hiding and locking.
 - `quick_test.js` (33) / `quick_test.py` (32): reading a line; filling in the form.
 - `search_test.py` (45): every month, long results, the parts of Plan.

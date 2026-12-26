@@ -1,7 +1,7 @@
 // Bank files: columns, signs, dates, and rows that are already logged. The layouts are made up after common banks.
 import { parseCsv } from '../src/lib/csv.ts';
 import { isSpendingPositive, parseAmount, readBankFile } from '../src/model/bankFile.ts';
-import { findLogged, pastExpense, refundChance, shopKey, tidyDescription } from '../src/model/bankMatch.ts';
+import { findLogged, loggedFor, pastExpense, refundChance, shopKey, tidyDescription } from '../src/model/bankMatch.ts';
 let fail = 0;
 let n = 0;
 const eq = (got, want, name) => {
@@ -59,7 +59,7 @@ eq(pastExpense('WEGMANS #12 ROCHESTER NY', [e(1, '2026-11-01', 'Wegmans', 5)])?.
 eq(pastExpense('STARBUCKS 456', [e(1, '2026-11-01', 'Starbucks 123', 5)])?.name, 'Starbucks 456', 'same shop, other store');
 eq(pastExpense('GASTRO PUB', [e(1, '2026-11-01', 'Gas', 5)]), null, 'only whole words');
 const row = (date, desc, size) => ({ date, desc, kind: '', amount: size });
-const logged = (rows, list, acct = 'c') => { const m = findLogged(rows, list, acct); return rows.map((r) => m.get(r)?.id ?? 0); };
+const logged = (rows, list, acct = 'c') => { const m = findLogged(rows, loggedFor(acct, { exp: list, pay: [], owed: [] })); return rows.map((r) => m.get(r)?.id ?? 0); };
 eq(logged([row('2026-12-03', 'CAFE', 5), row('2026-12-03', 'CAFE', 5)], [e(1, '2026-12-03', 'Cafe', 5)]), [1, 0], 'two coffees, one logged');
 eq(logged([row('2026-12-05', 'RENT CO', 900)], [e(1, '2026-12-01', 'Rent', 900)]), [1], 'posted days later');
 eq(logged([row('2026-12-06', 'RENT CO', 900)], [e(1, '2026-12-01', 'Rent', 900)]), [0], 'too far apart');

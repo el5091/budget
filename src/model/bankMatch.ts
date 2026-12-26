@@ -1,7 +1,9 @@
 /* Recognizes shops in a bank's descriptions, and transactions that are already logged. */
 import { addDays } from '../lib/dates.ts';
 import type { BankRow } from './bankFile.ts';
-import type { Expense } from './types.ts';
+import { nameOfPay } from './moneyIn.ts';
+import { amountPaidTo, paidAccountIds } from './paychecks.ts';
+import type { Expense, IsoDate, Records } from './types.ts';
 
 /** What card readers and banks put in front of the shop's name. */
 const PREFIX =
@@ -69,27 +71,72 @@ export function pastExpense(desc: string, newestFirst: Expense[]) {
   return past ? { past, name: isShorterName ? past.desc : tidyDescription(desc) } : null;
 }
 
+/** Something logged, as the statement of one account shows it. */
+export interface Logged {
+  id: string;
+  date: IsoDate;
+  desc: string;
+  /** What left the account; below zero for what came in. */
+  amt: number;
+  income?: 'pay' | 'extra';
+}
+/** Everything logged that a statement of this account could list. */
+export function loggedFor(accountId: string, { exp, pay, owed }: Pick<Records, 'exp' | 'pay' | 'owed'>) {
+  const isHere = (id: string | undefined) => !id || id === accountId;
+  const list: Logged[] = exp.filter((e) => isHere(e.from) && !(e.to && e.to === accountId));
+  for (const e of exp) {
+    if (e.to && e.to === accountId) {
+      list.push({ id: e.id, date: e.date, desc: e.desc, amt: -e.amt });
+    }
+  }
+  for (const p of pay) {
+    const isUntracked = !paidAccountIds(p).some(Boolean);
+    const amount = isUntracked ? p.net : amountPaidTo(p, accountId);
+    if (amount) {
+      const income = p.extra ? 'extra' : 'pay';
+      list.push({ id: p.id, date: p.date, desc: nameOfPay(p), amt: -amount, income });
+    }
+  }
+  for (const o of owed) {
+    if (o.paid && o.paidDate && isHere(o.to)) {
+      list.push({ id: o.id, date: o.paidDate, desc: `${o.who} paid you back`, amt: -o.amt });
+    }
+  }
+  return list;
+}
+
+/** A purchase, or money sent, reaches the bank up to this many days away from the day you logged. */
+export const isNearby = (a: IsoDate, b: IsoDate) =>
+  a >= addDays(b, -POSTING_DAYS) && a <= addDays(b, POSTING_DAYS);
+
 /**
- * For each bank row, the logged expense it is a copy of. Amounts are what was spent, less than zero for refunds. Each expense is used up once, so two equal coffees
- * on one day need two logged ones. The same day and shop goes before the same amount a few days apart.
+ * For each bank row, the logged entry it is a copy of. Each entry is used up once, so two equal coffees on one day
+ * need two logged ones. The same day and shop goes before the same amount a few days apart, and that before what
+ * `isAlike` says is the same thing with another amount.
  */
-export function findLogged(rows: BankRow[], expenses: Expense[], accountId: string) {
-  const free = new Set(expenses.filter((e) => !e.from || e.from === accountId));
-  const found = new Map<BankRow, Expense>();
-  const pass = (isMatch: (row: BankRow, expense: Expense) => boolean) => {
+export function findLogged(
+  rows: BankRow[],
+  logged: Logged[],
+  isAlike: (row: BankRow, entry: Logged) => boolean = () => false,
+) {
+  const free = new Set(logged);
+  const found = new Map<BankRow, Logged>();
+  const pass = (isMatch: (row: BankRow, entry: Logged) => boolean) => {
     for (const row of rows) {
       if (found.has(row)) {
         continue;
       }
-      const match = [...free].find((e) => Math.abs(e.amt - row.amount) < 0.005 && isMatch(row, e));
+      const match = [...free].find((e) => isMatch(row, e));
       if (match) {
         free.delete(match);
         found.set(row, match);
       }
     }
   };
-  pass((row, e) => e.date === row.date && isSameShop(shopKey(row.desc), shopKey(e.desc)));
-  pass((row, e) => e.date === row.date);
-  pass((row, e) => e.date >= addDays(row.date, -POSTING_DAYS) && e.date <= addDays(row.date, POSTING_DAYS));
+  const isEqual = (row: BankRow, e: Logged) => Math.abs(e.amt - row.amount) < 0.005;
+  pass((row, e) => isEqual(row, e) && e.date === row.date && isSameShop(shopKey(row.desc), shopKey(e.desc)));
+  pass((row, e) => isEqual(row, e) && e.date === row.date);
+  pass((row, e) => isEqual(row, e) && isNearby(e.date, row.date));
+  pass((row, e) => row.amount < 0 && isNearby(e.date, row.date) && isAlike(row, e));
   return found;
 }

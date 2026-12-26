@@ -96,11 +96,11 @@ def steps(t):
     choose(good, 'chase-dec.pdf')
     shot('review')
     check('the year is shown if it is not this one', any('Dec 3, 2026' in n for n in texts('#im-l .imr label')))
-    check('three lines', sorted(amounts()), ['$100.00', '$15.00', '$45.10'])
+    check('four lines', sorted(amounts()), sorted(['$100.00', '$15.00', '$45.10', '+$1,000.00']))
     check('readable name', any(n.startswith('Blue Lantern #12 Rochester NY') for n in names()))
     check('text stays text', [page.evaluate('window.hacked'), page.locator('#im-l img').count()], [None, 0])
     check('adds up', [text('#im-v'), page.locator('#im-v.bad').count()], ['Everything adds up to the balances on the statement.', 0])
-    check('pay is left out', text('#im-o').startswith('1 deposit or payment received left out'))
+    check('pay is offered', any('Money in' in h for h in texts('#im-l h3')))
     check('account from the file name', page.evaluate("document.querySelector('#im-a').selectedOptions[0].textContent"), 'Chase')
     check('the balance question knows the ending balance', 'The file ends at $1,839.90 on Dec 31.' in text('#im-bq'))
     check('file name is back', text('#im-fn'), 'chase-dec.pdf')
@@ -123,7 +123,7 @@ def steps(t):
     check('swapping ends the check', text('#im-v').startswith('You swapped money in and out'))
     csv = 'Date,Description,Amount\n12/14/2026,CAFE,-7.50\n12/13/2026,PAY,12\n'
     choose(csv.encode(), 'x.csv')
-    check('a CSV file has no such line', [text('#im-v'), len(names())], ['', 1])
+    check('a CSV file has no such line', [text('#im-v'), len(names())], ['', 2])
 
     # the last list is gone while the next file is read
     page.evaluate("""()=>{window.seen=null;document.querySelector('#im-f').addEventListener('change',()=>{window.seen=[document.querySelector('#im-r').hidden,document.querySelector('#im-go').disabled,document.querySelector('#im-go').textContent]},{once:true})}""")
@@ -153,7 +153,7 @@ def steps(t):
         choose(data)
         check(name, [text('#im-e').startswith(want), page.is_visible('#im-r')], [True, False])
     choose(good)
-    check('and a good one after them', [text('#im-e'), len(names())], ['', 3])
+    check('and a good one after them', [text('#im-e'), len(names())], ['', 4])
 
     # locking while it is being read
     page.set_input_files('#im-f', {'name': 'a.pdf', 'mimeType': 'application/pdf', 'buffer': pdf(statement(many))})
@@ -173,7 +173,7 @@ def steps(t):
         t.unlock()
     tap('#expenses [data-import]')
     choose(good)
-    check('works offline once it was used', len(names()), 3)
+    check('works offline once it was used', len(names()), 4)
     page.context.new_cdp_session(page).send('Network.clearBrowserCache')
     page.evaluate("caches.keys().then(ks=>Promise.all(ks.map(async k=>{const c=await caches.open(k);for(const r of await c.keys())if(/pdf-/.test(r.url))await c.delete(r)})))")
     page.reload()

@@ -54,6 +54,11 @@ export const waitingFor = <K extends Repeating['kind']>(kind: K) =>
       return scheduled ? [{ rule, scheduled }] : [];
     })
     .sort((a, b) => a.scheduled.localeCompare(b.scheduled));
+/** Every date that waits for its amount, oldest first within each rule. */
+export const allWaiting = <K extends Repeating['kind']>(kind: K) =>
+  askedFor(kind).flatMap((rule) =>
+    [...dueDates(rule)].slice(0, MAX_COUNTED).map((scheduled) => ({ rule, scheduled })),
+  );
 export const countWaiting = (kind: Repeating['kind']) =>
   askedFor(kind).reduce((n, rule) => n + countUpTo(dueDates(rule), MAX_COUNTED), 0);
 
