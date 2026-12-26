@@ -24,7 +24,7 @@ function rowHtml(iou: Iou, accounts: string) {
     : '';
   const action = iou.paid
     ? `Repaid ${shortDate(iou.paidDate)}${iou.to ? ` → ${esc(accountName(iou.to))}` : ''}`
-    : `<span style="display:inline-flex;gap:6px;flex-wrap:wrap">${deposit}<button data-rep="${esc(iou.id)}">Mark repaid</button></span>`;
+    : `<span style="display:inline-flex;gap:6px;flex-wrap:wrap">${deposit}<button data-rep="${esc(iou.id)}">Mark repaid</button><button data-rem="${esc(iou.id)}">Remind</button></span>`;
   return `<tr class="${iou.paid ? 'paid' : ''}" data-ed="${ref}"><td class="a"><b>${esc(iou.who)}</b></td><td class="m">${esc(iou.note)}</td><td class="r b"><b>${money(iou.amt)}</b></td><td class="m">${iou.paid ? '' : ageText(iou)}</td><td class="w">${action}</td>${deleteCell(ref)}</tr>`;
 }
 

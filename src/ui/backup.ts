@@ -1,7 +1,7 @@
 /* One encrypted file with everything in it. It opens with the passphrase used when it was made. */
 import { openWithRecoveryKey, recoveryKeyDate } from '../app/recovery.ts';
 import { openWith } from '../app/vault.ts';
-import { withTimeout } from '../lib/async.ts';
+import { copyText } from '../lib/copyText.ts';
 import { $, $button, $dialog, $input } from '../lib/dom.ts';
 import { shortDate, yearOf } from '../lib/dates.ts';
 import { clearInputs, whileBusy } from '../lib/forms.ts';
@@ -118,12 +118,11 @@ async function copy() {
   box.focus();
   box.select();
   void saveSetupProgress({ backup: clock.today });
-  try {
-    await withTimeout(navigator.clipboard.writeText(text), 1500);
-    toast('Backup copied — paste it into a note or file you keep');
-  } catch {
-    toast('Select the text in the box and copy it');
-  }
+  toast(
+    (await copyText(text))
+      ? 'Backup copied — paste it into a note or file you keep'
+      : 'Select the text in the box and copy it',
+  );
 }
 async function submitRestore() {
   const error = $('#bk-e');

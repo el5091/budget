@@ -546,6 +546,13 @@
                 </div>
                 <button id="bkb">Backup &amp; restore</button>
               </div>
+              <div class="set">
+                <div>
+                  <b>Export to a spreadsheet</b>
+                  <p class="mute">Your entries as a CSV file, for taxes or your own records.</p>
+                </div>
+                <button id="exb">Export</button>
+              </div>
               <p class="mute" id="store">Encrypted on your device before it syncs.</p>
             </div>
             <div>
@@ -946,6 +953,32 @@
           <button class="pri" id="rk-go">Continue</button><button type="button" id="rk-x">Cancel</button>
         </div>
       </form>
+    </dialog>
+    <dialog id="ex">
+      <div class="dg">
+        <h2>Export to a spreadsheet</h2>
+        <p class="mute" style="font-size: 14px">
+          This makes a CSV file for Excel, Numbers or Google Sheets. It is not encrypted: anyone who opens the
+          file can read it, so keep it somewhere safe. To move or restore your budget, use a backup.
+        </p>
+        <label>What to include<select id="ex-p"></select></label>
+        <p class="mute" id="ex-n" role="status"></p>
+        <p class="err" role="alert" id="ex-e"></p>
+        <div class="row">
+          <button class="pri" id="ex-go">Save file</button><button id="ex-x">Cancel</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="rm">
+      <div class="dg">
+        <h2 id="rm-t"></h2>
+        <label>Message<textarea id="rm-m"></textarea></label>
+        <p class="mute" style="font-size: 14px">Change it as you like. You send it yourself.</p>
+        <div class="row">
+          <button class="pri" id="rm-cp">Copy</button><button id="rm-sh" hidden>Share</button
+          ><button id="rm-x">Cancel</button>
+        </div>
+      </div>
     </dialog>
     <dialog id="bk">
       <div class="dg">

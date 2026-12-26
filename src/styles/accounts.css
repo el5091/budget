@@ -157,6 +157,10 @@ dialog textarea {
   background: var(--soft);
   color: var(--ink);
 }
+#rm-m {
+  font: inherit;
+  font-size: 16px;
+}
 dialog .err {
   color: var(--v);
   font-size: 14px;

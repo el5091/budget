@@ -1,7 +1,7 @@
 /* The recovery key in My account: making one, checking it was really saved, and removing it. */
 import { checkRecoveryKey, makeRecoveryKey, recoveryKeyDate, removeRecoveryKey } from '../app/recovery.ts';
 import type { NewRecoveryKey } from '../app/recovery.ts';
-import { withTimeout } from '../lib/async.ts';
+import { copyText } from '../lib/copyText.ts';
 import { shortDate, yearOf } from '../lib/dates.ts';
 import { $, $button, $dialog, $input, confirmTwice } from '../lib/dom.ts';
 import { clearInputs, onSubmit, whileBusy } from '../lib/forms.ts';
@@ -93,10 +93,9 @@ async function save() {
   }
 }
 async function copy() {
-  try {
-    await withTimeout(navigator.clipboard.writeText(inGroups(made!.key)), 1500);
+  if (await copyText(inGroups(made!.key))) {
     toast('Copied. Paste it into your password manager');
-  } catch {
+  } else {
     getSelection()?.selectAllChildren($('#rk-k'));
     toast('Copy the selected key');
   }

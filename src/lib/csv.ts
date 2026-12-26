@@ -54,3 +54,19 @@ export function parseCsv(file: string): string[][] {
   endRow();
   return rows;
 }
+
+/** What a spreadsheet would run as a formula. Descriptions can come from a bank file, so they are not trusted. */
+const FORMULA = /^\s*[=+\-@\t\r]/;
+function cellText(value: string | number | null) {
+  if (value === null) {
+    return '';
+  }
+  if (typeof value === 'number') {
+    return value.toFixed(2);
+  }
+  const text = FORMULA.test(value) ? `'${value}` : value;
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+/** A CSV file with amounts to the cent. The mark at the start tells Excel the letters are UTF-8. */
+export const writeCsv = (rows: (string | number | null)[][]) =>
+  `\uFEFF${rows.map((row) => `${row.map(cellText).join(',')}\r\n`).join('')}`;

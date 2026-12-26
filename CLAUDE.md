@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (1938 checks, see Testing)
+- [x] App complete and tested (2003 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -183,6 +183,8 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - It is offered only while its `kid` matches the vault's. A passphrase changed elsewhere, signing out, erasing or turning it off removes it; changing the passphrase on the same device carries it over.
   - The passkey holds a random user id (a fixed one would replace the passkey of the person's other phone) and no email.
   - Setting it up takes the passphrase, because the unlocked key cannot be read back out. The passphrase always keeps working.
+- **Export** (`exportRows.ts`, `exportCsv.ts`): a CSV of a month, a year or everything. Not encrypted, and the window says so. Money in, money out and moved are separate columns, so each adds up. Text a spreadsheet would run as a formula gets a `'` in front (`writeCsv`): descriptions can come from a bank file.
+- **IOU reminder** (`iouReminder.ts`): writes a message to copy or share. The app never sends anything.
 - **Backups:** `{app:'budget-tracker-backup', v:1, vault:{...}, data: sealed(records, 'backup')}`. They open with the passphrase that was active when the backup was made, or that day's recovery key (`recovery`, optional).
 - **The server sees:** email, record counts, list names, timestamps. Never amounts, names or passphrases.
 
@@ -241,6 +243,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `subcategories_test.js` (54): guesses, your own list, the breakdown, renaming, merging, removing.
 - `categories_test.py` (58): choosing, sorting the past, the breakdown, your list, bank import, repeating entries.
 - `goals_test.js` (32): filling in order, money kept for other things, pace and dates.
+- `export_test.js` (19) / `export_test.py` (46): the rows and safe cells; saving the file, the warning, locking, and IOU reminders.
 - `goals_test.py` (44): adding, order, dates, correcting, a deleted account.
 - `device_unlock_test.py` (45): Face ID with Chromium's pretend authenticator: setup, unlocking, tampering, and everything that must end it.
 - `bills_test.py` (60): bills that vary: adding, asking, matching one already logged, undo, every width.
@@ -270,9 +273,9 @@ Each phase, and each release, waits for Edwin's go-ahead.
 3. Before other people: own web address first, password reset with an own email sender, account deletion, privacy page, currency choice, paid hosting with backups. Then about five people for a month.
 4. Decide on sharing with a partner and an opt-in bank connection.
 
-## Ideas not built yet (from Edwin's list)
+## Ideas not built yet
 
-IOU reminder text to copy · CSV export.
+"Report a problem" button and a short guide for testers.
 
 ## Edwin's preferences
 
