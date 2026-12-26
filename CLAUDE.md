@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (1835 checks, see Testing)
+- [x] App complete and tested (1873 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -84,7 +84,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - **Money in** (`moneyIn.ts`, `addMoneyIn.ts`): interest, dividends, gifts. Saved in `pay` with `extra` and no taxes, so balances, repeats and trends count it by themselves.
   - `extra: 'plan'` joins take-home and the month's plan; `'kept'` only raises its account. Savings and investment accounts start as `kept`.
   - It is never payday, never "the first paycheck", and never the only income a plan goes by.
-  - "Make it money in" in a refund's edit window converts what was logged as a refund before this existed. Refunds in Savings or Investments show `NOT_A_REFUND`.
+  - "Make it money in" in a refund's edit window converts what was logged as a refund before this existed. Refunds in Savings or Investments show `notARefund`.
 - **Order of lists** (`order.ts`): newest day first, then added last first, from the time in the id. Use `newestFirst`, never a sort by date alone.
   - Paycheck: gross, taxes, deductions and take-home fill each other (`fillPaycheck`); "Fill in from my last paycheck". `ded` is optional: older entries have deductions inside `tax`.
   - Every number box also takes a sum (`=12.50+8`, `(2+3)*4`). They are text boxes marked `data-num="<decimals>"`: build them with `numberBox()`, read them with `numberOf`/`toNumber`, and call `settleAll(form)` before saving so nonsense is refused, not read as 0. `src/lib/arithmetic.ts` parses by hand; never use `eval`. On touch, `#calc` offers the operators the number pad lacks.
@@ -130,6 +130,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - A statement is checked against its own start and end balance (`difference`). An unclear year or direction and several accounts are said too, never guessed in silence. Never say it adds up unless it does: lines that cannot be read are counted and shown.
   - The person says whether the balance already counts the expenses; if so, `open` takes the change.
 - **Transfers:** bucket `xfer` moves money between accounts without counting as spending (card payments).
+  - The Transfer tab (`transfers.ts`, `addTransfer.ts`) saves an ordinary expense with both accounts. From elsewhere into a savings or investment account it goes in that bucket, so it counts as saved, unless unticked. From savings it is always `xfer`.
 - **Expenses and paychecks tables:** filter, search over every month (`#xq`; 100 results at a time), tap a row to edit, × to delete, Undo toast.
 - **Owed to me:** outstanding total, "Mark repaid" into an account, items older than 30 days flagged.
 - **Repeating entries:**
@@ -230,6 +231,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `security_test.py` (56): forged, swapped and malformed records, missing key record, passphrase change across devices, password rules.
 - `paycheck_test.py` (40): splits, varying amounts, the payday card and early paydays, on a pretend clock.
 - `invest_test.py` (55): holdings, balances, buying, selling, price failures, past months, privacy and sizes.
+- `transfer_test.py` (38): the Transfer tab: each direction, swapping, the saving tick, card payments, repeats, all widths.
 - `upcoming_test.js` (56): which dates count as coming, guesses for pay that varies, how low an account gets.
 - `upcoming_test.py` (39): the Coming up section on a pretend clock, at every width, light and dark.
 - `plans_test.js` (19): month targets from paycheck plans, sharing what is left, saved plans on other amounts.

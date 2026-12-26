@@ -8,6 +8,7 @@ const FIRST_FIELD = {
   exp: '#e-quick',
   pay: '#p-src',
   in: '#i-src',
+  move: '#t-from',
   owed: '#o-who',
   acct: '#a-name',
   hold: '#h-sym',
@@ -22,11 +23,7 @@ export const showAddError = (message: string) => {
 
 function showTab(tab: string) {
   for (const button of $$('.tabs button')) {
-    const isChosen = button.dataset.t === tab;
-    button.setAttribute('aria-selected', String(isChosen));
-    if (isChosen) {
-      button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    }
+    button.setAttribute('aria-selected', String(button.dataset.t === tab));
   }
   for (const form of $$('.frm')) {
     form.classList.toggle('on', form.id === `f-${tab}`);

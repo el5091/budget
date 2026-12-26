@@ -17,7 +17,7 @@ import {
   findAccount,
   isRefund,
 } from '../model/balances.ts';
-import { NOT_A_REFUND, bucketInfo, categoryOptions } from '../model/buckets.ts';
+import { bucketInfo, categoryOptions, notARefund } from '../model/buckets.ts';
 import { goalProgress, lastRank } from '../model/goals.ts';
 import { costPerShare, editHolding, quoteFor } from '../model/holdings.ts';
 import { isExtra, isPlanned, moneyIn, startsPlanned } from '../model/moneyIn.ts';
@@ -189,14 +189,17 @@ const loggedByRule = (entry: { rec?: string }) =>
   entry.rec ? 'This was logged by a repeating entry — edits change only this one.' : '';
 
 const expense: Editor<Expense> = {
-  title: (e) => (isRefund(e) ? 'Edit refund' : 'Edit expense'),
+  title: (e) => (isRefund(e) ? 'Edit refund' : e.cat === 'xfer' ? 'Edit transfer' : 'Edit expense'),
   fields: ['date', 'desc', 'amt', 'cat', 'sub', 'from', 'to', 'back'],
   setUp(values) {
     followBucket(values);
     followRefund();
   },
   values: (e) => ({ ...e, amt: Math.abs(e.amt), back: isRefund(e) }),
-  note: (e) => (isRefund(e) && bucketInfo(e.cat)?.accountType ? NOT_A_REFUND : loggedByRule(e)),
+  note: (e) =>
+    isRefund(e) && bucketInfo(e.cat)?.accountType
+      ? notARefund('untick it and pick the bucket Transfer')
+      : loggedByRule(e),
   read(old) {
     const fields = readExpenseFields();
     const refund = checked('back') ? { amt: -fields.amt, to: '' } : {};

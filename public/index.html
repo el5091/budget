@@ -597,6 +597,7 @@
         <button role="tab" data-t="exp" aria-selected="true">Expense</button
         ><button role="tab" data-t="pay" aria-selected="false">Paycheck</button
         ><button role="tab" data-t="in" aria-selected="false">Money in</button
+        ><button role="tab" data-t="move" aria-selected="false">Transfer</button
         ><button role="tab" data-t="owed" aria-selected="false">IOU</button
         ><button role="tab" data-t="acct" aria-selected="false">Account</button
         ><button role="tab" data-t="hold" aria-selected="false">Stock</button>
@@ -698,6 +699,25 @@
         <p class="hint" id="i-hint"></p>
         <div class="acts"><button class="pri" type="submit">Add money in</button></div>
         <datalist id="i-hist"></datalist>
+      </form>
+      <form class="frm" id="f-move" autocomplete="off">
+        <label>From<select id="t-from"></select></label>
+        <label>To<select id="t-to"></select></label>
+        <label
+          ><span id="t-aml">Amount</span
+          ><input id="t-amt" data-num="2" inputmode="decimal" placeholder="0.00"
+        /></label>
+        <label>Date<input type="date" id="t-date" /></label>
+        <label>Repeats<select id="t-rep"></select></label>
+        <label>Note (optional)<input id="t-note" maxlength="80" /></label>
+        <label class="ck full" id="t-rx" hidden
+          ><input type="checkbox" id="t-vary" />The amount varies — ask me each time</label
+        >
+        <label class="ck full" id="t-sw" hidden
+          ><input type="checkbox" id="t-save" checked /><span id="t-svl"></span
+        ></label>
+        <p class="hint" id="t-hint" role="status"></p>
+        <div class="acts"><button class="pri" type="submit">Move money</button></div>
       </form>
       <form class="frm" id="f-owed" autocomplete="off">
         <label>Who owes you<input id="o-who" placeholder="Name" /></label>

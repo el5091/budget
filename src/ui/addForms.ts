@@ -8,7 +8,7 @@ import { money, moneyWhole, nextDateNote } from '../lib/format.ts';
 import { newId } from '../lib/numbers.ts';
 import { accountTypeOptions, isOwedType } from '../model/accountTypes.ts';
 import { assetAccounts, defaultAccountId, isRefund, liabilityAccounts } from '../model/balances.ts';
-import { NOT_A_REFUND, BUCKETS, bucketInfo, categoryInfo, categoryOptions } from '../model/buckets.ts';
+import { BUCKETS, bucketInfo, categoryInfo, categoryOptions, notARefund } from '../model/buckets.ts';
 import { isExtra } from '../model/moneyIn.ts';
 import { fillPaycheck, splitAmounts, withSplit } from '../model/paychecks.ts';
 import type { PayAmounts } from '../model/paychecks.ts';
@@ -34,7 +34,7 @@ import { SplitEditor } from './splitEditor.ts';
 import { fillSubcategorySelect } from './subcategorySelect.ts';
 import { toast } from './toast.ts';
 
-const DATE_INPUTS = ['#e-date', '#p-date', '#i-date', '#o-date'];
+const DATE_INPUTS = ['#e-date', '#p-date', '#i-date', '#t-date', '#o-date'];
 const paycheckSplit = new SplitEditor('p');
 let splitAccounts = '';
 
@@ -124,7 +124,7 @@ function drawDestination() {
   const category = $select('#e-cat').value;
   const select = $select('#e-to');
   const isBack = isRefundTicked();
-  $('#e-nr').textContent = isBack && bucketInfo(category)?.accountType ? NOT_A_REFUND : '';
+  $('#e-nr').textContent = isBack && bucketInfo(category)?.accountType ? notARefund('use Transfer') : '';
   const choices = isBack ? null : destinationChoices(category);
   $('#e-tow').hidden = !choices;
   if (!choices) {
@@ -433,7 +433,7 @@ export function initAddForms() {
   $('#p-where').innerHTML = paycheckSplit.html();
   setHtml($('#e-cat'), categoryOptions());
   setHtml($('#a-type'), accountTypeOptions());
-  for (const selector of ['#e-rep', '#p-rep', '#i-rep']) {
+  for (const selector of ['#e-rep', '#p-rep', '#i-rep', '#t-rep']) {
     setHtml($(selector), `<option value="">Just once</option>${frequencyOptions()}`);
   }
   for (const selector of DATE_INPUTS) {

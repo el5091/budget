@@ -496,6 +496,7 @@ textarea {
 #p-rx .ck,
 #f-exp .ck,
 #f-in .ck:not([hidden]),
+#f-move .ck:not([hidden]),
 #f-hold .ck:not([hidden]) {
   display: flex;
   align-items: center;

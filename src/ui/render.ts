@@ -10,6 +10,7 @@ import { drawAccounts } from './accounts.ts';
 import { drawExpenses, drawPaychecks } from './activity.ts';
 import { drawAddForms, followNewDay } from './addForms.ts';
 import { drawAddMoneyIn } from './addMoneyIn.ts';
+import { drawAddTransfer } from './addTransfer.ts';
 import { drawStockForm } from './addStock.ts';
 import { drawAlerts } from './alerts.ts';
 import { drawBackupStatus } from './backup.ts';
@@ -53,6 +54,7 @@ export function render() {
   drawAccounts();
   drawAddForms();
   drawAddMoneyIn();
+  drawAddTransfer();
   drawStockForm();
   drawMoneyFlow();
   drawPlan(month);

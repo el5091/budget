@@ -70,18 +70,12 @@
 }
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
   margin-bottom: 20px;
 }
-.tabs::-webkit-scrollbar {
-  display: none;
-}
 .tabs button {
-  flex: none;
-}
-.tabs button {
+  padding-inline: 12px;
   background: var(--dkf);
   color: var(--dkt);
 }
