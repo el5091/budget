@@ -40,8 +40,8 @@ export const bucketInfo = (key: string) => BUCKETS.find((b) => b.key === key);
 export const categoryInfo = (key: string): CategoryInfo =>
   CATEGORIES.find((c) => c.key === key) ?? BUCKETS[0]!;
 
-export const categoryOptions = (selected?: string) =>
-  CATEGORIES.map((c) => optionHtml(c.key, c.choice ?? c.name, c.key === selected)).join('');
+export const categoryOptions = (selected?: string, among = CATEGORIES) =>
+  among.map((c) => optionHtml(c.key, c.choice ?? c.name, c.key === selected)).join('');
 
 export const chip = (color: string, name: string) =>
   `<span class="chip"><i style="background:${color}"></i>${esc(name)}</span>`;

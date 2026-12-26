@@ -1,7 +1,7 @@
 /* The window that edits any entry. FIELDS says how each field looks; the editors below say which fields each
    kind of entry has, and how what was typed turns back into an entry. */
 import { saveQuotes, typedQuote } from '../app/prices.ts';
-import { guessSubcategory } from '../app/sortWords.ts';
+import { bucketFor, guessSubcategory } from '../app/sortWords.ts';
 import { addDays, dayOf } from '../lib/dates.ts';
 import { $, $button, $dialog, $input, $select, accountOptions, confirmTwice, esc } from '../lib/dom.ts';
 import { numberOf } from '../lib/forms.ts';
@@ -23,7 +23,7 @@ import { costPerShare, editHolding, quoteFor } from '../model/holdings.ts';
 import { isExtra, isPlanned, moneyIn, startsPlanned } from '../model/moneyIn.ts';
 import { planFor, sharesOf, withPlan } from '../model/plans.ts';
 import { fillPaycheck, splitAmounts, withSplit } from '../model/paychecks.ts';
-import { subcategoryName, withSubcategory } from '../model/subcategories.ts';
+import { subcategoriesIn, subcategoryName, withSubcategory } from '../model/subcategories.ts';
 import { frequencyOptions, nextDate } from '../model/schedule.ts';
 import type {
   Account,
@@ -138,12 +138,18 @@ const readExpenseFields = () => ({
   from: text('from'),
   to: text('to'),
 });
-/** The categories follow the bucket. */
+/** The category follows the bucket when it cannot be in it, and the bucket a category tied to one. */
 function followBucket(values: Values) {
   const fill = (current: string) =>
     fillSubcategorySelect($select(idOf('sub')), $select(idOf('cat')).value, current);
-  fill(subcategoryName({ cat: text('cat'), sub: String(values.sub ?? '') }));
-  $(idOf('cat')).addEventListener('change', () => fill(guessSubcategory(text('desc'), text('cat'))));
+  fill(subcategoryName({ sub: String(values.sub ?? '') }));
+  $(idOf('cat')).addEventListener('change', () => {
+    const isAllowed = subcategoriesIn(text('cat')).some((s) => s.name === text('sub'));
+    fill(isAllowed ? text('sub') : guessSubcategory(text('desc'), text('cat')));
+  });
+  $(idOf('sub')).addEventListener('change', () => {
+    $select(idOf('cat')).value = bucketFor(text('sub'), text('cat') as Category);
+  });
 }
 /** A refund goes back to where it was paid from, and nowhere else. */
 function followRefund() {

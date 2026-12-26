@@ -3,7 +3,7 @@
 import { allWaiting } from '../app/repeating.ts';
 import { isPdf, readPdfStatement, stopReading } from '../app/pdfFile.ts';
 import type { PdfProblem } from '../app/pdfFile.ts';
-import { guessBankCategory, subcategoryGuesser } from '../app/sortWords.ts';
+import { bucketFor, guessBankCategory, subcategoryGuesser } from '../app/sortWords.ts';
 import { monthOf, shortDate, yearOf } from '../lib/dates.ts';
 import {
   $,
@@ -45,13 +45,19 @@ import {
   tidyDescription,
 } from '../model/bankMatch.ts';
 import type { Logged } from '../model/bankMatch.ts';
-import { bucketInfo, categoryOptions } from '../model/buckets.ts';
+import { CATEGORIES, bucketInfo, categoryOptions } from '../model/buckets.ts';
 import { isExtra, nameOfPay, startsPlanned } from '../model/moneyIn.ts';
 import { newestFirst } from '../model/order.ts';
 import { amountPaidTo, paidAccountIds } from '../model/paychecks.ts';
 import { entryIdFor, paydayFor } from '../model/schedule.ts';
 import type { Statement } from '../model/statement.ts';
-import { subcategoriesOf, subcategoryName, withSubcategory } from '../model/subcategories.ts';
+import {
+  findSubcategory,
+  isSplitBucket,
+  subcategoriesIn,
+  subcategoryName,
+  withSubcategory,
+} from '../model/subcategories.ts';
 import type { Account, Category, Expense, IsoDate } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
 import { deleteRecords, records, saveRecords } from '../state/records.ts';
@@ -147,7 +153,7 @@ function guessDestination(category: Category, desc: string, from: string) {
 /** What you filed the same shop under, unless you removed that category since. */
 function pastSubcategory(past: Expense | undefined) {
   const name = past ? subcategoryName(past) : '';
-  return subcategoriesOf(past?.cat ?? '').some((s) => s.name === name) ? name : '';
+  return findSubcategory(name) ? name : '';
 }
 
 /** Money in that is not a refund: what it is, going by the last one like it, a repeating entry, or its text. */
@@ -225,10 +231,13 @@ function buildItems() {
     const refund = row.amount < 0 ? refundOf(row) : 'none';
     const isIncome = row.amount < 0 && refund === 'none';
     const income = isIncome ? readIncome(row, kindOf(row), account) : null;
-    const match = isIncome ? null : pastExpense(row.desc, past);
-    const guess = match || isIncome ? null : guessBankCategory(row.desc, row.kind);
+    // for other money in too, in case it is made a refund
+    const match = pastExpense(row.desc, past);
+    const guess = match ? null : guessBankCategory(row.desc, row.kind);
     const found = match?.past.cat ?? guess?.category ?? 'wants';
-    const cat = row.amount < 0 && found === 'xfer' ? 'wants' : found;
+    const likely = row.amount < 0 && !isSplitBucket(found) ? 'wants' : found;
+    const sub = pastSubcategory(match?.past) || guessSub(row.desc, likely, row.kind, !guess?.isOwn);
+    const cat = bucketFor(sub, likely);
     const pastTo =
       match?.past.to && match.past.to !== from && findAccount(match.past.to) ? match.past.to : '';
     const expense: Expense = {
@@ -237,7 +246,7 @@ function buildItems() {
       desc: income?.name ?? match?.name ?? tidyDescription(row.desc),
       amt: row.amount,
       cat,
-      ...withSubcategory(pastSubcategory(match?.past) || guessSub(row.desc, cat, row.kind)),
+      ...withSubcategory(isSplitBucket(cat) ? sub : ''),
       from,
       to: row.amount < 0 ? '' : pastTo || guessDestination(cat, row.desc, from),
     };
@@ -298,16 +307,18 @@ function incomeControls({ as, source }: Income, { from }: Expense, index: number
       : '';
   return `<select id="im-w${index}" data-im="as" aria-label="What it is">${options}</select>${sources}`;
 }
+/** Taking a refund off savings or a transfer would make them negative. */
+const REFUNDABLE = CATEGORIES.filter((c) => isSplitBucket(c.key));
 function bucketControls(expense: Expense, index: number) {
   const into = !isRefund(expense) && (bucketInfo(expense.cat)?.accountType || expense.cat === 'xfer');
   const others = records.acct.filter((a) => a.id !== expense.from);
   const destination = into
     ? `<select id="im-t${index}" data-im="to" aria-label="Moves into"><option value="">To: not tracked</option>${accountOptions(others, expense.to)}</select>`
     : '';
-  const sub = subcategoriesOf(expense.cat).length
+  const sub = isSplitBucket(expense.cat)
     ? `<select id="im-s${index}" data-im="sub" aria-label="Category">${subcategoryOptions(expense.cat, expense.sub)}</select>`
     : '';
-  return `<select id="im-c${index}" data-im="cat" aria-label="Bucket">${categoryOptions(expense.cat)}</select>${sub}${destination}`;
+  return `<select id="im-c${index}" data-im="cat" aria-label="Bucket">${categoryOptions(expense.cat, isRefund(expense) ? REFUNDABLE : CATEGORIES)}</select>${sub}${destination}`;
 }
 function draw() {
   $('#im-r').hidden = !file;
@@ -460,6 +471,10 @@ function setSubcategory(expense: Expense, sub: string) {
   }
 }
 
+/** Another line of the same shop. Banks add words to a refund, so those may be named a little longer. */
+const isShopOf = (item: Item, other: Item) =>
+  !!item.shop && (other.shop === item.shop || (isRefund(other.expense) && isSameShop(item.shop, other.shop)));
+
 function onChange(event: Event) {
   const control = event.target as HTMLInputElement | HTMLSelectElement;
   const item = items[Number(closest(event, '[data-i]')?.dataset.i ?? -1)];
@@ -485,8 +500,8 @@ function onChange(event: Event) {
     item.isByHand = true;
     const as = control.value as SavedAs;
     for (const other of items) {
-      const isAlike = item.shop && other.shop === item.shop && !other.isByHand;
-      if (other.income && (other === item || isAlike)) {
+      const follows = item.shop && other.shop === item.shop && !other.isByHand;
+      if (other.income && (other === item || follows)) {
         other.income.as = as;
       }
     }
@@ -496,10 +511,12 @@ function onChange(event: Event) {
   }
   if (control.dataset.im === 'sub') {
     item.isSubByHand = true;
+    const { cat } = item.expense;
     for (const other of items) {
-      const isAlike = item.shop && other.shop === item.shop && other.expense.cat === item.expense.cat;
-      if (other === item || (isAlike && !other.isSubByHand)) {
+      const follows = isShopOf(item, other) && other.expense.cat === cat && !other.isSubByHand;
+      if (other === item || follows) {
         setSubcategory(other.expense, control.value);
+        other.expense.cat = bucketFor(control.value, cat);
       }
     }
     draw();
@@ -514,9 +531,12 @@ function onChange(event: Event) {
   item.isByHand = true;
   const guessSub = subcategoryGuesser();
   for (const other of items) {
-    if (other === item || (item.shop && other.shop === item.shop && !other.isByHand)) {
+    const canFollow = !other.isByHand && (isSplitBucket(cat) || !isRefund(other.expense));
+    if (other === item || (isShopOf(item, other) && canFollow)) {
+      const { sub = '' } = other.expense;
+      const isAllowed = subcategoriesIn(cat).some((s) => s.name === sub);
       other.expense.cat = cat;
-      setSubcategory(other.expense, guessSub(other.expense.desc, cat, other.kind));
+      setSubcategory(other.expense, isAllowed ? sub : guessSub(other.expense.desc, cat, other.kind));
       other.expense.to = isRefund(other.expense) ? '' : guessDestination(cat, other.shop, other.expense.from);
     }
   }

@@ -1,6 +1,6 @@
 /* Adding an expense, a paycheck, an IOU or an account. (Stocks are in addStock.ts.) */
 import { addRepeating } from '../app/repeating.ts';
-import { guessCategory, guessSubcategory } from '../app/sortWords.ts';
+import { bucketFor, guessCategory, guessSubcategory } from '../app/sortWords.ts';
 import { addDays, longDate } from '../lib/dates.ts';
 import { $, $input, $select, esc, setHtml } from '../lib/dom.ts';
 import { clearInputs, numberOf, onSubmit, textOf } from '../lib/forms.ts';
@@ -14,7 +14,7 @@ import { fillPaycheck, splitAmounts, withSplit } from '../model/paychecks.ts';
 import type { PayAmounts } from '../model/paychecks.ts';
 import { readQuickEntry } from '../model/quickEntry.ts';
 import { FREQUENCIES, frequencyOptions } from '../model/schedule.ts';
-import { subcategoriesOf, withSubcategory } from '../model/subcategories.ts';
+import { findSubcategory, isSplitBucket, subcategoriesIn, withSubcategory } from '../model/subcategories.ts';
 import { getTargets, isAmountTarget } from '../model/targets.ts';
 import type {
   AccountType,
@@ -80,11 +80,42 @@ function drawSubcategory() {
   const select = $select('#e-sub');
   const bucket = $select('#e-cat').value;
   const isKept =
-    hasChosenSubcategory && (!select.value || subcategoriesOf(bucket).some((s) => s.name === select.value));
+    hasChosenSubcategory && (!select.value || subcategoriesIn(bucket).some((s) => s.name === select.value));
   hasChosenSubcategory = isKept;
   const description = textOf('#e-desc');
   const guess = description ? guessSubcategory(description, bucket) : '';
   fillSubcategorySelect(select, bucket, isKept ? select.value : guess);
+  followCategoryAccount();
+}
+/** Whether the account shown is the category's usual one. */
+let isCategoryAccount = false;
+/** The account a category is usually paid from, unless one was chosen by hand. */
+function followCategoryAccount() {
+  const account = $select('#e-from');
+  const usual = findSubcategory($select('#e-sub').value)?.from;
+  if (byHand.has('e-from')) {
+    return;
+  }
+  if (usual && [...account.options].some((o) => o.value === usual)) {
+    fromBefore ??= account.value;
+    account.value = usual;
+    isCategoryAccount = true;
+  } else if (isCategoryAccount) {
+    account.value = fromBefore ?? '';
+    isCategoryAccount = false;
+  }
+}
+function onSubcategoryChosen() {
+  hasChosenSubcategory = true;
+  const bucket = $select('#e-cat').value as Category;
+  const tied = bucketFor($select('#e-sub').value, bucket);
+  if (tied !== bucket) {
+    $select('#e-cat').value = tied;
+    hasChosenBucket = true;
+    $('#e-hint').textContent = '';
+    drawDestination();
+  }
+  followCategoryAccount();
 }
 
 /** A bill that varies is asked about each time, so its amount is optional. */
@@ -155,9 +186,14 @@ function sortIntoBucket() {
     $input('#e-amt').value ||= String(past.amt);
     if (past.from && !byHand.has('e-from')) {
       $select('#e-from').value = past.from;
+      isCategoryAccount = false;
     }
   }
-  const category = past?.cat ?? guess?.category;
+  const likely = past?.cat ?? guess?.category;
+  const from = likely ?? ($select('#e-cat').value as Category);
+  const sub = description && !guess?.isOwn ? guessSubcategory(description, from, '', true) : '';
+  const isTied = !!findSubcategory(sub)?.only && isSplitBucket(from);
+  const category = isTied ? bucketFor(sub, from) : likely;
   if (!category) {
     hint.textContent = '';
     return;
@@ -170,7 +206,11 @@ function sortIntoBucket() {
   if (past?.to) {
     $select('#e-to').value = past.to;
   }
-  const reason = past ? 'matched your past entry' : `keyword “${guess!.word}”`;
+  const reason = isTied
+    ? `${sub} always counts there`
+    : past
+      ? 'matched your past entry'
+      : `keyword “${guess!.word}”`;
   hint.innerHTML = `Auto-sorted into <b>${categoryInfo(category).name}</b> — ${esc(reason)}`;
 }
 
@@ -248,7 +288,7 @@ function resetExpenseForm({ keepsDate }: { keepsDate: boolean }) {
   }
   fromBefore = null;
   byHand.clear();
-  hasChosenBucket = hasChosenSubcategory = false;
+  hasChosenBucket = hasChosenSubcategory = isCategoryAccount = false;
   destinationFor = '';
   $input('#e-back').checked = $input('#e-vary').checked = false;
   drawRefund();
@@ -451,9 +491,7 @@ export function initAddForms() {
     drawDestination();
     drawSubcategory();
   });
-  $('#e-sub').addEventListener('change', () => {
-    hasChosenSubcategory = true;
-  });
+  $('#e-sub').addEventListener('change', onSubcategoryChosen);
   $('#e-back').addEventListener('change', drawRefund);
   $('#e-quick').addEventListener('input', readLine);
   $('#e-desc').addEventListener('input', sortByDescription);

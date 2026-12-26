@@ -2,7 +2,14 @@
    then from the general ones below. This file is public, so nothing personal belongs in it. */
 import { shopKey } from '../model/bankMatch.ts';
 import { CATEGORIES } from '../model/buckets.ts';
-import { subcategoriesOf, subcategoryName } from '../model/subcategories.ts';
+import {
+  findSubcategory,
+  homeOf,
+  isSplitBucket,
+  subcategories,
+  subcategoriesIn,
+  subcategoryName,
+} from '../model/subcategories.ts';
 import type { Category, SortWords } from '../model/types.ts';
 import { records, saveRecord } from '../state/records.ts';
 
@@ -13,7 +20,7 @@ const COMMON_WORDS: [Category, RegExp][] = [
   ],
   [
     'wants',
-    /\b(netflix|spotify|hulu|disney|hbo|steam|game|restaur|dinner|lunch|bar\b|coffee|starbucks|doordash|uber eats|amazon|movie|concert|cloth|shoe|tcg|pokemon|gift|trip|hobby)/i,
+    /\b(netflix|spotify|hulu|disney|hbo|steam|game|restaur|chinese|thai\b|ramen|noodle|hibachi|bbq|steakhouse|diner\b|deli\b|eatery|buffet|ice cream|bubble tea|dinner|lunch|bar\b|coffee|starbucks|doordash|uber eats|amazon|movie|concert|cloth|shoe|tcg|pokemon|gift|trip|hobby)/i,
   ],
   ['savings', /\b(sav|emergency|hysa|rainy)/i],
   ['invest', /\b(invest|401|ira|roth|brokerage|fidelity|vanguard|schwab|robinhood|crypto|etf|stock|index)/i],
@@ -37,6 +44,8 @@ export const parseWords = (text: string) => [
 interface Guess {
   category: Category;
   word: string;
+  /** One of your own words, which decides the bucket whatever the category. */
+  isOwn?: true;
 }
 function guessOwn(description: string): Guess | null {
   const text = description.toLowerCase();
@@ -44,7 +53,7 @@ function guessOwn(description: string): Guess | null {
   for (const { key } of CATEGORIES) {
     const word = own[key]?.find((w) => text.includes(w));
     if (word) {
-      return { category: key, word };
+      return { category: key, word, isOwn: true };
     }
   }
   return null;
@@ -88,10 +97,10 @@ const BANK_KINDS: [Category, RegExp][] = [
 export function guessBankCategory(
   description: string,
   kind: string,
-): { category: Category; reason: string } | null {
+): { category: Category; reason: string; isOwn?: true } | null {
   const own = guessOwn(description);
   if (own) {
-    return { category: own.category, reason: `your word “${own.word}”` };
+    return { category: own.category, reason: `your word “${own.word}”`, isOwn: true };
   }
   if (BANK_TRANSFER.test(description)) {
     return { category: 'xfer', reason: 'moves money, not spending' };
@@ -104,7 +113,7 @@ export function guessBankCategory(
   return bank && { category: bank.category, reason: `your bank says ${kind}` };
 }
 
-/** Categories inside a bucket, by the key they start with. The first match wins, so order matters. */
+/** Categories by the key they start with. The first match wins, so order matters. */
 const SUBCATEGORY_WORDS: [key: string, pattern: RegExp][] = [
   ['loans', /\b(loan|car pay|student debt)/i],
   ['insurance', /\b(insur|geico|progressive|state farm|allstate)/i],
@@ -118,7 +127,7 @@ const SUBCATEGORY_WORDS: [key: string, pattern: RegExp][] = [
   ['health', /\b(medical|doctor|dentist|dental|pharm|cvs|walgreens|rite aid|hospital|clinic|vet\b|health)/i],
   [
     'dining',
-    /\b(restaur|dining|dinner|lunch|brunch|coffee|starbucks|doordash|grubhub|uber ?eats|mcdonald|chipotle|dunkin|panera|taco|wendy|burger|pizz|cafe|grill|bistro|bakery|brewing|brewery|tavern|sushi|bar\b)/i,
+    /\b(restaur|chinese|thai\b|ramen|noodle|hibachi|bbq|steakhouse|diner\b|deli\b|eatery|buffet|ice cream|bubble tea|dining|dinner|lunch|brunch|coffee|starbucks|doordash|grubhub|uber ?eats|mcdonald|chipotle|dunkin|panera|taco|wendy|burger|pizz|cafe|grill|bistro|bakery|brewing|brewery|tavern|sushi|bar\b)/i,
   ],
   [
     'transport',
@@ -140,21 +149,33 @@ export function subcategoryGuesser() {
   const nameOf = (cat: string, desc: string) => `${cat}:${shopKey(desc) || desc.toLowerCase()}`;
   for (const expense of records.exp) {
     const { cat, desc, date } = expense;
-    const name = nameOf(cat, desc);
     const sub = subcategoryName(expense);
-    if (sub && date >= (chosen.get(name)?.date ?? '')) {
-      chosen.set(name, { date, sub });
+    // in the same bucket first, or else in any
+    for (const name of [nameOf(cat, desc), nameOf('', desc)]) {
+      if (sub && date >= (chosen.get(name)?.date ?? '')) {
+        chosen.set(name, { date, sub });
+      }
     }
   }
-  return (description: string, bucket: string, kind = '') => {
-    const list = subcategoriesOf(bucket);
-    const before = chosen.get(nameOf(bucket, description))?.sub;
-    if (before && list.some((s) => s.name === before)) {
-      return before;
+  /** `canMove`: may also be one that always counts in the other bucket, so look at the bucket afterwards. */
+  return (description: string, bucket: string, kind = '', canMove = false) => {
+    if (!isSplitBucket(bucket)) {
+      return '';
+    }
+    const list = canMove ? subcategories() : subcategoriesIn(bucket);
+    for (const name of [nameOf(bucket, description), nameOf('', description)]) {
+      const before = chosen.get(name)?.sub;
+      if (before && list.some((s) => s.name === before)) {
+        return before;
+      }
     }
     for (const text of [description, kind]) {
-      const found = SUBCATEGORY_WORDS.filter(([, pattern]) => pattern.test(text));
-      const match = found.map(([key]) => list.find((s) => s.key === key)).find(Boolean);
+      const found = SUBCATEGORY_WORDS.filter(([, pattern]) => pattern.test(text)).map(([key]) => key);
+      const likelyFirst = [
+        ...found.filter((key) => homeOf(key) === bucket),
+        ...found.filter((key) => homeOf(key) !== bucket),
+      ];
+      const match = likelyFirst.map((key) => list.find((s) => s.key === key)).find(Boolean);
       if (match) {
         return match.name;
       }
@@ -162,5 +183,8 @@ export function subcategoryGuesser() {
     return '';
   };
 }
-export const guessSubcategory = (description: string, bucket: string, kind?: string) =>
-  subcategoryGuesser()(description, bucket, kind);
+export const guessSubcategory = (description: string, bucket: string, kind?: string, canMove?: boolean) =>
+  subcategoryGuesser()(description, bucket, kind, canMove);
+/** The bucket an expense belongs in once its category is known. */
+export const bucketFor = (sub: string, otherwise: Category): Category =>
+  (isSplitBucket(otherwise) && findSubcategory(sub)?.only) || otherwise;

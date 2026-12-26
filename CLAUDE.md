@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (2003 checks, see Testing)
+- [x] App complete and tested (2097 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -100,10 +100,13 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - These rules are saved as `_v: 2`, so an app from before them reports them as unreadable instead of logging a made-up amount.
 - **Buckets vs targets:** donut chart plus bars; a full bar is the target, and past it a tick marks the target.
 - **Usual plan** (`cfg/targets`, `src/ui/plan.ts`): each target is % of take-home or a flat $/month, with one % / $ switch for all four (`convertTargets`). `targets.was` remembers both sides, so switching there and back changes nothing.
-- **Categories** (`src/model/subcategories.ts`): Needs and Wants split into Groceries, Dining out and so on. Called *subcategory* in the code (`sub`), because `Category` there means the bucket.
+- **Categories** (`src/model/subcategories.ts`): one list (Groceries, Dining out and so on) for both Needs and Wants. Savings, investments and transfers have none. Called *subcategory* in the code (`sub`), because `Category` there means the bucket.
   - An entry keeps the name it was saved with, and the list remembers old names (`was`) and removed ones (`gone`). So a rename saves one record. Never rewrite past entries for it: that could undo another device's edits.
   - Always show `subcategoryName(entry)`, never `entry.sub`.
-  - The list is `cfg/cats`, saved only once changed. `key` ties a built-in one to its keywords, so guesses survive renaming.
+  - A category can be tied to a bucket (`only`) and a usual account (`from`). Every dropdown still lists all of them: choosing a tied one moves the expense to its bucket (`bucketFor`), and the add form also fills in the account. Your own sorting words win over `only`. Ties never change past entries.
+  - Every list ends in "+ New category" (`newCategory.ts`). It catches the change before the forms do, so they never see it as a value.
+  - In a bank file a refund can only be in Needs or Wants, and follows its shop.
+  - The list is `cfg/categories`, saved only once changed. Before Dec 26, 2026 each bucket had its own in `cfg/cats`, which is still read (`joinOld`) but never written. `key` ties a built-in one to its keywords, so guesses survive renaming.
   - `subcategoryGuesser`: your last choice for the same shop, then keywords, then the bank's own label. Make one per batch.
   - Plan shows where each bucket went (`breakdown`) against the average of up to three earlier months.
 - **Savings goals** (`src/model/goals.ts`): a goal counts real money in one account, never a debt; it is not a pot of its own.
@@ -240,7 +243,8 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `upcoming_test.py` (39): the Coming up section on a pretend clock, at every width, light and dark.
 - `plans_test.js` (19): month targets from paycheck plans, sharing what is left, saved plans on other amounts.
 - `plans_test.py` (49): plan cards, saving and applying by name, logging and payday, every width, light and dark.
-- `subcategories_test.js` (54): guesses, your own list, the breakdown, renaming, merging, removing.
+- `subcategories_test.js` (77): guesses, your own list, the breakdown, renaming, merging, removing.
+- `new_category_test.py` (71): making a category where you pick one, tying one to a bucket and an account, refunds in a bank file.
 - `categories_test.py` (58): choosing, sorting the past, the breakdown, your list, bank import, repeating entries.
 - `goals_test.js` (32): filling in order, money kept for other things, pace and dates.
 - `export_test.js` (19) / `export_test.py` (46): the rows and safe cells; saving the file, the warning, locking, and IOU reminders.

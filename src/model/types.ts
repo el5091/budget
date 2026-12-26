@@ -189,9 +189,17 @@ export interface Subcategory {
   was?: string[];
   /** Removed: no longer offered, but past entries keep its name. */
   gone?: true;
+  /** Always counted in this bucket; left out when it can be in either. */
+  only?: 'needs' | 'wants';
+  /** The account it is usually paid from. */
+  from?: string;
 }
-/** The categories inside each bucket, once changed from the ones everyone starts with. */
+/** Your categories, once changed from the ones everyone starts with. */
 export interface Subcategories extends Saved {
+  list: Subcategory[];
+}
+/** How they were saved when each bucket had its own. */
+export interface OldSubcategories extends Saved {
   cats: Partial<Record<Bucket, Subcategory[]>>;
 }
 
@@ -201,7 +209,16 @@ export interface Records {
   exp: Expense[];
   owed: Iou[];
   /** Settings, told apart by id: targets, setup progress, check-in, sort words, categories, saved plans. */
-  cfg: (Saved | CheckIn | Targets | SortWords | Subcategories | SavedPlan | (Saved & SetupProgress))[];
+  cfg: (
+    | Saved
+    | CheckIn
+    | Targets
+    | SortWords
+    | Subcategories
+    | OldSubcategories
+    | SavedPlan
+    | (Saved & SetupProgress)
+  )[];
   rec: Repeating[];
   hold: Holding[];
   mkt: MarketRecord[];

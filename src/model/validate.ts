@@ -91,6 +91,8 @@ const readSubcategory = shape({
   key: optionalText,
   was: (value) => (value == null ? undefined : listOf(requiredText)(value)),
   gone: (value) => (value === true ? true : undefined),
+  only: (value) => (value === 'needs' || value === 'wants' ? value : undefined),
+  from: optionalText,
 });
 const readSnapshot = shape({ d: date, v: number, g: number, a: mapOf(number) });
 
@@ -114,6 +116,7 @@ const READERS: Record<Collection, (value: unknown) => Fields> = {
     invest: optionalNumber,
     backup: optionalText,
     cats: (value) => (value == null ? undefined : mapOf(listOf(readSubcategory))(value)),
+    list: (value) => (value == null ? undefined : listOf(readSubcategory)(value)),
     words: (value) => (value == null ? undefined : mapOf(listOf(requiredText))(value)),
   }),
   rec: (value) => (object(value).kind === 'pay' ? readRepeatingPaycheck : readRepeatingExpense)(value),

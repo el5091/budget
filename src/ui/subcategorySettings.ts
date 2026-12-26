@@ -1,34 +1,36 @@
-/* My account: the categories inside Needs and Wants. Each change saves at once and can be undone. */
-import { $, $input, closest, esc, setHtml } from '../lib/dom.ts';
-import { categoryInfo } from '../model/buckets.ts';
+/* My account: your categories, and what each is tied to. Each change saves at once and can be undone. */
+import { $, $input, accountOptions, closest, esc, setHtml } from '../lib/dom.ts';
 import {
-  SPLIT_BUCKETS,
+  MAX_NAME_LENGTH,
   SUBCATEGORIES_ID,
   addCategory,
   removeCategory,
   renameCategory,
-  subcategoriesOf,
+  subcategories,
+  tieCategory,
 } from '../model/subcategories.ts';
 import type { ListChange, SplitBucket } from '../model/subcategories.ts';
 import type { Subcategory } from '../model/types.ts';
-import { deleteRecord, findRecord, saveRecord } from '../state/records.ts';
+import { deleteRecord, findRecord, records, saveRecord } from '../state/records.ts';
 import { session } from '../state/session.ts';
 import { onLockScreen } from './lockScreen.ts';
+import { tieOptions } from './subcategorySelect.ts';
 import { toast } from './toast.ts';
 
-const MAX_LENGTH = 30;
-
-const rowHtml = (bucket: SplitBucket, { name }: Subcategory, index: number) =>
-  `<div class="ctr"><input id="ctn-${bucket}-${index}" data-ctn="${bucket}" data-name="${esc(name)}" value="${esc(name)}" maxlength="${MAX_LENGTH}" aria-label="Rename ${esc(name)}" autocomplete="off"><button type="button" class="x" id="ctd-${bucket}-${index}" data-ctd="${bucket}" data-name="${esc(name)}" aria-label="Remove ${esc(name)}">×</button></div>`;
-const bucketHtml = (bucket: SplitBucket) =>
-  `<div><p>${categoryInfo(bucket).name}</p>${subcategoriesOf(bucket)
-    .map((s, i) => rowHtml(bucket, s, i))
-    .join(
-      '',
-    )}<form class="ctr" data-cta="${bucket}"><input id="ct-${bucket}" maxlength="${MAX_LENGTH}" placeholder="New category" aria-label="New category in ${categoryInfo(bucket).name}" autocomplete="off"><button>Add</button></form></div>`;
+function rowHtml({ name, only, from }: Subcategory, index: number) {
+  const named = `data-name="${esc(name)}"`;
+  const accounts = records.acct.length
+    ? `<select id="ctf-${index}" data-ctf ${named} aria-label="${esc(name)}: usually paid from"><option value="">Any account</option>${accountOptions(records.acct, from)}</select>`
+    : '';
+  return `<div class="ctr cat"><input id="ctn-${index}" data-ctn ${named} value="${esc(name)}" maxlength="${MAX_NAME_LENGTH}" aria-label="Rename ${esc(name)}" autocomplete="off"><select id="cto-${index}" data-cto ${named} aria-label="${esc(name)}: counts as">${tieOptions(only)}</select>${accounts}<button type="button" class="x" id="ctd-${index}" data-ctd ${named} aria-label="Remove ${esc(name)}">×</button></div>`;
+}
 
 export function drawSubcategorySettings() {
-  setHtml($('#ct-l'), SPLIT_BUCKETS.map(bucketHtml).join(''));
+  const rows = subcategories().map(rowHtml).join('');
+  setHtml(
+    $('#ct-l'),
+    `${rows}<form class="ctr" data-cta><input id="ct-new" maxlength="${MAX_NAME_LENGTH}" placeholder="New category" aria-label="New category" autocomplete="off"><button>Add</button></form>`,
+  );
 }
 /** A change redraws the list, which takes away the box the cursor was in or on its way to. */
 const keepFocusNear = (id: string) =>
@@ -56,27 +58,46 @@ function apply({ list, done, problem }: ListChange) {
   });
 }
 
+function tie(name: string, { dataset, value, selectedOptions }: HTMLSelectElement) {
+  const label = selectedOptions[0]!.text;
+  if (dataset.cto !== undefined) {
+    const done = value
+      ? `${name}: ${label.replace('Always', 'always')} from now on. Past expenses stay`
+      : `${name} can be in either bucket`;
+    apply({ ...tieCategory(name, { only: value as SplitBucket | '' }), done });
+  } else {
+    apply({
+      ...tieCategory(name, { from: value }),
+      done: `${name}: ${value ? `paid from ${label}` : 'any account'}`,
+    });
+  }
+}
+
 export function initSubcategorySettings() {
   const area = $('#ct-l');
   onLockScreen(() => setHtml(area, ''));
   area.addEventListener('submit', (event) => {
     event.preventDefault();
-    const bucket = closest(event, '[data-cta]')!.dataset.cta as SplitBucket;
-    const name = $input(`#ct-${bucket}`).value.trim();
+    const name = $input('#ct-new').value.trim();
     if (name) {
-      apply(addCategory(bucket, name));
-      keepFocusNear(`ct-${bucket}`);
+      apply(addCategory(name));
+      keepFocusNear('ct-new');
     }
   });
   area.addEventListener('change', (event) => {
-    const input = closest<HTMLInputElement>(event, '[data-ctn]');
+    const input = closest<HTMLInputElement | HTMLSelectElement>(event, '[data-name]');
     if (!input || !session.key) {
       return; // locking takes the cursor away from a half-typed name
     }
-    const { ctn, name } = input.dataset;
-    const change = renameCategory(ctn as SplitBucket, name!, input.value.trim());
+    const name = input.dataset.name!;
+    if (input instanceof HTMLSelectElement) {
+      tie(name, input);
+      keepFocusNear(input.id);
+      return;
+    }
+    const change = renameCategory(name, input.value.trim());
     if (!change.list) {
-      input.value = name!;
+      input.value = name;
     }
     apply(change);
     keepFocusNear(input.id);
@@ -84,7 +105,7 @@ export function initSubcategorySettings() {
   area.addEventListener('click', (event) => {
     const button = closest(event, '[data-ctd]');
     if (button) {
-      apply(removeCategory(button.dataset.ctd as SplitBucket, button.dataset.name!));
+      apply(removeCategory(button.dataset.name!));
       keepFocusNear(button.id);
     }
   });

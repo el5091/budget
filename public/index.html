@@ -522,7 +522,8 @@
                 <div>
                   <b>Categories</b>
                   <p class="mute">
-                    What Needs and Wants are split into. A new name also changes past expenses.
+                    One list for Needs and Wants. Tie one to a bucket or an account, and choosing it fills
+                    those in. A new name also changes past expenses.
                   </p>
                 </div>
                 <details id="ct">
@@ -951,6 +952,18 @@
         <p class="err" role="alert" id="rk-e"></p>
         <div class="row">
           <button class="pri" id="rk-go">Continue</button><button type="button" id="rk-x">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="nc">
+      <form class="dg" id="nc-f" autocomplete="off">
+        <h2>New category</h2>
+        <label>Name<input id="nc-n" enterkeyhint="done" /></label>
+        <label>Counts as<select id="nc-b"></select></label>
+        <p class="mute" style="font-size: 14px">You can change it later in My account.</p>
+        <p class="err" role="alert" id="nc-e"></p>
+        <div class="row">
+          <button class="pri">Add category</button><button type="button" id="nc-x">Cancel</button>
         </div>
       </form>
     </dialog>

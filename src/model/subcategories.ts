@@ -1,51 +1,81 @@
-/* Categories inside a bucket, such as Groceries in Needs. On screen they are "categories"; in the code they are
+/* What an expense was for, such as Groceries. One list for Needs and Wants; each can be tied to one of them. On screen they are "categories"; in the code they are
    subcategories, because Category already means the bucket. An entry keeps the name it was saved with, and the list
    remembers old names. So renaming changes one small record: rewriting every past expense could undo what another
    device did to them meanwhile. */
 import { addMonths, monthOf } from '../lib/dates.ts';
 import { groupBy, roundCents, sumBy } from '../lib/numbers.ts';
 import { records } from '../state/records.ts';
-import type { Expense, IsoMonth, Subcategories, Subcategory } from './types.ts';
+import type { Expense, IsoMonth, OldSubcategories, Subcategories, Subcategory } from './types.ts';
 
-export const SUBCATEGORIES_ID = 'cats';
+export const SUBCATEGORIES_ID = 'categories';
+export const OLD_SUBCATEGORIES_ID = 'cats';
+export const MAX_NAME_LENGTH = 30;
+/** The buckets whose expenses have a category. */
 export const SPLIT_BUCKETS = ['needs', 'wants'] as const;
 export type SplitBucket = (typeof SPLIT_BUCKETS)[number];
 export const isSplitBucket = (key: string): key is SplitBucket => SPLIT_BUCKETS.some((b) => b === key);
 
-/** Where everyone starts. The key ties a guess to it, and survives renaming. */
-const STARTING: Record<SplitBucket, Subcategory[]> = {
-  needs: [
-    { name: 'Housing', key: 'housing' },
-    { name: 'Groceries', key: 'groceries' },
-    { name: 'Utilities', key: 'utilities' },
-    { name: 'Phone & internet', key: 'phone' },
-    { name: 'Transport', key: 'transport' },
-    { name: 'Health', key: 'health' },
-    { name: 'Insurance', key: 'insurance' },
-    { name: 'Loan payments', key: 'loans' },
-  ],
-  wants: [
-    { name: 'Dining out', key: 'dining' },
-    { name: 'Shopping', key: 'shopping' },
-    { name: 'Fun', key: 'fun' },
-    { name: 'Subscriptions', key: 'subscriptions' },
-    { name: 'Travel', key: 'travel' },
-    { name: 'Gifts', key: 'gifts' },
-  ],
-};
-const saved = () => (records.cfg.find((c) => c.id === SUBCATEGORIES_ID) as Subcategories | undefined)?.cats;
-const everyOne = (bucket: string): Subcategory[] =>
-  isSplitBucket(bucket) ? (saved()?.[bucket] ?? STARTING[bucket]) : [];
-/** The categories to choose from. */
-export const subcategoriesOf = (bucket: string) => everyOne(bucket).filter((s) => !s.gone);
+/** Where everyone starts. The key ties a guess to it, and survives renaming. `home` is only where it is guessed first. */
+const STARTING: { name: string; key: string; home: SplitBucket }[] = [
+  { name: 'Housing', key: 'housing', home: 'needs' },
+  { name: 'Groceries', key: 'groceries', home: 'needs' },
+  { name: 'Utilities', key: 'utilities', home: 'needs' },
+  { name: 'Phone & internet', key: 'phone', home: 'needs' },
+  { name: 'Transport', key: 'transport', home: 'needs' },
+  { name: 'Health', key: 'health', home: 'needs' },
+  { name: 'Insurance', key: 'insurance', home: 'needs' },
+  { name: 'Loan payments', key: 'loans', home: 'needs' },
+  { name: 'Dining out', key: 'dining', home: 'wants' },
+  { name: 'Shopping', key: 'shopping', home: 'wants' },
+  { name: 'Fun', key: 'fun', home: 'wants' },
+  { name: 'Subscriptions', key: 'subscriptions', home: 'wants' },
+  { name: 'Travel', key: 'travel', home: 'wants' },
+  { name: 'Gifts', key: 'gifts', home: 'wants' },
+];
+export const homeOf = (key: string) => STARTING.find((s) => s.key === key)?.home;
+const startingIn = (bucket: SplitBucket): Subcategory[] =>
+  STARTING.filter((s) => s.home === bucket).map(({ name, key }) => ({ name, key }));
+
+/** One list from the time each bucket had its own. A name that was in both becomes one category. */
+function joinOld({ cats }: OldSubcategories): Subcategory[] {
+  const joined: Subcategory[] = [];
+  for (const one of SPLIT_BUCKETS.flatMap((bucket) => cats[bucket] ?? startingIn(bucket))) {
+    const index = joined.findIndex((s) => isSame(s.name, one.name));
+    const twin = joined[index];
+    if (!twin) {
+      joined.push(one);
+      continue;
+    }
+    const { gone: _gone, ...both } = { ...one, ...twin };
+    const was = [...new Set([...(twin.was ?? []), ...(one.was ?? [])])];
+    joined[index] = {
+      ...both,
+      ...(was.length ? { was } : {}),
+      ...(twin.gone && one.gone ? { gone: true } : {}),
+    };
+  }
+  return joined;
+}
+function everyOne(): Subcategory[] {
+  const saved = records.cfg.find((c) => c.id === SUBCATEGORIES_ID) as Subcategories | undefined;
+  const old = records.cfg.find((c) => c.id === OLD_SUBCATEGORIES_ID) as OldSubcategories | undefined;
+  return saved?.list ?? (old?.cats ? joinOld(old) : SPLIT_BUCKETS.flatMap(startingIn));
+}
+/** Your categories: one list, whatever the bucket. */
+export const subcategories = () => everyOne().filter((s) => !s.gone);
+/** Those that may be used in a bucket: not the ones that always count in the other. */
+export const subcategoriesIn = (bucket: string) =>
+  isSplitBucket(bucket) ? subcategories().filter((s) => !s.only || s.only === bucket) : [];
+/** Its settings, while it is in your list. */
+export const findSubcategory = (name: string) => subcategories().find((s) => s.name === name);
 
 const isSame = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 /** The one called this now, or else the one that used to be. */
 const findNamed = (list: Subcategory[], name: string) =>
   list.find((s) => isSame(s.name, name)) ?? list.find((s) => s.was?.some((old) => isSame(old, name)));
 /** What an entry's category is called today; empty when it has none. */
-export const subcategoryName = ({ cat, sub }: { cat: string; sub?: string }) =>
-  sub ? (findNamed(everyOne(cat), sub)?.name ?? sub) : '';
+export const subcategoryName = ({ sub }: { sub?: string }) =>
+  sub ? (findNamed(everyOne(), sub)?.name ?? sub) : '';
 
 /** A category to spread into an expense, left out when there is none. */
 export const withSubcategory = (sub: string) => (sub ? { sub } : {});
@@ -87,20 +117,17 @@ export interface ListChange {
   done?: string;
   problem?: string;
 }
-const withList = (bucket: SplitBucket, list: Subcategory[]): Subcategories => ({
-  id: SUBCATEGORIES_ID,
-  cats: { ...Object.fromEntries(SPLIT_BUCKETS.map((b) => [b, everyOne(b)])), [bucket]: list },
-});
+const withList = (list: Subcategory[]): Subcategories => ({ id: SUBCATEGORIES_ID, list });
 /** An old name still belongs to entries of the renamed one, so it cannot be given to another. */
 const takenBy = (owner: Subcategory, name: string): ListChange => ({
   problem: `${owner.was!.find((old) => isSame(old, name))} is now called ${owner.name}`,
 });
 
-export function addCategory(bucket: SplitBucket, name: string): ListChange {
-  const list = everyOne(bucket);
+export function addCategory(name: string, only?: SplitBucket): ListChange {
+  const list = everyOne();
   const owner = findNamed(list, name);
   if (!owner) {
-    return { list: withList(bucket, [...list, { name }]), done: `${name} added` };
+    return { list: withList([...list, { name, ...(only ? { only } : {}) }]), done: `${name} added` };
   }
   if (!isSame(owner.name, name)) {
     return takenBy(owner, name);
@@ -109,15 +136,20 @@ export function addCategory(bucket: SplitBucket, name: string): ListChange {
     return { problem: `You already have ${owner.name}` };
   }
   const { gone: _gone, ...back } = owner;
-  return { list: withList(bucket, [...list.filter((s) => s !== owner), back]), done: `${owner.name} added` };
+  return { list: withList([...list.filter((s) => s !== owner), back]), done: `${owner.name} added` };
 }
-export function removeCategory(bucket: SplitBucket, name: string): ListChange {
-  const list = everyOne(bucket).map((s): Subcategory => (s.name === name ? { ...s, gone: true } : s));
-  return { list: withList(bucket, list), done: `${name} removed. Past expenses keep it` };
+export function removeCategory(name: string): ListChange {
+  const list = everyOne().map((s): Subcategory => (s.name === name ? { ...s, gone: true } : s));
+  return { list: withList(list), done: `${name} removed. Past expenses keep it` };
+}
+/** Ties a category to a bucket or an account, or with '' unties it. Past expenses stay as they are. */
+export function tieCategory(name: string, tie: { only: SplitBucket | '' } | { from: string }): ListChange {
+  const change = Object.fromEntries(Object.entries(tie).map(([key, value]) => [key, value || undefined]));
+  return { list: withList(everyOne().map((s) => (s.name === name ? { ...s, ...change } : s))) };
 }
 /** Taking the name of another one merges the two. */
-export function renameCategory(bucket: SplitBucket, from: string, to: string): ListChange {
-  const list = everyOne(bucket);
+export function renameCategory(from: string, to: string): ListChange {
+  const list = everyOne();
   const old = list.find((s) => s.name === from);
   if (!old || !to || to === from) {
     return {};
@@ -135,7 +167,7 @@ export function renameCategory(bucket: SplitBucket, from: string, to: string): L
     .filter((s) => s === kept || (s !== old && s !== twin))
     .map((s) => (s === kept ? { ...s, name, was } : s));
   return {
-    list: withList(bucket, next),
+    list: withList(next),
     done: isMerge ? `${from} merged into ${name}` : `Renamed to ${name}`,
   };
 }
