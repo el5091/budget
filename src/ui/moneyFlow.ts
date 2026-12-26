@@ -3,7 +3,7 @@
 import { $, esc, setHtml } from '../lib/dom.ts';
 import { moneyWhole } from '../lib/format.ts';
 import { splitForFlow } from '../model/flowSplit.ts';
-import { SPLIT_BUCKETS, breakdown } from '../model/subcategories.ts';
+import { SPLIT_BUCKETS, breakdown, categoryColor } from '../model/subcategories.ts';
 import type { SplitBucket } from '../model/subcategories.ts';
 import { clock } from '../state/clock.ts';
 import { sumBy } from '../lib/numbers.ts';
@@ -66,7 +66,7 @@ function withoutNegatives(stats: MonthStats): MonthStats {
 /** The categories of Needs and Wants, named after their bucket so that two can share a name. */
 function categoryNodes(spent: number, isNarrow: boolean) {
   const nodesOf = (bucket: SplitBucket): FlowNode[] => {
-    const { name, color } = categoryInfo(bucket);
+    const { name } = categoryInfo(bucket);
     const parts = splitForFlow(breakdown(records.exp, bucket, clock.month), {
       most: isNarrow ? 4 : 5,
       smallest: spent * 0.03,
@@ -78,7 +78,7 @@ function categoryNodes(spent: number, isNarrow: boolean) {
       value: part.share,
       amount: part.amount,
       name: part.name,
-      fill: color,
+      fill: part.isOther ? 'var(--g)' : categoryColor(part.name),
     }));
   };
   return new Map<string, FlowNode[]>(SPLIT_BUCKETS.map((bucket) => [bucket, nodesOf(bucket)]));
@@ -110,7 +110,7 @@ function buildFlow(stats: MonthStats, categories: Map<string, FlowNode[]>, isNar
     { id: 'tax', column: 1, value: stats.tax, name: 'Taxes', fill: HATCH, linkFill: 'var(--tax)' },
     { id: 'ded', column: 1, value: stats.ded, name: 'Deductions', fill: 'var(--ded)' },
     { id: 'net', column: 1, value: stats.net, name: 'Take-home', fill: 'var(--net)' },
-    { id: 'balances', column: 1, value: fromBalances, name: 'From balances', fill: 'var(--v)' },
+    { id: 'balances', column: 1, value: fromBalances, name: 'From balances', fill: 'var(--mute)' },
     ...spending,
     {
       id: 'rest',

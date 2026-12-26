@@ -1,6 +1,6 @@
 // Unit tests for categories: your list, tying one to a bucket, guesses, the month's breakdown, renaming.
 const { records } = await import('../src/state/records.ts');
-const { addCategory, breakdown, removeCategory, renameCategory, subcategories, subcategoriesIn, subcategoryName, tieCategory, OLD_SUBCATEGORIES_ID } = await import('../src/model/subcategories.ts');
+const { addCategory, breakdown, categoryColor, removeCategory, renameCategory, subcategories, subcategoriesIn, subcategoryName, tieCategory, OLD_SUBCATEGORIES_ID } = await import('../src/model/subcategories.ts');
 const { bucketFor, guessCategory, guessSubcategory, subcategoryGuesser } = await import('../src/app/sortWords.ts');
 const { readRecord } = await import('../src/model/validate.ts');
 let failed = 0;
@@ -114,5 +114,23 @@ eq('the new list wins', [subcategories().at(-1).name, subcategories().length], [
 eq('saved shape', readRecord('cfg', { cats: { needs: [{ name: 'Food', key: 'groceries' }] } }), { cats: { needs: [{ name: 'Food', key: 'groceries' }] } });
 eq('damaged list refused', readRecord('cfg', { cats: { needs: [{ name: 4 }] } }), null);
 eq('damaged category refused', readRecord('exp', { ...exp('2026-12-01', 'a', 1, 'needs'), sub: 4 }), null);
+// colors
+records.cfg = [];
+const starting = subcategories().map((s) => s.name);
+const color = categoryColor('Groceries');
+eq('a color each', new Set(starting.map(categoryColor)).size, starting.length);
+use(addCategory('Pets'));
+use(addCategory('Hobbies'));
+const [pets, hobbies] = ['Pets', 'Hobbies'].map(categoryColor);
+eq('your own get one too', [pets !== hobbies, starting.map(categoryColor).includes(pets)], [true, true]);
+use(renameCategory('Groceries', 'Food'));
+use(renameCategory('Hobbies', 'Games'));
+eq('renaming keeps the color', [categoryColor('Food'), categoryColor('Games')], [color, hobbies]);
+use(removeCategory('Pets'));
+use(removeCategory('Food'));
+eq('so does removing', [categoryColor('Food'), categoryColor('Pets'), categoryColor('Games')], [color, pets, hobbies]);
+records.cfg = [{ id: 'categories', list: [{ name: 'Odd', key: 'x)"><b>' }] }];
+eq('a key from elsewhere is never put in the page', /^var\(--cat-[a-z]+\)$/.test(categoryColor('Odd')), true);
+eq('one that is not in the list', /^var\(--cat-[a-z]+\)$/.test(categoryColor('Nowhere')), true);
 console.log(`${count - failed}/${count} category checks passed`);
 process.exit(failed ? 1 : 0);

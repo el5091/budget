@@ -57,6 +57,21 @@
   --tax: light-dark(#c98500, #e3ae45);
   --ded: light-dark(#c14a86, #e283b0);
   --ok: light-dark(#0a7a46, #4cd68f);
+  /* one per category; the least alike ones go to those that are often big in the same month */
+  --cat-housing: light-dark(#705bcd, #9b8afe);
+  --cat-groceries: light-dark(#63a017, #94d457);
+  --cat-utilities: light-dark(#068665, #2eb88f);
+  --cat-phone: light-dark(#3a5a7e, #6183a9);
+  --cat-transport: light-dark(#8a5a3c, #c08a64);
+  --cat-health: light-dark(#893365, #b75d8e);
+  --cat-insurance: light-dark(#786895, #a595c4);
+  --cat-loans: light-dark(#244eb5, #4a7ae4);
+  --cat-dining: light-dark(#77319b, #a25cc8);
+  --cat-shopping: light-dark(#85700b, #b79d2b);
+  --cat-fun: light-dark(#a87c9c, #dbadcf);
+  --cat-subscriptions: light-dark(#04693d, #29975e);
+  --cat-travel: light-dark(#4c8fd8, #8ec2fd);
+  --cat-gifts: light-dark(#729871, #a3caa2);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {

@@ -77,6 +77,22 @@ const findNamed = (list: Subcategory[], name: string) =>
 export const subcategoryName = ({ sub }: { sub?: string }) =>
   sub ? (findNamed(everyOne(), sub)?.name ?? sub) : '';
 
+/** Which built-in colors your own categories take, starting with the ones least often in a chart. */
+const COLORS_TO_SHARE = [
+  ...['gifts', 'fun', 'insurance', 'transport', 'health', 'loans', 'phone', 'subscriptions'],
+  ...['utilities', 'travel', 'housing', 'shopping', 'dining', 'groceries'],
+];
+/** Its color in a chart: by its place in the list and not by size, so that it is the same every month. */
+export function categoryColor(name: string) {
+  const list = everyOne();
+  const isBuiltIn = (s: Subcategory) => STARTING.some(({ key }) => key === s.key);
+  const found = findNamed(list, name);
+  const own = list.filter((s) => !isBuiltIn(s));
+  const place = found ? Math.max(0, own.indexOf(found)) : own.length;
+  const key = found && isBuiltIn(found) ? found.key : COLORS_TO_SHARE[place % COLORS_TO_SHARE.length];
+  return `var(--cat-${key})`;
+}
+
 /** A category to spread into an expense, left out when there is none. */
 export const withSubcategory = (sub: string) => (sub ? { sub } : {});
 

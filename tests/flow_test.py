@@ -39,6 +39,11 @@ def steps(t):
         page.set_viewport_size({'width': 1280, 'height': 900})
         page.wait_for_timeout(250)
 
+    def colors():
+        """The color each bar is drawn in, by its name."""
+        bars = page.evaluate("[...document.querySelectorAll('#sk > rect')].map(e=>getComputedStyle(e).fill)")
+        return dict(zip(names(), bars))
+
     t.visit('2026-12-20')
     t.sign_up('flow@example.com')
     t.add_account('Checking', 'checking', '5000')
@@ -55,11 +60,20 @@ def steps(t):
     t.view('overview')
     check('needs and wants, biggest first', names(), ['Gross pay', 'Taxes', 'Deductions', 'Take-home', 'From balances', 'Needs', 'Wants', 'Savings', 'Housing', 'Utilities', 'Phone & internet', 'Other Needs', 'Groceries', 'Dining out', 'Shopping', 'Other Wants'])
     check('with amounts', all(x in text('#sk') for x in ('Groceries$620', 'Housing$900', 'Other Needs$101')))
+    for scheme in ('light', 'dark'):
+        page.emulate_media(color_scheme=scheme)
+        page.wait_for_timeout(100)
+        now = colors()
+        parts = ['Housing', 'Utilities', 'Phone & internet', 'Groceries', 'Dining out', 'Shopping']
+        check(f'every category has its own color {scheme}', len({now[n] for n in parts + ['Needs', 'Wants', 'Other Wants', 'From balances', 'Taxes', 'Deductions', 'Take-home']}), 13)
+        check(f'and what is left is one gray {scheme}', now['Other Needs'], now['Other Wants'])
     readable('split')
     page.set_viewport_size({'width': 390, 'height': 844})
     page.wait_for_timeout(300)
     check('on a phone they replace their bucket', names(), ['Gross pay', 'Taxes', 'Deductions', 'Take-home', 'From balances', 'Housing', 'Utilities', 'Phone & inter…', 'Other Needs', 'Groceries', 'Dining out', 'Shopping', 'Other Wants', 'Savings'])
     page.set_viewport_size({'width': 1280, 'height': 900})
+    page.wait_for_timeout(300)
+    green = colors()['Groceries']
 
     # a name of your own is only text
     t.view('me')
@@ -71,6 +85,14 @@ def steps(t):
     t.view('overview')
     page.wait_for_timeout(200)
     check('escaped and shortened', [page.locator('#sk b').count(), '<b>Food</b> & eve…' in names()], [0, True])
+    check('and it keeps its color', colors()['<b>Food</b> & eve…'], green)
+    before = colors()
+    add('Concert', '700', 'wants', 'Fun')
+    t.view('overview')
+    page.wait_for_timeout(200)
+    after = colors()
+    check('a new biggest one changes no colors', [n for n in before if n in after and before[n] != after[n]], [])
+    check('and it is there', 'Fun' in after)
     tap('#lockb', 600)
     check('gone when locked', 'Food' in page.inner_html('#sk'), False)
 
