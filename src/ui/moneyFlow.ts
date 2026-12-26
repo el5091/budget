@@ -1,10 +1,15 @@
-/* The flow chart on Overview: gross pay to taxes and take-home, and from there into the buckets. */
+/* The flow chart on Overview: gross pay to taxes and take-home, from there into the buckets, and on to what each was
+   spent on. A phone has no room for that last column, so there the categories take the place of their bucket. */
 import { $, esc, setHtml } from '../lib/dom.ts';
 import { moneyWhole } from '../lib/format.ts';
+import { splitForFlow } from '../model/flowSplit.ts';
+import { SPLIT_BUCKETS, breakdown } from '../model/subcategories.ts';
+import type { SplitBucket } from '../model/subcategories.ts';
+import { clock } from '../state/clock.ts';
 import { sumBy } from '../lib/numbers.ts';
 import { viewedMonthStats } from '../model/balances.ts';
 import type { MonthStats } from '../model/balances.ts';
-import { BUCKETS, perBucket } from '../model/buckets.ts';
+import { BUCKETS, categoryInfo, perBucket } from '../model/buckets.ts';
 import { isExtra } from '../model/moneyIn.ts';
 import { amountPaidTo } from '../model/paychecks.ts';
 import { isLoaded, records } from '../state/records.ts';
@@ -17,8 +22,11 @@ const HATCH = 'url(#hat)';
 
 interface FlowNode {
   id: string;
-  column: 0 | 1 | 2;
+  column: 0 | 1 | 2 | 3;
+  /** Its size in the chart. */
   value: number;
+  /** What it says, if that is not its size. */
+  amount?: number;
   name: string;
   fill: string;
   linkFill?: string;
@@ -55,9 +63,42 @@ function withoutNegatives(stats: MonthStats): MonthStats {
   return { ...stats, byBucket, spent: sumBy(BUCKETS, (b) => byBucket[b.key]) };
 }
 
-function buildFlow(stats: MonthStats) {
+/** The categories of Needs and Wants, named after their bucket so that two can share a name. */
+function categoryNodes(spent: number, isNarrow: boolean) {
+  const nodesOf = (bucket: SplitBucket): FlowNode[] => {
+    const { name, color } = categoryInfo(bucket);
+    const parts = splitForFlow(breakdown(records.exp, bucket, clock.month), {
+      most: isNarrow ? 4 : 5,
+      smallest: spent * 0.03,
+      other: `Other ${name}`,
+    });
+    return parts.map((part, i) => ({
+      id: `${bucket}-${i}`,
+      column: isNarrow ? 2 : 3,
+      value: part.share,
+      amount: part.amount,
+      name: part.name,
+      fill: color,
+    }));
+  };
+  return new Map<string, FlowNode[]>(SPLIT_BUCKETS.map((bucket) => [bucket, nodesOf(bucket)]));
+}
+
+function buildFlow(stats: MonthStats, categories: Map<string, FlowNode[]>, isNarrow: boolean) {
   const fromBalances = Math.max(0, stats.spent - stats.net);
   const unassigned = Math.max(0, stats.net - stats.spent);
+  const partsOf = (key: string) => categories.get(key) ?? [];
+  const spending = BUCKETS.flatMap((b): FlowNode[] => {
+    const parts = partsOf(b.key);
+    const bucket = {
+      id: b.key,
+      column: 2 as const,
+      value: stats.byBucket[b.key],
+      name: b.name,
+      fill: b.color,
+    };
+    return isNarrow && parts.length ? parts : [bucket];
+  });
   const nodes: FlowNode[] = [
     {
       id: 'gross',
@@ -70,13 +111,7 @@ function buildFlow(stats: MonthStats) {
     { id: 'ded', column: 1, value: stats.ded, name: 'Deductions', fill: 'var(--ded)' },
     { id: 'net', column: 1, value: stats.net, name: 'Take-home', fill: 'var(--net)' },
     { id: 'balances', column: 1, value: fromBalances, name: 'From balances', fill: 'var(--v)' },
-    ...BUCKETS.map((b) => ({
-      id: b.key,
-      column: 2 as const,
-      value: stats.byBucket[b.key],
-      name: b.name,
-      fill: b.color,
-    })),
+    ...spending,
     {
       id: 'rest',
       column: 2,
@@ -86,24 +121,26 @@ function buildFlow(stats: MonthStats) {
       linkFill: 'var(--line)',
       outline: true,
     },
+    ...(isNarrow ? [] : BUCKETS.flatMap((b) => partsOf(b.key))),
   ];
   const links: Link[] = [
     { from: 'gross', to: 'tax', value: stats.tax },
     { from: 'gross', to: 'ded', value: stats.ded },
     { from: 'gross', to: 'net', value: stats.net },
   ];
-  // take-home fills the buckets in order; what it cannot cover comes from balances
+  // take-home fills them in order; what it cannot cover comes from balances
   let left = stats.net;
-  for (const { key } of BUCKETS) {
-    const value = stats.byBucket[key];
+  for (const { id, value } of spending) {
     const covered = Math.min(value, left);
     left -= covered;
-    links.push(
-      { from: 'net', to: key, value: covered },
-      { from: 'balances', to: key, value: value - covered },
-    );
+    links.push({ from: 'net', to: id, value: covered }, { from: 'balances', to: id, value: value - covered });
   }
   links.push({ from: 'net', to: 'rest', value: unassigned });
+  if (!isNarrow) {
+    for (const { key } of BUCKETS) {
+      links.push(...partsOf(key).map((part) => ({ from: key, to: part.id, value: part.value })));
+    }
+  }
   const isVisible = ({ value }: { value: number }) => value > SMALLEST;
   return { nodes: nodes.filter(isVisible), links: links.filter(isVisible) };
 }
@@ -128,7 +165,6 @@ export function drawMoneyFlow() {
   const note = $('#ske');
   const width = Math.max(280, svg.clientWidth || 600);
   const isNarrow = width < NARROW;
-  const height = Math.round(Math.min(460, Math.max(isNarrow ? 360 : 280, width * 0.56)));
   const month = withoutNegatives(viewedMonthStats());
   const isEmpty = !month.gross && !month.spent;
   note.hidden = !isEmpty;
@@ -140,18 +176,25 @@ export function drawMoneyFlow() {
 
   drawLanded();
 
-  const { nodes, links } = buildFlow(isEmpty ? EXAMPLE : month);
-  const columns = [0, 1, 2].map((c) => nodes.filter((n) => n.column === c)).filter((c) => c.length);
+  const categories = isEmpty ? new Map<string, FlowNode[]>() : categoryNodes(month.spent, isNarrow);
+  const { nodes, links } = buildFlow(isEmpty ? EXAMPLE : month, categories, isNarrow);
+  const columns = [0, 1, 2, 3].map((c) => nodes.filter((n) => n.column === c)).filter((c) => c.length);
   const mostNodes = Math.max(...columns.map((c) => c.length));
-  const largest = Math.max(...columns.map((c) => sumBy(c, (n) => n.value)));
-  const scale = (height - GAP * (mostNodes - 1)) / largest;
-  const labelWidth = isNarrow ? 112 : 150;
+  const isSplit = nodes.some((n) => n.column === 3);
+  // two lines of text need more room than the smallest bars leave
+  const gap = isNarrow && mostNodes > 5 ? 34 : GAP;
+  const usual = Math.min(460, Math.max(isNarrow ? 360 : 280, width * 0.56));
+  const height = Math.round(Math.max(usual, gap * mostNodes + 200));
+  const scale = Math.min(...columns.map((c) => (height - gap * (c.length - 1)) / sumBy(c, (n) => n.value)));
+  const labelWidth = isNarrow ? 112 : isSplit ? 190 : 150;
   const lastX = width - labelWidth - NODE_WIDTH;
-  const columnX = [0, Math.round(lastX * 0.46), lastX];
+  const columnX = (isSplit ? [0, 0.32, 0.66, 1] : [0, isNarrow ? 0.4 : 0.46, 1]).map((part) =>
+    Math.round(lastX * part),
+  );
 
   const placed = new Map<string, Placed>();
   for (const column of columns) {
-    const total = sumBy(column, (n) => n.value * scale) + GAP * (column.length - 1);
+    const total = sumBy(column, (n) => n.value * scale) + gap * (column.length - 1);
     let y = (height - total) / 2;
     for (const node of column) {
       const size = node.value * scale;
@@ -162,14 +205,16 @@ export function drawMoneyFlow() {
         height: Math.max(2, size),
         used: { out: 0, in: 0 },
       });
-      y += size + GAP;
+      y += size + gap;
     }
   }
   const ribbons = links.map((link, i) => ribbon(link, placed, scale, isEmpty, `fl${i}`));
   const bars = [...placed.values()].map((node) => bar(node, isEmpty));
+  // on top of every bar: on a small phone a name can reach the next one
+  const labels = isEmpty ? [] : [...placed.values()].map(label);
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   svg.style.height = `${height}px`;
-  svg.innerHTML = `<defs><pattern id="hat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--tax)"/><rect width="2.5" height="6" fill="var(--bg)"/></pattern></defs>${ribbons.join('')}${bars.join('')}`;
+  svg.innerHTML = `<defs><pattern id="hat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--tax)"/><rect width="2.5" height="6" fill="var(--bg)"/></pattern></defs>${ribbons.join('')}${bars.join('')}${labels.join('')}`;
 }
 
 /** A band that fades from the color it leaves to the color it reaches. */
@@ -201,12 +246,19 @@ function ribbon(
   return `${gradient}<path d="M${x0},${y0}C${middle},${y0} ${middle},${y1} ${x1},${y1}L${x1},${y1 + thickness}C${middle},${y1 + thickness} ${middle},${y0 + thickness} ${x0},${y0 + thickness}Z" fill="${fill}" opacity="${opacity}"/>`;
 }
 function bar(node: Placed, isExample: boolean) {
-  const shape = `<rect x="${node.x}" y="${node.y}" width="${NODE_WIDTH}" height="${node.height}" rx="2"`;
-  if (isExample) {
-    return `${shape} fill="var(--line)"/>`;
-  }
-  const outline = node.outline ? ' stroke="var(--net)" stroke-dasharray="3 3"' : '';
+  const outline = node.outline && !isExample ? ' stroke="var(--net)" stroke-dasharray="3 3"' : '';
+  const fill = isExample ? 'var(--line)' : node.fill;
+  return `<rect x="${node.x}" y="${node.y}" width="${NODE_WIDTH}" height="${node.height}" rx="2" fill="${fill}"${outline}/>`;
+}
+function label(node: Placed) {
   const x = node.x + NODE_WIDTH + 8;
   const middle = node.y + node.height / 2;
-  return `${shape} fill="${node.fill}"${outline}/><text x="${x}" y="${middle - 3}" class="sk-n">${node.name}</text><text x="${x}" y="${middle + 14}" class="sk-v">${moneyWhole(node.value)}</text>`;
+  const value = moneyWhole(node.amount ?? node.value);
+  if (node.column === 3) {
+    return `<text x="${x}" y="${middle + 5}" class="sk-n">${nameText(node.name, 18)}<tspan dx="7" class="sk-v">${value}</tspan></text>`;
+  }
+  return `<text x="${x}" y="${middle - 3}" class="sk-n">${nameText(node.name, 14)}</text><text x="${x}" y="${middle + 14}" class="sk-v">${value}</text>`;
 }
+/** A name of your own can be longer than its place; the whole of it shows when you point at it. */
+const nameText = (name: string, most: number) =>
+  name.length > most ? `<title>${esc(name)}</title>${esc(name.slice(0, most - 1).trimEnd())}…` : esc(name);

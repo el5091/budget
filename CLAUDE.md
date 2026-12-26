@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (2097 checks, see Testing)
+- [x] App complete and tested (2125 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off, and new sign-ups are off (checked Dec 22, 2026). To add a person, turn sign-ups on in Supabase, then off again.
@@ -67,7 +67,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 
 ## Features (all tested)
 
-- **Monthly flow (Sankey):** gross pay → taxes and take-home → Needs, Wants, Savings, Investments, plus Unassigned, or "From balances" when overspent. Banks stay out of it (buckets are paid from any account); when pay went to more than one, `#skb` under it says how much each got. Ghost placeholder when the month is empty.
+- **Monthly flow (Sankey):** gross pay → taxes and take-home → Needs, Wants, Savings, Investments, plus Unassigned, or "From balances" when overspent. Needs and Wants then split into their biggest categories (`flowSplit.ts`; small ones and those without a category become "Other Needs"). Under 560px the categories take the place of their bucket. Banks stay out of it (buckets are paid from any account); when pay went to more than one, `#skb` under it says how much each got. Ghost placeholder when the month is empty.
 - **Safe to spend** (`#sts`, current month only; `src/model/safeToSpend.ts`): what can be spent until the day before the next payday (else the month's end). It is the lower of two numbers, and `#sf` shows both sums:
   - Payday is the first paycheck at least half as big as the biggest one on the way, so side income does not end the count.
   - Money: checking and cash, minus bills due before payday, all that is owed on credit cards, and goals kept in those accounts. A planned card payment is not counted again. If later paychecks do not cover the bills after them, that much is kept back too (`later`). Savings and investments never count.
@@ -244,6 +244,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `plans_test.js` (19): month targets from paycheck plans, sharing what is left, saved plans on other amounts.
 - `plans_test.py` (49): plan cards, saving and applying by name, logging and payday, every width, light and dark.
 - `subcategories_test.js` (77): guesses, your own list, the breakdown, renaming, merging, removing.
+- `flow_split_test.js` (9) / `flow_test.py` (19): the flow chart's categories, and that no labels collide at any width.
 - `new_category_test.py` (71): making a category where you pick one, tying one to a bucket and an account, refunds in a bank file.
 - `categories_test.py` (58): choosing, sorting the past, the breakdown, your list, bank import, repeating entries.
 - `goals_test.js` (32): filling in order, money kept for other things, pace and dates.
