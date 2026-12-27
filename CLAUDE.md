@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (2331 checks, see Testing)
+- [x] App complete and tested (2335 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off (it must be on before inviting anyone, README step 9), and new sign-ups are off (checked Dec 22, 2026). People join by invitation (README step 9); sign-ups stay off, and `inviteOnly` in `config.js` hides the form.
@@ -268,7 +268,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `alerts_test.js` (23): when an account or bucket is worth a warning.
 - `week_test.js` (20) / `weekly_test.py` (67): the week, the usual one, higher bills; the check-in and alerts on screen.
 - `recovery_test.js` (14) / `recovery_test.py` (71): the key's shape and typing mistakes; making, using, replacing and removing it across devices, a missing key record, backups.
-- `bank_income_test.js` (28) / `import_income_test.py` (36): what money in on a statement is, and that nothing counts twice across a savings, a checking and a card file.
+- `bank_income_test.js` (28) / `import_income_test.py` (40): what money in on a statement is, and that nothing counts twice across a savings, a checking and a card file.
 - `money_in_test.js` (20): what other money in raises and leaves alone; `money_in_test.py` (84): logged, repeating, varying, edited, made from an old refund, and transfers.
 - `order_test.js` (6): newest day first, then what was added last.
 - `refunds_test.py` (34): by hand, edited, imported, and what they do to every total.

@@ -75,18 +75,24 @@ def steps(t):
     check('the usual one is logged', row('Dec 11')[0], False)
     check('from checking', row('Transfer From Checking'), [True, 'Transfer', 'Checking'])
     check('unclear: asks first', [row('Transfer Ref'), 'choose where it came from' in note('Transfer Ref')], [[False, 'Transfer', 'Not tracked'], True])
-    check('from a person', row('Zelle From Sam'), [True, 'Money in'])
+    check('from a person', row('Zelle From Sam'), [True, 'Money in, just saved'])
     check('the sum says both ways', text('#im-go'), 'Import 3 · $50.00 out, $240.00 in')
     t.fits('#im .ims, #im .imr, #im-go', 'import')
+    clipped = '''[...document.querySelectorAll('#im [data-im=as]')].filter(box=>{const s=getComputedStyle(box),pen=document.createElement('canvas').getContext('2d');pen.font=s.font;
+      return pen.measureText(box.selectedOptions[0].text).width>box.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)}).length'''
+    for width in (320, 360, 390, 1280):
+        page.set_viewport_size({'width': width, 'height': 844})
+        check(f'what it is can be read at {width}', page.evaluate(clipped), 0)
+    page.set_viewport_size({'width': 1280, 'height': 900})
     if t.shots:
-        for width in (390, 1280):
+        for width in (320, 390, 1280):
             page.set_viewport_size({'width': width, 'height': 844})
             page.evaluate("document.querySelector('#im').scrollTo(0, 420)")
             page.wait_for_timeout(200)
             page.screenshot(path=f'{t.shots}/lower-{width}.png')
         page.set_viewport_size({'width': 1280, 'height': 900})
     page.locator('#im-l .imr', has_text='Transfer Ref').locator('[data-im=as]').select_option('plan')
-    check('may be something else', row('Transfer Ref'), [False, 'Money in + plan'])
+    check('may be something else', row('Transfer Ref'), [False, 'Money in, to budget'])
     page.locator('#im-l .imr', has_text='Transfer Ref').locator('[data-im=as]').select_option('move')
     page.locator('#im-l .imr', has_text='Transfer Ref').locator('[data-im=source]').select_option(label='Checking')
     check('choosing the account ticks it', row('Transfer Ref'), [True, 'Transfer', 'Checking'])

@@ -37,7 +37,7 @@
 }
 .imr {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto minmax(0, 190px);
+  grid-template-columns: 24px minmax(0, 1fr) auto minmax(0, 210px);
   align-items: center;
   gap: 6px 12px;
   padding: 10px 0;
@@ -98,5 +98,10 @@
     grid-column: 2/-1;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 350px) {
+  .ims:has([data-im='as']) {
+    grid-auto-flow: row;
   }
 }

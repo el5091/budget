@@ -87,7 +87,7 @@ def steps(t):
     check('a refund goes where the shop goes', row('Costco Whse Refund'), ['Refund', 'Needs', 'Groceries'])
     options = line('Costco Whse Refund').locator('[data-im=cat] option').all_text_contents()
     check('a refund is of something spent', options, ['Needs', 'Wants'])
-    check('money in at first', row('Walmart Deposit')[0], 'Money in + plan')
+    check('money in at first', row('Walmart Deposit')[0], 'Money in, to budget')
     line('Walmart Deposit').locator('[data-im=as]').select_option('refund')
     check('money in that is a refund after all', row('Walmart Deposit'), ['Refund', 'Needs', 'Groceries'])
     line('Qqz Toys').locator('[data-im=sub]').select_option(label=NEW)

@@ -292,8 +292,8 @@ function itemHtml(item: Item, index: number) {
   return `<div class="imr" data-i="${index}"><input type="checkbox" id="im-k${index}" data-im="on" aria-label="Import ${name}"${isChosen ? ' checked' : ''}><label for="im-k${index}"><b>${name}</b><small>${dateWithYear(expense.date)}${note ? ` · ${esc(note)}` : ''}</small></label><span class="num${expense.amt < 0 ? ' up' : ''}">${spentMoney(expense.amt)}</span><div class="ims">${item.income ? incomeControls(item.income, expense, index) : ''}${controls}</div></div>`;
 }
 const SAVED_AS: { key: SavedAs; name: string }[] = [
-  { key: 'plan', name: 'Money in + plan' },
-  { key: 'kept', name: 'Money in' },
+  { key: 'plan', name: 'Money in, to budget' },
+  { key: 'kept', name: 'Money in, just saved' },
   { key: 'pay', name: 'Paycheck' },
   { key: 'move', name: 'Transfer' },
   { key: 'refund', name: 'Refund' },
