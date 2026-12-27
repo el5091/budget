@@ -121,8 +121,8 @@ function setFilter(bucket: string, sub: string | null) {
   );
   drawExpenses();
 }
-/** Opens the month's expenses in one category; '' for those without. */
-export function showExpenses(bucket: string, sub: string) {
+/** Opens the month's expenses in one category; '' for those without, null for the whole bucket. */
+export function showExpenses(bucket: string, sub: string | null) {
   $input('#xq').value = '';
   setFilter(bucket, sub);
   goTo('activity');

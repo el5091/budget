@@ -10,9 +10,10 @@ import { sumBy } from '../lib/numbers.ts';
 import { viewedMonthStats } from '../model/balances.ts';
 import type { MonthStats } from '../model/balances.ts';
 import { BUCKETS, categoryInfo, perBucket } from '../model/buckets.ts';
-import { isExtra } from '../model/moneyIn.ts';
-import { amountPaidTo } from '../model/paychecks.ts';
+import { explainFlow, landedIn, moneyInName } from '../model/flowExplain.ts';
+import type { FlowSubject } from '../model/flowExplain.ts';
 import { isLoaded, records } from '../state/records.ts';
+import { setFlowBars } from './flowCard.ts';
 
 const GAP = 24;
 const NODE_WIDTH = 12;
@@ -20,11 +21,8 @@ const NARROW = 560;
 const SMALLEST = 0.005; // less than a cent is rounding noise
 const HATCH = 'url(#hat)';
 
-interface FlowNode {
-  id: string;
+interface FlowNode extends FlowSubject {
   column: 0 | 1 | 2 | 3;
-  /** Its size in the chart. */
-  value: number;
   /** What it says, if that is not its size. */
   amount?: number;
   name: string;
@@ -78,7 +76,8 @@ function categoryNodes(spent: number, isNarrow: boolean) {
       value: part.share,
       amount: part.amount,
       name: part.name,
-      fill: part.isOther ? 'var(--g)' : categoryColor(part.name),
+      fill: part.others ? 'var(--g)' : categoryColor(part.name),
+      category: { bucket, part },
     }));
   };
   return new Map<string, FlowNode[]>(SPLIT_BUCKETS.map((bucket) => [bucket, nodesOf(bucket)]));
@@ -104,7 +103,7 @@ function buildFlow(stats: MonthStats, categories: Map<string, FlowNode[]>, isNar
       id: 'gross',
       column: 0,
       value: stats.gross,
-      name: stats.paychecks.some(isExtra) ? 'Money in' : 'Gross pay',
+      name: moneyInName(stats),
       fill: 'var(--ink)',
     },
     { id: 'tax', column: 1, value: stats.tax, name: 'Taxes', fill: HATCH, linkFill: 'var(--tax)' },
@@ -147,16 +146,9 @@ function buildFlow(stats: MonthStats, categories: Map<string, FlowNode[]>, isNar
 
 /** Which accounts the month's take-home was paid into; nothing to say when it is only one. */
 function drawLanded() {
-  const { paychecks, net } = viewedMonthStats();
-  const landed = records.acct
-    .map((a) => ({ name: a.name, amount: sumBy(paychecks, (p) => amountPaidTo(p, a.id)) }))
-    .filter((a) => a.amount > SMALLEST)
-    .sort((a, b) => b.amount - a.amount);
-  const untracked = net - sumBy(landed, (a) => a.amount);
-  if (landed.length && untracked > SMALLEST) {
-    landed.push({ name: 'Not tracked', amount: untracked });
-  }
-  const parts = landed.map((a) => `<span>${esc(a.name)} <b>${moneyWhole(a.amount)}</b></span>`);
+  const parts = landedIn(viewedMonthStats()).map(
+    (a) => `<span>${esc(a.name)} <b>${moneyWhole(a.amount)}</b></span>`,
+  );
   setHtml($('#skb'), parts.length > 1 ? `<span>Take-home went to</span>${parts.join('')}` : '');
 }
 
@@ -214,7 +206,53 @@ export function drawMoneyFlow() {
   const labels = isEmpty ? [] : [...placed.values()].map(label);
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   svg.style.height = `${height}px`;
-  svg.innerHTML = `<defs><pattern id="hat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--tax)"/><rect width="2.5" height="6" fill="var(--bg)"/></pattern></defs>${ribbons.join('')}${bars.join('')}${labels.join('')}`;
+  const areas = isEmpty ? [] : [...placed.values()].map((node) => tapArea(node, gap, columnX, width));
+  const isChanged = setHtml(
+    svg,
+    `<defs><pattern id="hat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--tax)"/><rect width="2.5" height="6" fill="var(--bg)"/></pattern></defs>${ribbons.join('')}${bars.join('')}${labels.join('')}<g>${areas.join('')}</g>`,
+  );
+  $('#skt').hidden = isEmpty;
+  if (isChanged) {
+    setFlowBars(
+      isEmpty
+        ? []
+        : [...placed.values()].map((node) => ({
+            id: node.id,
+            name: node.name,
+            amount: shownAmount(node),
+            x: node.x,
+            top: Math.min(node.y, middleOf(node) - LABEL_HALF),
+            bottom: middleOf(node) + LABEL_HALF,
+            path: pathThrough(node.id, links),
+            explain: () => explainFlow(node, month),
+          })),
+    );
+  }
+}
+
+const LABEL_HALF = 18;
+const middleOf = ({ y, height }: Placed) => y + height / 2;
+const shownAmount = ({ amount, value }: FlowNode) => amount ?? value;
+const bandId = ({ from, to }: Link) => `${from}>${to}`;
+
+/** A bar, all that leads to it and all it leads to. */
+function pathThrough(id: string, links: Link[]) {
+  const path = new Set([id]);
+  const follow = (start: string, near: 'from' | 'to', far: 'from' | 'to') => {
+    for (const link of links.filter((l) => l[near] === start)) {
+      path.add(bandId(link)).add(link[far]);
+      follow(link[far], near, far);
+    }
+  };
+  follow(id, 'to', 'from');
+  follow(id, 'from', 'to');
+  return path;
+}
+
+/** Over a bar and its label, up to halfway to the next one: a small bar alone is too small to hit. */
+function tapArea(node: Placed, gap: number, columnX: number[], width: number) {
+  const end = columnX.find((x) => x > node.x) ?? width;
+  return `<rect role="button" tabindex="0" data-bar="${node.id}" aria-label="${esc(`${node.name}, ${moneyWhole(shownAmount(node))}`)}" x="${node.x}" y="${node.y - gap / 2}" width="${Math.min(end - node.x, 200)}" height="${node.height + gap}" fill="transparent"/>`;
 }
 
 /** A band that fades from the color it leaves to the color it reaches. */
@@ -243,21 +281,21 @@ function ribbon(
     : `<linearGradient id="${gradientId}" gradientUnits="userSpaceOnUse" x1="${x0}" x2="${x1}" y1="0" y2="0"><stop stop-color="${source.fill}"/><stop offset="1" stop-color="${target.linkFill ?? target.fill}"/></linearGradient>`;
   const fill = isExample ? 'var(--line)' : `url(#${gradientId})`;
   const opacity = isExample ? 0.6 : 0.42;
-  return `${gradient}<path d="M${x0},${y0}C${middle},${y0} ${middle},${y1} ${x1},${y1}L${x1},${y1 + thickness}C${middle},${y1 + thickness} ${middle},${y0 + thickness} ${x0},${y0 + thickness}Z" fill="${fill}" opacity="${opacity}"/>`;
+  return `${gradient}<path data-part="${from}>${to}" d="M${x0},${y0}C${middle},${y0} ${middle},${y1} ${x1},${y1}L${x1},${y1 + thickness}C${middle},${y1 + thickness} ${middle},${y0 + thickness} ${x0},${y0 + thickness}Z" fill="${fill}" opacity="${opacity}"/>`;
 }
 function bar(node: Placed, isExample: boolean) {
   const outline = node.outline && !isExample ? ' stroke="var(--net)" stroke-dasharray="3 3"' : '';
   const fill = isExample ? 'var(--line)' : node.fill;
-  return `<rect x="${node.x}" y="${node.y}" width="${NODE_WIDTH}" height="${node.height}" rx="2" fill="${fill}"${outline}/>`;
+  return `<rect data-part="${node.id}" x="${node.x}" y="${node.y}" width="${NODE_WIDTH}" height="${node.height}" rx="2" fill="${fill}"${outline}/>`;
 }
 function label(node: Placed) {
   const x = node.x + NODE_WIDTH + 8;
   const middle = node.y + node.height / 2;
-  const value = moneyWhole(node.amount ?? node.value);
+  const value = moneyWhole(shownAmount(node));
   if (node.column === 3) {
-    return `<text x="${x}" y="${middle + 5}" class="sk-n">${nameText(node.name, 18)}<tspan dx="7" class="sk-v">${value}</tspan></text>`;
+    return `<text data-part="${node.id}" x="${x}" y="${middle + 5}" class="sk-n">${nameText(node.name, 18)}<tspan dx="7" class="sk-v">${value}</tspan></text>`;
   }
-  return `<text x="${x}" y="${middle - 3}" class="sk-n">${nameText(node.name, 14)}</text><text x="${x}" y="${middle + 14}" class="sk-v">${value}</text>`;
+  return `<text data-part="${node.id}" x="${x}" y="${middle - 3}" class="sk-n">${nameText(node.name, 14)}</text><text data-part="${node.id}" x="${x}" y="${middle + 14}" class="sk-v">${value}</text>`;
 }
 /** A name of your own can be longer than its place; the whole of it shows when you point at it. */
 const nameText = (name: string, most: number) =>

@@ -33,12 +33,14 @@ const ESCAPES: Record<string, string> = {
 export const esc = (text: unknown) => String(text ?? '').replace(/[&<>"']/g, (c) => ESCAPES[c]!);
 
 const lastHtml = new WeakMap<Element, string>();
-/** Sets the HTML only if it changed, so redrawing does not disturb focus or open lists. */
-export function setHtml(element: Element, html: string) {
-  if (lastHtml.get(element) !== html) {
-    lastHtml.set(element, html);
-    element.innerHTML = html;
+/** Sets the HTML only if it changed, so redrawing does not disturb focus or open lists. Tells whether it did. */
+export function setHtml(element: Element, html: string): boolean {
+  if (lastHtml.get(element) === html) {
+    return false;
   }
+  lastHtml.set(element, html);
+  element.innerHTML = html;
+  return true;
 }
 
 const PAUSE_MS = 400;

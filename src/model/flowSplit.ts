@@ -8,8 +8,8 @@ export interface FlowPart {
   amount: number;
   /** Its part of the bucket: smaller than `amount` when another category had more refunded than spent. */
   share: number;
-  /** Not one category but several, or expenses without one. */
-  isOther?: true;
+  /** What it is made of, when it is not one category but several, or expenses without one. */
+  others?: Slice[];
 }
 /** The biggest categories, and what is left under `other`. Empty when nothing in the bucket has a category. */
 export function splitForFlow(
@@ -33,7 +33,7 @@ export function splitForFlow(
     // one that is alone keeps its name: "other" would say less in the same space
     const alone = rest.length === 1 && rest[0]!.name;
     const amount = sumBy(rest, (s) => s.amount);
-    parts.push(alone ? { name: alone, amount } : { name: other, amount, isOther: true });
+    parts.push(alone ? { name: alone, amount } : { name: other, amount, others: rest });
   }
   return parts.map((part) => ({ ...part, share: part.amount * ratio }));
 }

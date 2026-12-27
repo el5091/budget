@@ -41,6 +41,66 @@
   font-size: 14px;
   color: var(--mute);
 }
+#sk [role='button'] {
+  cursor: pointer;
+}
+#sk > * {
+  transition: opacity 0.15s;
+}
+#sk > text {
+  pointer-events: none;
+}
+/* while one bar is explained, what does not lead to it or from it steps back */
+#sk.dim > :is(path, rect, text):not(.on) {
+  opacity: 0.18;
+}
+#skt {
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--mute);
+}
+#skc {
+  position: absolute;
+  z-index: 5;
+  width: min(280px, 100%);
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  box-shadow: 0 10px 32px #0005;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  /* clear of the bars at the top and bottom of the screen */
+  scroll-margin: 76px 0 104px;
+}
+#skc h3 {
+  display: flex;
+  align-items: baseline;
+  margin: 0;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 16px;
+}
+#skc p {
+  margin: 4px 0 0;
+  color: var(--mute);
+}
+#skc ul {
+  margin: 10px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+#skc li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+}
+#skc button {
+  margin-top: 8px;
+}
 #skb:empty {
   display: none;
 }
