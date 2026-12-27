@@ -74,6 +74,7 @@ window.BT_CONFIG = { accountsReady: true };
         throw e;
       }
     },
+    findStocks: (text) => call('/search', { text }),
     pull: async (uid, since) => mustBe(uid) || answer(await fetch(`${API}/pull?${new URLSearchParams({ uid: s.uid, sid: s.sid, since: since || '' })}`)),
     subscribe(uid, cb) {
       const t = setInterval(cb, 1500);

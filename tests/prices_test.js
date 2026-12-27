@@ -2,10 +2,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 const src=fs.readFileSync(path.join(import.meta.dirname,'..','supabase','functions','prices','index.ts'),'utf8');
-let handler,env={SUPABASE_URL:'https://proj.supabase.co',FINNHUB_KEY:'secret-key'},calls=[],up={},n=0,bad=0;
+let handler,env={SUPABASE_URL:'https://proj.supabase.co',FINNHUB_KEY:'secret-key'},calls=[],up={},found={},n=0,bad=0;
 const ok=(m,got,want)=>{n++;if(JSON.stringify(got)!==JSON.stringify(want)){bad++;console.log('FAIL',m,'got',JSON.stringify(got),'want',JSON.stringify(want))}};
 const res=(o,s=200)=>new Response(typeof o==='string'?o:JSON.stringify(o),{status:s});
-const fakeFetch=async(u,o={})=>{u=String(u);calls.push({u,h:o.headers||{}});if(u.endsWith('/auth/v1/user'))return o.headers.authorization==='Bearer good'?res({id:'u1'}):res({},401);const s=new URL(u).searchParams.get('symbol');return s in up?(typeof up[s]==='function'?up[s]():res(up[s])):res({c:0,d:null,dp:null,pc:0,t:0})};
+const fakeFetch=async(u,o={})=>{u=String(u);calls.push({u,h:o.headers||{}});if(u.endsWith('/auth/v1/user'))return o.headers.authorization==='Bearer good'?res({id:'u1'}):res({},401);const q=new URL(u).searchParams;if(u.startsWith('https://finnhub.io/api/v1/search?'))return typeof found==='function'?found():res(found);const s=q.get('symbol');return s in up?(typeof up[s]==='function'?up[s]():res(up[s])):res({c:0,d:null,dp:null,pc:0,t:0})};
 new Function('Deno','fetch',src)({env:{get:k=>env[k]},serve:h=>{handler=h}},fakeFetch);
 const ask=async(body,{tok='good',method='POST',origin='https://el5091.github.io'}={})=>{calls=[];const r=await handler(new Request('https://proj.supabase.co/functions/v1/prices',{method,headers:{origin,apikey:'pub',...(tok?{authorization:'Bearer '+tok}:{})},...(method==='POST'?{body:typeof body==='string'?body:JSON.stringify(body)}:{})}));const t=await r.text();return{s:r.status,h:r.headers,t,j:t?JSON.parse(t):null}};
 (async()=>{
@@ -24,6 +24,14 @@ const ask=async(body,{tok='good',method='POST',origin='https://el5091.github.io'
  up.AAPL=()=>res('no',401);r=await ask({symbols:['AAPL']});ok('refused key is reported',[r.s,r.j.error],[500,'key']);
  up.AAPL=()=>{throw new Error('boom secret-key')};r=await ask({symbols:['AAPL']});ok('outage is reported without details',[r.s,r.j],[502,{error:'down'}]);
  up.AAPL={c:'<b>1</b>',pc:1};r=await ask({symbols:['AAPL']});ok('nonsense price is not passed on',r.j,{q:{},bad:['AAPL']});
+ found={count:4,result:[{description:'APPLE INC',displaySymbol:'AAPL',symbol:'AAPL',type:'Common Stock'},{description:'APPLE HOSPITALITY',symbol:'APLE'},{description:'ODD',symbol:'<b>'},{symbol:'NONAME'}]};
+ r=await ask({search:' apple & co '});ok('search: names and symbols only',r.j,{found:[{s:'AAPL',n:'APPLE INC'},{s:'APLE',n:'APPLE HOSPITALITY'}]});
+ ok('search: US only, words escaped, key in the header',[calls[1].u,calls[1].h],['https://finnhub.io/api/v1/search?exchange=US&q=apple%20%26%20co',{'X-Finnhub-Token':'secret-key'}]);
+ r=await ask({search:'apple'},{tok:'pub'});ok('search: strangers refused',[r.s,calls.length],[401,1]);
+ for(const search of ['','  ','x'.repeat(41),7,{},'<script>','a\nb'])ok('search: refuses '+JSON.stringify(search).slice(0,20),(await ask({search})).s,400);
+ found={result:Array.from({length:30},(_,i)=>({symbol:'A'+i,description:'x'.repeat(200)}))};r=await ask({search:'a'});ok('search: short answers',[r.j.found.length,r.j.found[0].n.length],[8,60]);
+ found={};ok('search: nothing found',(await ask({search:'zzz'})).j,{found:[]});
+ found=()=>res('busy',429);r=await ask({search:'a'});ok('search: busy is reported',[r.s,r.j.error],[429,'busy']);
  env.FINNHUB_KEY='';r=await ask({symbols:['AAPL']});ok('missing key is reported',[r.s,r.j.error],[500,'key']);
  r=await ask(null,{method:'OPTIONS',tok:''});ok('preflight',[r.s,/authorization/.test(r.h.get('access-control-allow-headers'))],[204,true]);
  r=await ask(null,{method:'GET'});ok('only POST',r.s,405);

@@ -141,7 +141,9 @@ The **Invest** tab works without this if you type prices in. To have them fetche
 3. Go to **Edge Functions** → **Deploy a new function** → **Via Editor**. Name it exactly `prices`, replace everything in the editor with `supabase/functions/prices/index.ts`, and deploy. Leave JWT verification on.
 4. Open the app → **Invest** → **Refresh prices**.
 
-Finnhub sees which ticker symbols were looked up, coming from Supabase. It never sees you, your share counts or your balances. In your database they are stored encrypted, like everything else.
+If the file changes later, paste it in again: **Edge Functions** → `prices` → **Code**, then deploy.
+
+Finnhub sees which ticker symbols were looked up and what was typed to find a stock, coming from Supabase. It never sees you, your share counts or your balances. In your database they are stored encrypted, like everything else.
 
 ## Updating the app later
 

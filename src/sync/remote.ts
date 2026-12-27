@@ -51,5 +51,7 @@ export interface Remote {
   /** Rows changed at or after `since`, oldest first. */
   pull(uid: string, since: string): Promise<StoredRow[]>;
   prices?(symbols: string[]): Promise<{ q: Quotes }>;
+  /** Stocks whose name or ticker fits. */
+  findStocks?(text: string): Promise<{ found: unknown }>;
   subscribe(uid: string, onChange: () => void): () => void;
 }

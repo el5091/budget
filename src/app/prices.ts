@@ -1,4 +1,4 @@
-/* Share prices. Only ticker symbols ever leave the device; see supabase/functions/prices. */
+/* Share prices. Only ticker symbols leave the device for them; see supabase/functions/prices. */
 import { withTimeout } from '../lib/async.ts';
 import { compactDate } from '../lib/dates.ts';
 import { roundCents, roundPrice, sumBy } from '../lib/numbers.ts';

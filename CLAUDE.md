@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (2335 checks, see Testing)
+- [x] App complete and tested (2380 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off (it must be on before inviting anyone, README step 9), and new sign-ups are off (checked Dec 22, 2026). People join by invitation (README step 9); sign-ups stay off, and `inviteOnly` in `config.js` hides the form.
@@ -127,6 +127,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - `mkt/last` holds the newest prices; `mkt/d{yyyymmdd}` one record per day (`v` value, `g` gain, `a` per-account effect), used for the line and for past months in Trends.
   - Selling is part of the edit window (`editHolding`). A new share count is a typing fix on the day it was added, and real (dividends, split) after that.
   - Prices: `remote.prices()` → Supabase function `prices` → Finnhub. At most every 15 minutes, only while unlocked and visible. A typed price works when there is none.
+  - Finding a stock (`stockSearch.ts`, `model/stockNames.ts`): `remote.findStocks()` asks the same function with `{search}`, after a pause in typing. `BRANDS` covers names a company search misses (Google is Alphabet). Without an answer there are just no suggestions; a ticker can always be typed. A deployed function from before this answers 400.
 - **Import from bank** (`#im`, `src/ui/importBank.ts`): reads a CSV on the device, shows every line for review, saves only what is ticked.
   - `readBankFile` finds the columns by name (or by their contents) and works out which sign means spending; "Swap them" is the way out if that is wrong. Refunds (`refundChance`): what says so, or a shop you know crediting a card, starts ticked; other card credits and shops you know start unticked.
   - Other money in (`bankIncome.ts`): a paycheck, money in, or a move from another account, each changeable in its row. A move without a known source starts unticked. A payment on a card's own file is a move from checking.
@@ -168,7 +169,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - Answers can get lost on the way: `isNoAnswer` errors mean it may have happened. Steps that cannot be repeated check with `currentUser` first. "Remove it" there wipes it.
   - Storage limits are in `supabase-setup.sql`: 64 KB a record, 50,000 records and 25 MB a person. Going over shows "your online storage is full".
   - Keep `public/privacy.html` true: change it with anything that sends or stores something new.
-- **Prices:** only ticker symbols leave, through `supabase/functions/prices/index.ts`, which checks for a real signed-in user itself (Supabase's own check accepts the public key). `FINNHUB_KEY` lives only in Supabase secrets.
+- **Prices:** only ticker symbols, and what is typed to find a stock, leave, through `supabase/functions/prices/index.ts`, which checks for a real signed-in user itself (Supabase's own check accepts the public key). `FINNHUB_KEY` lives only in Supabase secrets.
 - The app refuses to run inside a frame.
 - `supabase-separation-test.sql` checks on the live database that accounts are kept apart, limited and deletable (17 checks, always undoes itself; success is reported as an intentional error). Rerun after any change to `supabase-setup.sql`. The earlier 11 passed on the live project Dec 22, 2026; the new ones only in a scratch Postgres so far.
 
@@ -278,7 +279,8 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `accounts_test.py` (108): codes, invitations, password and email changes, deleting, storage limits, the privacy page.
 - `sessions_test.py` (20): two people in one browser, a device signed out from elsewhere, lost answers, interrupted steps, entries that are too long.
 - `supabase_test.py` (11): what the real library sends to Supabase for all of that.
-- `prices_test.js` (23): the Supabase price function, run in Node with stand-ins.
+- `prices_test.js` (36): the Supabase price and search function, run in Node with stand-ins.
+- `stock_names_test.js` (17) / `stock_search_test.py` (15): brand names and merging; suggestions by keyboard and mouse, failures, lock, sizes.
 - `layout_test.py` (25): Owed to me, account bars and small-phone forms do not overlap or get crushed.
 
 The mock server stands in for Supabase. The real Supabase calls were checked separately by recording supabase-js requests: `POST /rest/v1/records?on_conflict=user_id,coll,id` with `Prefer: resolution=merge-duplicates`, and `GET ...&order=updated_at.asc&limit=1000&updated_at=gte.…`, both sending the user's JWT. **The first real run against Edwin's Supabase project is the one untested piece.**

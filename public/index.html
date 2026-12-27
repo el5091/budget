@@ -765,11 +765,15 @@
       </form>
       <form class="frm" id="f-hold" autocomplete="off">
         <label
-          >Ticker symbol<input
+          >Company or ticker<input
             id="h-sym"
-            placeholder="AAPL"
-            maxlength="12"
-            autocapitalize="characters"
+            data-list="h-list"
+            data-ranked
+            role="combobox"
+            aria-autocomplete="list"
+            placeholder="Google or GOOG"
+            maxlength="40"
+            autocapitalize="off"
             autocorrect="off"
             spellcheck="false"
         /></label>
@@ -792,6 +796,7 @@
           its cash</label
         >
         <div class="acts"><button class="pri" type="submit">Add stock</button></div>
+        <datalist id="h-list"></datalist>
       </form>
       <form class="frm" id="f-acct" autocomplete="off">
         <label class="wide">Account name<input id="a-name" placeholder="High-yield savings" /></label>

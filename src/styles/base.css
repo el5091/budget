@@ -555,6 +555,15 @@ textarea {
 #dd.sel:not(.sheet) [data-i] {
   white-space: nowrap;
 }
+#dd [data-i] > span {
+  flex: 1;
+  padding: 6px 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+#dd [data-i] > b {
+  min-width: 64px;
+}
 #dd [data-i].at {
   background: var(--soft);
 }

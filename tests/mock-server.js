@@ -1,5 +1,5 @@
 // Stand-in for Supabase: accounts + one records table, server clock decides order.
-import http from 'node:http';let quotes={};const asked=[],users={},codes={},rows=new Map();let seq=0,people=0,room=Infinity,oneCode=false,longest=Infinity;
+import http from 'node:http';let quotes={},stocks={};const searched=[];const asked=[],users={},codes={},rows=new Map();let seq=0,people=0,room=Infinity,oneCode=false,longest=Infinity;
 const stamp=()=>{const d=new Date();seq=(seq+1)%1000;return d.toISOString().replace('Z','').slice(0,23)+String(seq).padStart(3,'0')+'+00:00'};
 // Postgres jsonb hands keys back shortest first, not in the order they were sent
 const CODE=()=>String(Math.floor(1e5+Math.random()*9e5)),find=uid=>Object.keys(users).find(e=>users[e].uid===uid);
@@ -27,6 +27,9 @@ http.createServer((q,s)=>{s.setHeader('access-control-allow-origin','*');s.setHe
   if(u.pathname==='/delete'){if(j.how!=='password')return send({error:'sign_in_again'},400);const e=who(j);for(const[k,r]of rows)if(r.uid===j.uid)rows.delete(k);delete users[e];return send({ok:1})}
   if(u.pathname==='/upsert'){if(j.rows.some(r=>JSON.stringify(r).length>longest))return send({error:'violates check constraint "records_size"'},400);if([...rows.values()].filter(r=>r.uid===j.uid).length+j.rows.length>room)return send({error:'storage_full'},400);for(const r of j.rows)rows.set(j.uid+'|'+r.coll+'|'+r.id,{uid:j.uid,coll:r.coll,id:r.id,data:jsonb(r.data),deleted:r.deleted,updated_at:stamp()});return send({ok:1})}
   if(u.pathname==='/pull'){const uid=u.searchParams.get('uid'),since=u.searchParams.get('since')||'';if(!who({uid,sid:u.searchParams.get('sid')}))return send({error:'signed out'},401);return send([...rows.values()].filter(r=>r.uid===uid&&r.updated_at>=since).sort((a,b)=>a.updated_at<b.updated_at?-1:1).slice(0,1000).map(({uid,...r})=>r))}
+  if(u.pathname==='/setstocks'){stocks=j;return send({ok:1})}
+  if(u.pathname==='/searched')return send(searched);
+  if(u.pathname==='/search'){searched.push(j.text);if(stocks.fail)return send({error:'symbols'},400);return send({found:stocks[j.text]||[]})}
   if(u.pathname==='/setquotes'){quotes=j;return send({ok:1})}
   if(u.pathname==='/prices'){asked.push(j.symbols);if(quotes.fail)return send({error:quotes.fail},500);const q={},bad=[];for(const s of j.symbols)if(quotes[s])q[s]=quotes[s];else bad.push(s);return send({q,bad})}
   if(u.pathname==='/asked')return send(asked);

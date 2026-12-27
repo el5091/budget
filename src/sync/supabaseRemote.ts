@@ -32,6 +32,13 @@ export function createSupabaseRemote({ supabaseUrl, supabaseKey }: AppConfig): R
     }
   };
   const userFrom = (user: { id: string; email?: string }): User => ({ uid: user.id, email: user.email });
+  async function askPrices<T>(body: object) {
+    const { data, error } = await client.functions.invoke('prices', { body });
+    if (!error) {
+      return data as T;
+    }
+    throw Object.assign(new Error('prices'), { code: await priceErrorCode(error.context) });
+  }
   /** Another tab can sign someone else in at any time. This budget's entries must never go to them. */
   async function mustBe(uid: string) {
     const { data, error } = await client.auth.getSession();
@@ -123,13 +130,8 @@ export function createSupabaseRemote({ supabaseUrl, supabaseKey }: AppConfig): R
       check(error);
       return (data ?? []) as StoredRow[];
     },
-    async prices(symbols) {
-      const { data, error } = await client.functions.invoke('prices', { body: { symbols } });
-      if (!error) {
-        return data as { q: Quotes };
-      }
-      throw Object.assign(new Error('prices'), { code: await priceErrorCode(error.context) });
-    },
+    prices: (symbols) => askPrices<{ q: Quotes }>({ symbols }),
+    findStocks: (text) => askPrices<{ found: unknown }>({ search: text }),
     subscribe(uid, onChange) {
       const changes = { event: '*', schema: 'public', table: 'records', filter: `user_id=eq.${uid}` };
       const channel = client

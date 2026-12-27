@@ -25,6 +25,7 @@ let open: Open | null = null;
 let typed = { text: '', at: 0 };
 /** True while we set a value ourselves, so it does not open the suggestions again. */
 let isChoosing = false;
+export const isChoosingItem = () => isChoosing;
 /** The tap that closed a sheet does nothing else. */
 let swallowTap = false;
 
@@ -41,14 +42,42 @@ function labelOf(field: Field) {
   const source = first && first !== field ? first : label?.firstChild;
   return field.getAttribute('aria-label') || (source?.textContent ?? '');
 }
-function suggestionsFor(field: Field) {
+interface Suggestion {
+  value: string;
+  /** Shown beside the value. */
+  name?: string;
+}
+/** Earlier entries that contain what is typed, the newest first. A `data-ranked` list is already the answer. */
+function suggestionsFor(field: Field): Suggestion[] {
   const typedText = field.value.trim().toLowerCase();
   if (!typedText) {
     return [];
   }
-  const options = [...$<HTMLDataListElement>(`#${field.dataset.list}`).options].map((o) => o.value);
+  const all = [...$<HTMLDataListElement>(`#${field.dataset.list}`).options];
+  if ('ranked' in field.dataset) {
+    return all.map((o) => ({ value: o.value, name: o.text }));
+  }
+  const options = all.map((o) => o.value);
   const matches = (o: string) => o.toLowerCase().includes(typedText) && o.toLowerCase() !== typedText;
-  return [...new Set(options)].filter(matches).slice(-MAX_SUGGESTIONS).reverse();
+  return [...new Set(options)]
+    .filter(matches)
+    .slice(-MAX_SUGGESTIONS)
+    .reverse()
+    .map((value) => ({ value }));
+}
+/** For suggestions that arrive after the typing: shows them if the person is still in the box. */
+export function showSuggestions(field: HTMLInputElement) {
+  if (document.activeElement !== field) {
+    return;
+  }
+  const highlighted = open?.field === field && open.kind === 'suggestions' ? open.index : -1;
+  const value = items()[highlighted]?.dataset.value;
+  closePicker();
+  const suggestions = suggestionsFor(field);
+  if (suggestions.length) {
+    openPicker(field, 'suggestions');
+    highlight(suggestions.findIndex((s) => s.value === value));
+  }
 }
 
 function openPicker(field: Field, kind: Open['kind']) {
@@ -129,15 +158,19 @@ function draw() {
   }
   const { field } = open;
   const options = isSelect(field)
-    ? [...field.options].map((o) => ({ text: o.textContent, selected: o.selected }))
-    : suggestionsFor(field).map((text) => ({ text, selected: false }));
+    ? [...field.options].map((o) => ({ html: esc(o.textContent), selected: o.selected, value: '' }))
+    : suggestionsFor(field).map(({ value, name }) => ({
+        html: name ? `<b>${esc(value)}</b><span>${esc(name)}</span>` : esc(value),
+        selected: false,
+        value,
+      }));
   const heading = isSheet() && isSelect(field) ? `<p class="ph">${esc(labelOf(field))}</p>` : '';
   popup.innerHTML =
     heading +
     options
       .map(
-        ({ text, selected }, i) =>
-          `<div role="option" id="dd-${i}" data-i="${i}" aria-selected="${selected}">${esc(text)}</div>`,
+        ({ html, selected, value }, i) =>
+          `<div role="option" id="dd-${i}" data-i="${i}" data-value="${esc(value)}" aria-selected="${selected}">${html}</div>`,
       )
       .join('');
 }
@@ -212,12 +245,12 @@ const chooseDate = (date: IsoDate) =>
     field.value = date;
   });
 function chooseItem(index: number) {
-  const text = items()[index]?.textContent ?? '';
+  const value = items()[index]?.dataset.value ?? '';
   choose((field) => {
     if (isSelect(field)) {
       field.selectedIndex = index;
     } else {
-      field.value = text;
+      field.value = value;
     }
   });
 }
@@ -384,10 +417,7 @@ function onInput(event: Event) {
     return;
   }
   if (field.dataset?.list) {
-    closePicker();
-    if (suggestionsFor(field).length) {
-      openPicker(field, 'suggestions');
-    }
+    showSuggestions(field);
   } else if (field === open?.field && open.kind === 'calendar' && field.value) {
     goToDate(field.value);
   }

@@ -19,6 +19,7 @@ import { deleteRecord, records, saveRecord } from '../state/records.ts';
 import { session } from '../state/session.ts';
 import { fillAccountSelect } from './accounts.ts';
 import { closeAddDialog, isAddOpen, showAddError } from './addDialog.ts';
+import { initStockSearch } from './stockSearch.ts';
 import { toast } from './toast.ts';
 
 export function drawStockForm() {
@@ -53,7 +54,7 @@ const readForm = (): NewStock => ({
 });
 function problemWith({ symbol, isWatching, shares }: NewStock) {
   if (!TICKER_PATTERN.test(symbol)) {
-    return 'Enter a ticker symbol, like AAPL.';
+    return 'Choose a stock from the list, or type its ticker, like AAPL.';
   }
   if (!isWatching && !(shares > 0)) {
     return 'Enter how many shares you have.';
@@ -160,5 +161,6 @@ export function initAddStock() {
     clearInputs('#h-px');
     showAddError('');
   });
+  initStockSearch();
   onSubmit('#f-hold', addStock, showAddError);
 }
