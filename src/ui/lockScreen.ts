@@ -89,7 +89,7 @@ export function showLockScreen(next: LockMode, message?: string) {
   $input('#lk-p1').autocomplete = isNewPassphrase() ? 'new-password' : 'current-password';
   $('#lk-msg').textContent = message || MESSAGES[next];
   if (next === 'auth') {
-    drawSignIn();
+    drawSignIn(message);
     focusField('#au-e');
   } else if (offersDevice) {
     focusField('#lk-pk');
@@ -144,9 +144,15 @@ async function submitPassphrase() {
       } else {
         error.textContent = 'That recovery key does not open this budget.';
       }
-    } else if (!(await unlock(passphrase, remember))) {
-      error.textContent = 'That passphrase did not work.';
-      return;
+    } else {
+      const isAccountPassword = wasAccountPassword(passphrase);
+      if (!(await unlock(passphrase, remember))) {
+        error.textContent = isAccountPassword
+          ? 'That is your new account password. Your budget opens with your passphrase.'
+          : 'That passphrase did not work.';
+      } else if (isAccountPassword) {
+        toast('Your passphrase and account password are the same. Change one in My account');
+      }
     }
   } catch {
     error.textContent = 'Something went wrong — check your connection and try again.';

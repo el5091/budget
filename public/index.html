@@ -464,6 +464,23 @@
               <p class="mute" id="me-sy"></p>
             </div>
             <div>
+              <h3>Sign-in</h3>
+              <div class="set" data-accounts>
+                <div>
+                  <b>Email</b>
+                  <p class="mute">What you sign in with.</p>
+                </div>
+                <button id="me-ml">Change email</button>
+              </div>
+              <div class="set">
+                <div>
+                  <b>Account password</b>
+                  <p class="mute">Signs your devices in. It does not open your budget.</p>
+                </div>
+                <button id="me-pw">Change password</button>
+              </div>
+            </div>
+            <div>
               <h3>Security</h3>
               <div class="set">
                 <div>
@@ -567,6 +584,9 @@
                 </div>
                 <button id="me-tour">Show me around</button>
               </div>
+              <p class="mute" id="me-legal" data-accounts>
+                <a href="privacy.html" target="_blank" rel="noopener">Privacy and terms</a>
+              </p>
             </div>
             <div>
               <h3>This device</h3>
@@ -591,6 +611,13 @@
                     </p>
                   </div>
                   <button id="clear">Clear all data</button>
+                </div>
+                <div class="set" data-accounts>
+                  <div>
+                    <b>Delete account</b>
+                    <p class="mute">Removes your sign-in and your whole budget from the server.</p>
+                  </div>
+                  <button id="me-del">Delete account</button>
                 </div>
               </div>
             </div>
@@ -788,7 +815,7 @@
           reload this page.
         </p>
         <form id="au-f" hidden autocomplete="on">
-          <label
+          <label id="au-el"
             >Email<input
               id="au-e"
               type="email"
@@ -796,10 +823,35 @@
               inputmode="email"
               autocapitalize="off"
           /></label>
-          <label>Account password<input id="au-p" type="password" autocomplete="current-password" /></label>
+          <label id="au-cl" hidden
+            >Code from the email<input
+              id="au-c"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              autocorrect="off"
+              spellcheck="false"
+          /></label>
+          <label id="au-pl"
+            ><span id="au-pn">Account password</span
+            ><input id="au-p" type="password" autocomplete="current-password"
+          /></label>
           <p id="au-err" class="lkerr" role="alert"></p>
           <button class="pri" id="au-go">Sign in</button>
-          <button type="button" id="au-sw" class="lnk">New here? Create your account</button>
+          <p id="au-tm" class="stx" hidden>
+            By continuing you agree to the
+            <a href="privacy.html" target="_blank" rel="noopener">privacy page and terms</a>.
+          </p>
+          <div class="lks">
+            <button type="button" id="au-sw" class="lnk"></button
+            ><button type="button" id="au-sw2" class="lnk"></button>
+          </div>
+          <div id="au-rm" hidden>
+            <p id="au-rmt" class="stx"></p>
+            <button type="button" id="au-rmb" class="lnk">Remove it</button>
+          </div>
+          <p class="stx" id="au-legal" data-accounts>
+            <a href="privacy.html" target="_blank" rel="noopener">Privacy and terms</a>
+          </p>
         </form>
         <form id="lk-f" hidden autocomplete="on">
           <input type="text" autocomplete="username" value="Budget tracker" hidden aria-hidden="true" />
@@ -914,6 +966,38 @@
           <button class="pri" id="cp-s">Change passphrase</button><button id="cp-c">Cancel</button>
         </div>
       </div>
+    </dialog>
+    <dialog id="my" aria-labelledby="my-h">
+      <form class="dg" id="my-f">
+        <h2 id="my-h"></h2>
+        <p class="mute" id="my-t" style="font-size: 14px; overflow-wrap: anywhere"></p>
+        <label id="my-pl"
+          >Current account password<input id="my-p" type="password" autocomplete="current-password"
+        /></label>
+        <label id="my-nl"
+          >New account password<input id="my-n" type="password" autocomplete="new-password"
+        /></label>
+        <label id="my-ml"
+          >New email<input
+            id="my-m"
+            type="email"
+            inputmode="email"
+            autocomplete="email"
+            autocapitalize="off"
+            spellcheck="false"
+        /></label>
+        <label id="my-c1l"
+          ><span id="my-c1n"></span><input id="my-c1" inputmode="numeric" autocomplete="one-time-code"
+        /></label>
+        <label id="my-c2l"
+          ><span id="my-c2n"></span><input id="my-c2" inputmode="numeric" autocomplete="off"
+        /></label>
+        <p class="err" role="alert" id="my-er"></p>
+        <div class="row">
+          <button class="pri" id="my-go"></button><button type="button" id="my-x">Cancel</button
+          ><button type="button" class="sg" id="my-re">Start over</button>
+        </div>
+      </form>
     </dialog>
     <dialog id="pk">
       <form class="dg" id="pk-f">

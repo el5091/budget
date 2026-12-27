@@ -3,8 +3,10 @@ import { refreshPrices } from './app/prices.ts';
 import { startApp } from './app/start.ts';
 import { addMonths, toIsoDate } from './lib/dates.ts';
 import { $ } from './lib/dom.ts';
+import { limitTextLength } from './lib/forms.ts';
 import { clock } from './state/clock.ts';
 import { onRecordsChange } from './state/records.ts';
+import { initAccountSettings } from './ui/accountSettings.ts';
 import { initActivity } from './ui/activity.ts';
 import { initAddDialog } from './ui/addDialog.ts';
 import { initAddForms } from './ui/addForms.ts';
@@ -59,12 +61,14 @@ import { initWeekly } from './ui/weekly.ts';
 const MINUTE_MS = 60_000;
 
 // Order matters twice: auto-lock must see every tap first, and the picker and calculator come before the forms.
+limitTextLength();
 initPasswordToggle();
 initPasswordStrength();
 initAutoLock();
 initLockScreen();
 initSignIn();
 initChangePassphrase();
+initAccountSettings();
 initDeviceUnlock();
 initRecovery();
 initBackup();

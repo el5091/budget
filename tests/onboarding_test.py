@@ -53,6 +53,7 @@ with sync_playwright() as pw:
   ck('paycheck repeats, none logged yet',[V('#recl .rrow b'),J("document.querySelectorAll('#pt tr[data-ed]').length")],['Paycheck',0])
   ck('targets saved',J("['needs','wants','savings','invest'].map(k=>document.querySelector('#t-'+k).value)"),['60','20','10','10'])
   # tour
+  ck('a recovery key comes first',[until("document.querySelector('#rk').open"),V('#rk-t').startswith('One last thing'),V('#rk-x')],[True,True,'Not now']);page.click('#rk-x')
   ck('tour starts',until("document.querySelector('#tour').open"),True);seen=[]
   for i in range(5):
     seen.append(V('#tour-h'));r=J("(()=>{const c=document.querySelector('#tour-c').getBoundingClientRect(),s=document.querySelector('#tour-s').getBoundingClientRect();return{in:c.left>=0&&c.top>=0&&c.right<=innerWidth&&c.bottom<=innerHeight,clear:c.bottom<=s.top||c.top>=s.bottom}})()")

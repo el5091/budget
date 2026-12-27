@@ -1,5 +1,5 @@
 /* Auto-lock: the last time the app was used is kept on this device; past the limit, the key is dropped. */
-import { readLocal, writeLocal } from '../lib/deviceStorage.ts';
+import { readLocal, removeLocal, writeLocal } from '../lib/deviceStorage.ts';
 import { userId } from '../state/session.ts';
 
 const MINUTE_MS = 60_000;
@@ -16,6 +16,7 @@ export function autoLockMinutes() {
   const saved = readLocal(limitName());
   return saved === null || !(Number(saved) >= 0) ? DEFAULT_MINUTES : Number(saved);
 }
+export const forgetAutoLock = () => [limitName(), seenName()].forEach(removeLocal);
 export const setAutoLockMinutes = (minutes: string) => writeLocal(limitName(), minutes);
 
 export function isIdleTooLong() {

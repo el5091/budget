@@ -10,7 +10,7 @@ import {
 import { emailParts } from '../state/session.ts';
 import { lockMode } from './lockScreen.ts';
 import { setPasswordVisible } from './passwordToggle.ts';
-import { isSigningUp } from './signIn.ts';
+import { isChoosingPassword } from './signIn.ts';
 
 interface NewPasswordField {
   id: string;
@@ -27,8 +27,14 @@ const UNRECOVERABLE = 'Save it in your password manager before you continue — 
 const FIELDS: NewPasswordField[] = [
   {
     id: 'au-p',
-    isActive: () => isSigningUp(),
+    isActive: () => isChoosingPassword(),
     personal: () => emailParts($input('#au-e').value.trim()),
+    reminder: 'Save it in your password manager.',
+  },
+  {
+    id: 'my-n',
+    isActive: () => !$('#my-nl').hidden,
+    personal: () => emailParts(),
     reminder: 'Save it in your password manager.',
   },
   {

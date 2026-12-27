@@ -67,3 +67,15 @@
 .set.sw .edf {
   flex: 1 1 100%;
 }
+.dz .set + .set {
+  border-top: 1px solid var(--line);
+}
+.me .mute a {
+  color: inherit;
+}
+#my [hidden] {
+  display: none;
+}
+#my label span {
+  overflow-wrap: anywhere;
+}

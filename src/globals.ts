@@ -4,6 +4,10 @@ import type { Remote } from './sync/remote.ts';
 export interface AppConfig {
   supabaseUrl: string;
   supabaseKey: string;
+  /** People join with an emailed invitation, not by signing up. */
+  inviteOnly?: boolean;
+  /** The server can email codes and delete accounts (README, step 9). Until then nothing offers them. */
+  accountsReady?: boolean;
 }
 
 interface Reply<T> {
@@ -18,6 +22,7 @@ type AuthReply = Promise<Reply<{ user: AuthUser | null; session: { user: AuthUse
 interface Query extends PromiseLike<Reply<unknown[] | null>> {
   order(column: string, options: { ascending: boolean }): Query;
   limit(count: number): Query;
+  eq(column: string, value: string): Query;
   gte(column: string, value: string): Query;
 }
 interface Channel {
@@ -28,8 +33,17 @@ interface Channel {
 interface SupabaseClient {
   auth: {
     getSession(): AuthReply;
+    refreshSession(): AuthReply;
     signInWithPassword(credentials: { email: string; password: string }): AuthReply;
     signUp(credentials: { email: string; password: string }): AuthReply;
+    resetPasswordForEmail(email: string): Promise<Reply<unknown>>;
+    verifyOtp(params: {
+      email: string;
+      token: string;
+      type: 'recovery' | 'invite' | 'email_change';
+    }): AuthReply;
+    updateUser(changes: { password?: string; email?: string }): Promise<Reply<unknown>>;
+    onAuthStateChange(listener: (event: string, session: { user: AuthUser } | null) => void): unknown;
     signOut(options: { scope: 'local' }): Promise<unknown>;
   };
   from(table: string): {
@@ -42,6 +56,7 @@ interface SupabaseClient {
       options: { body: object },
     ): Promise<{ data: unknown; error: { context?: Response } | null }>;
   };
+  rpc(name: string): PromiseLike<Reply<unknown>>;
   channel(name: string): Channel;
   removeChannel(channel: Channel): void;
 }

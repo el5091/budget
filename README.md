@@ -59,7 +59,7 @@ Both values are meant to be public. They only work together with the privacy rul
 
 In Supabase, open **Authentication → Sign In / Providers**:
 
-1. Under **Email**, turn **Confirm email** off and save. (It's only you, so there's no need for a confirmation email. If you leave it on, also set **Authentication → URL Configuration → Site URL** to your app's address from step 5, so the email link comes back to the app.)
+1. Under **Email**, turn **Confirm email** off and save, or leave it on if you go on to step 9. (It's only you, so there's no need for a confirmation email. If you leave it on, also set **Authentication → URL Configuration → Site URL** to your app's address from step 5, so the email link comes back to the app.)
 2. You'll come back after step 6 to turn off new sign-ups.
 
 ## Step 5 — Put the app online with GitHub Pages (10 min)
@@ -74,7 +74,7 @@ In Supabase, open **Authentication → Sign In / Providers**:
 ## Step 6 — First run (5 min)
 
 1. Open your app address.
-2. Tap **New here? Create your account** and enter your email and an **account password**. This is your sync login.
+2. Tap **New here? Create your account** (if you see **I have an invitation** instead, remove `inviteOnly` from `public/config.js` for now) and enter your email and an **account password**. This is your sync login.
 3. Create your **passphrase**. This encrypts your budget. Use at least 12 characters; **Suggest a strong one** makes one for you.
 4. Follow the short setup: today's balances, your usual paycheck, and how you want to split it. You can skip any step.
 
@@ -82,7 +82,7 @@ In Supabase, open **Authentication → Sign In / Providers**:
 
 | | What it does | If you forget it |
 |---|---|---|
-| Account password | Signs a device in to sync | Reset it from Supabase (Authentication → Users) |
+| Account password | Signs a device in to sync | Tap **Forgot your password?** for a code by email (after step 9), or reset it from Supabase (Authentication → Users) |
 | Passphrase | Encrypts and decrypts your data | **Nobody can reset it for you.** Make a **recovery key** in My account and keep it on paper or in a password manager: it lets you set a new passphrase. Without one, your data can only be erased and started over, or restored from a backup made with a passphrase you remember |
 
 Now go back to Supabase → **Authentication → Sign In / Providers** and turn **off "Allow new users to sign up"**, then save. This stops anyone who finds your app's address from creating an account on your database. They couldn't see your data anyway, but they could use up your free storage.
@@ -98,6 +98,24 @@ Now go back to Supabase → **Authentication → Sign In / Providers** and turn 
 1. In the **old tracker on Claude**, unlock it → **Backup & restore** → **Download backup**, or **Copy backup text** and paste it into a note.
 2. In the **new app** → **My account** → **Backup & restore** → choose the file (or paste the text) → enter the passphrase you used **in the old tracker** → **Restore**.
 3. Check that your accounts and balances look right. You can then stop using the Claude version.
+
+## Step 9 — Invite other people (optional)
+
+Each person gets their own account and their own encrypted budget. Nobody can see anyone else's, and neither can you.
+
+1. **Update the database.** Run `supabase-setup.sql` again (step 2). It adds the storage limits and lets people delete their own account. Then run `supabase-separation-test.sql`: it should say `ALL 17 CHECKS PASSED`.
+2. **Use your own email sender.** Supabase's built-in one only writes to your own team, two emails an hour. In **Authentication → Emails → SMTP Settings**, enter the details of an email service.
+3. **Send codes, not links.** In **Authentication → Emails → Templates**, replace three templates with the files in `supabase/emails/`: *Invite user* (`invite.html`), *Reset password* (`reset-password.html`) and *Change email address* (`change-email.html`). A link would open in Safari instead of the installed app.
+4. **Set your address** in **Authentication → URL Configuration → Site URL**. The invitation links to it.
+5. In **Authentication → Sign In / Providers → Email**, check:
+   - **Confirm email** is on, unlike in step 4. With it off, Supabase changes an email after only one of the two codes.
+   - **Secure email change** is on, so a change needs a code from both addresses.
+   - **Secure password change** is on.
+   - **Require current password when updating** is off. The app checks the password itself, and with this on, invited people could not choose their first one.
+   - **Email OTP expiration** is 3600 seconds. The app says codes last an hour.
+   - **Allow new users to sign up** stays off.
+6. In `public/config.js`, keep `inviteOnly: true` and set `accountsReady: true`. Until then the app hides invitations, **Forgot your password?**, **Change email** and **Delete account**, since they would not work yet.
+7. To invite someone: **Authentication → Users → Add user → Send invitation**. They open the app, tap **I have an invitation**, and enter the code.
 
 ---
 

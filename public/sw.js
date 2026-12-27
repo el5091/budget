@@ -1,9 +1,10 @@
 // Keeps the app working offline. Your budget data is never cached here:
 // it lives encrypted in the app's own on-device storage.
-const VERSION = 'bt-v4';
+const VERSION = 'bt-v5';
 const SHELL = [
   './',
   'index.html',
+  'privacy.html',
   'app.css',
   'app.js',
   'config.js',
@@ -43,7 +44,9 @@ self.addEventListener('fetch', (e) => {
   const same = url.origin === self.location.origin;
   if (!same) return; // sync traffic always goes to the network
   const fresh =
-    same && (req.mode === 'navigate' || /\/(index\.html|app\.css|app\.js|config\.js)?$/.test(url.pathname));
+    same &&
+    (req.mode === 'navigate' ||
+      /\/(index\.html|privacy\.html|app\.css|app\.js|config\.js)?$/.test(url.pathname));
   if (fresh) {
     // Page, app code and config: newest when online (so updates arrive), cached copy when offline.
     e.respondWith(
