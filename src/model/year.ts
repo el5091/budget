@@ -7,10 +7,10 @@ import { records } from '../state/records.ts';
 import { netWorth } from './balances.ts';
 import { isSameShop, shopKey } from './bankMatch.ts';
 import { categoryInfo } from './buckets.ts';
-import { gainSinceBought, holdingGain, isListed, ownedHoldings } from './holdings.ts';
+import { gainSinceBought, isListed, ownedHoldings } from './holdings.ts';
 import { isExtra } from './moneyIn.ts';
 import { findSubcategory, subcategoryName } from './subcategories.ts';
-import type { Expense, IsoDate, IsoMonth } from './types.ts';
+import type { Category, Expense, IsoDate, IsoMonth } from './types.ts';
 
 /** Fewer entries than this make no story worth offering. */
 const FEWEST_ENTRIES = 10;
@@ -18,6 +18,7 @@ const OFFER_FROM = '12-26';
 const OFFER_TO = '01-31';
 const TOP_CATEGORIES = 5;
 const FEWEST_VISITS = 3;
+const LATEST_VISITS = 5;
 /** Days without spending say nothing about someone who just started. */
 const FEWEST_DAYS = 14;
 /** What shares are worth is only known for now, so later it no longer belongs to that year. */
@@ -64,23 +65,32 @@ export interface YearReview {
   to: IsoDate;
   isOver: boolean;
   entries: number;
+  /** Every entry, oldest first. */
+  log: { kind: Category | 'income'; amount: number }[];
   /** Take-home and all other money in. `other` is the part that is not pay. */
-  earned: { total: number; paychecks: number; other: number; tax: number };
+  earned: { total: number; paychecks: number; other: number; tax: number; months: MonthTotal[] };
   /** Needs and Wants, bills too, with refunds taken off. */
   spent: { total: number; perDay: number; months: MonthTotal[]; top: MonthTotal | null };
   categories: { name: string; amount: number }[];
   /** Where most purchases were made, bills aside. */
-  shop: { name: string; visits: number; amount: number } | null;
-  /** The largest single purchase that is no bill. */
-  biggest: { name: string; amount: number; date: IsoDate } | null;
-  /** Days without a purchase, the longest run of them, and the weekday with the most purchases (Sunday is 0). */
-  quiet: { days: number; longest: number; weekday: number | null } | null;
+  shop: { name: string; visits: number; amount: number; latest: { date: IsoDate; amount: number }[] } | null;
+  /** The largest single purchase that is no bill, and its part of all purchases. */
+  biggest: { name: string; amount: number; date: IsoDate; percent: number } | null;
+  /** Days without a purchase out of all, the longest run of them, and the weekday with the most purchases (Sunday is 0). */
+  quiet: {
+    days: number;
+    of: number;
+    longest: number;
+    run: { from: IsoDate; to: IsoDate };
+    weekday: number | null;
+    busy: IsoDate[];
+  } | null;
   /** Put into Savings and Investments. */
   saved: number;
   /** Before the first entry, then at the end of each month. */
   netWorth: { start: number; end: number; points: number[] };
-  /** What the shares gained since they were bought, as of today. */
-  stocks: { gain: number; paid: number; best: { symbol: string; gain: number; paid: number } } | null;
+  /** What the shares gained since they were bought, as of today, best first. */
+  stocks: { gain: number; paid: number; list: { symbol: string; gain: number; paid: number }[] } | null;
 }
 
 function monthsBetween(from: IsoDate, to: IsoDate) {
@@ -111,7 +121,11 @@ function favoriteShop(purchases: Expense[]): YearReview['shop'] {
   }
   // the shortest spelling has no store number in it
   const [name = ''] = top.list.map((e) => e.desc.trim()).sort((a, b) => a.length - b.length);
-  return { name, visits: top.list.length, amount: total(top.list) };
+  const latest = top.list
+    .map((e) => ({ date: e.date, amount: e.amt }))
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, LATEST_VISITS);
+  return { name, visits: top.list.length, amount: total(top.list), latest };
 }
 
 function quietDays(purchases: Expense[], from: IsoDate, to: IsoDate): YearReview['quiet'] {
@@ -121,25 +135,38 @@ function quietDays(purchases: Expense[], from: IsoDate, to: IsoDate): YearReview
   }
   const busy = new Set(purchases.map((e) => e.date));
   let longest = 0;
+  let last = from;
   let run = 0;
   for (let day = from; day <= to; day = addDays(day, 1)) {
     run = busy.has(day) ? 0 : run + 1;
-    longest = Math.max(longest, run);
+    if (run > longest) {
+      longest = run;
+      last = day;
+    }
   }
   const byWeekday = groupBy(purchases, (e) => String(parseDate(e.date).getDay()));
   const busiest = largest(byWeekday, ([, list]) => list.length);
-  return { days: length - busy.size, longest, weekday: busiest ? Number(busiest[0]) : null };
+  return {
+    days: length - busy.size,
+    of: length,
+    longest,
+    run: { from: addDays(last, 1 - longest), to: last },
+    weekday: busiest ? Number(busiest[0]) : null,
+    busy: [...busy].sort(),
+  };
 }
 
 function stocksNow(to: IsoDate): YearReview['stocks'] {
   const known = ownedHoldings().filter((h) => isListed(h) && h.cost != null && h.cost > 0);
-  const best = largest(known, (h) => (holdingGain(h) - (h.rg ?? 0)) / h.cost!);
-  if (!best || daysBetween(to, clock.today) > STOCKS_FOR_DAYS) {
+  if (!known.length || daysBetween(to, clock.today) > STOCKS_FOR_DAYS) {
     return null;
   }
+  const bySymbol = groupBy(known, (h) => h.sym).map(([symbol, list]) => {
+    const { gain, paid } = gainSinceBought(list);
+    return { symbol, gain, paid };
+  });
   const { gain, paid } = gainSinceBought(known);
-  const one = gainSinceBought([best]);
-  return { gain, paid, best: { symbol: best.sym, gain: one.gain, paid: one.paid } };
+  return { gain, paid, list: bySymbol.sort((a, b) => b.gain / b.paid - a.gain / a.paid) };
 }
 
 /** Null when nothing was logged that year. */
@@ -176,11 +203,26 @@ export function reviewYear(year: string): YearReview | null {
     to,
     isOver: lastDay < clock.today,
     entries: entries.length,
+    log: [
+      ...expenses.map((e) => ({ kind: e.cat, amount: Math.abs(e.amt), date: e.date })),
+      ...income.map((p) => ({ kind: 'income' as const, amount: p.net, date: p.date })),
+    ]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map(({ kind, amount }) => ({ kind, amount })),
     earned: {
       total: earned,
       paychecks: income.filter((p) => !isExtra(p)).length,
       other: roundCents(sumBy(income.filter(isExtra), (p) => p.net)),
       tax: roundCents(sumBy(income, (p) => p.tax)),
+      months: months.map((month) => ({
+        month,
+        amount: roundCents(
+          sumBy(
+            income.filter((p) => monthOf(p.date) === month),
+            (p) => p.net,
+          ),
+        ),
+      })),
     },
     spent: {
       total: spent,
@@ -197,10 +239,30 @@ export function reviewYear(year: string): YearReview | null {
       .sort((a, b) => b.amount - a.amount)
       .slice(0, TOP_CATEGORIES),
     shop: favoriteShop(purchases),
-    biggest: biggest && { name: biggest.desc, amount: biggest.amt, date: biggest.date },
+    biggest: biggest && {
+      name: biggest.desc,
+      amount: biggest.amt,
+      date: biggest.date,
+      percent: Math.round((biggest.amt / total(purchases)) * 100),
+    },
     quiet: quietDays(purchases, since, to),
     saved,
     netWorth: { start: roundCents(start), end: worth.at(-1)!, points: [roundCents(start), ...worth] },
     stocks: stocksNow(to),
   };
+}
+
+export type MoneyType = 'saver' | 'regular' | 'quiet' | 'bigBuy' | 'allRounder';
+/** A label for fun: the first that the year's numbers back up. */
+export function moneyType({ saved, earned, shop, quiet, biggest }: YearReview): MoneyType {
+  if (earned.total > 0 && saved / earned.total >= 0.2) {
+    return 'saver';
+  }
+  if (shop && shop.visits >= 10) {
+    return 'regular';
+  }
+  if (quiet && quiet.days / quiet.of >= 0.6) {
+    return 'quiet';
+  }
+  return biggest && biggest.percent >= 25 ? 'bigBuy' : 'allRounder';
 }

@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (2505 checks, see Testing)
+- [x] App complete and tested (2516 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off (it must be on before inviting anyone, README step 9), and new sign-ups are off (checked Dec 22, 2026). People join by invitation (README step 9); sign-ups stay off, and `inviteOnly` in `config.js` hides the form.
@@ -78,9 +78,11 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - Paychecks still to come this month count toward the plan here. When the size of one is not known, targets in percent are not judged.
 - **Weekly check-in** (`#wkc` on Overview, `#wk`; `src/model/week.ts`, `src/ui/weekly.ts`): looks back at the last full week, Sunday to Saturday. It is offered until done or skipped; `cfg/checkin` keeps `done` (that week's Saturday) and `off`.
   - Everyday spending leaves out entries with a `rec`, so a week with the rent in it can be compared with others.
-- **Year in review** (`#yrc` on Overview, `#yr`; `src/model/year.ts`, `src/ui/yearReview.ts`): full-screen slides, offered Dec 26 to Jan 31 with 10 or more entries; My account has every year. `cfg/year` keeps `seen`. A slide with nothing to say is left out.
+- **Year in review** (`#yrc` on Overview, `#yr`; `src/model/year.ts`, `src/ui/yearReview.ts`, pictures in `src/ui/yearArt.ts`): full-screen slides, offered Dec 26 to Jan 31 with 10 or more entries; My account has every year. `cfg/year` keeps `seen`. A slide with nothing to say is left out.
   - A purchase is no bill: neither a `rec` nor in a category that holds bills (`BILLS`), since imported rent has no `rec`.
   - Shares are shown since they were bought, not for the year: adding shares you already had moves their old gain into the day's snapshot.
+  - Every picture is drawn from the year's numbers, never decoration posing as data. Backgrounds stay deep and about equally dark, so quick tapping does not flash; bright colors are for the pictures.
+  - `moneyType` is the first rule that fits, and its slide always says why.
   - "Hide amounts" replaces every dollar amount, for showing someone the screen. New slides must use `amount()` or `about()`.
 - **KPIs:** net worth (assets − debts, with both shown under it when there are debts), take-home, spent, left to assign, saved+invested %.
 - **Log it** (dark panel, tabs):
@@ -275,7 +277,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `bills_test.py` (60): bills that vary: adding, asking, matching one already logged, undo, every width.
 - `alerts_test.js` (23): when an account or bucket is worth a warning.
 - `week_test.js` (20) / `weekly_test.py` (67): the week, the usual one, higher bills; the check-in and alerts on screen.
-- `year_test.js` (27) / `year_review_test.py` (61): a year added up by hand; every slide, hiding amounts, a year with huge amounts and long names, every size.
+- `year_test.js` (33) / `year_review_test.py` (66): a year added up by hand; every slide, hiding amounts, a year with huge amounts and long names, every size.
 - `recovery_test.js` (14) / `recovery_test.py` (71): the key's shape and typing mistakes; making, using, replacing and removing it across devices, a missing key record, backups.
 - `bank_income_test.js` (28) / `import_income_test.py` (40): what money in on a statement is, and that nothing counts twice across a savings, a checking and a card file.
 - `money_in_test.js` (20): what other money in raises and leaves alone; `money_in_test.py` (84): logged, repeating, varying, edited, made from an old refund, and transfers.

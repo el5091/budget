@@ -2,7 +2,7 @@
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 const { records } = await import('../src/state/records.ts');
 const { clock } = await import('../src/state/clock.ts');
-const { reviewYear, reviewableYears, yearToOffer } = await import('../src/model/year.ts');
+const { moneyType, reviewYear, reviewableYears, yearToOffer } = await import('../src/model/year.ts');
 let failed = 0;
 let count = 0;
 const eq = (name, got, want) => {
@@ -45,7 +45,16 @@ records.exp = [
 clock.today = '2026-11-30';
 const year = reviewYear('2026');
 eq('only that year, up to today', [year.since, year.to, year.entries, year.isOver], ['2026-10-01', '2026-11-30', 13, false]);
-eq('earned', year.earned, { total: 4100, paychecks: 2, other: 100, tax: 1000 });
+eq('earned', year.earned, {
+  total: 4100,
+  paychecks: 2,
+  other: 100,
+  tax: 1000,
+  months: [
+    { month: '2026-10', amount: 2000 },
+    { month: '2026-11', amount: 2100 },
+  ],
+});
 eq('spent on living, refunds taken off', year.spent.total, 2508);
 eq('a day', year.spent.perDay, 41.11);
 eq('months', year.spent.months, [
@@ -59,13 +68,43 @@ eq('categories', year.categories, [
   { name: 'Dining out', amount: 18 },
   { name: 'Wants', amount: 10 },
 ]);
-eq('the same shop however the bank writes it', year.shop, { name: 'Blue Cafe', visits: 3, amount: 18 });
-eq('biggest purchase is no bill', year.biggest, { name: 'Laptop', amount: 900, date: '2026-11-05' });
-eq('days without spending', year.quiet, { days: 56, longest: 23, weekday: 6 });
+eq('the same shop however the bank writes it', year.shop, {
+  name: 'Blue Cafe',
+  visits: 3,
+  amount: 18,
+  latest: [
+    { date: '2026-10-17', amount: 6 },
+    { date: '2026-10-10', amount: 7 },
+    { date: '2026-10-03', amount: 5 },
+  ],
+});
+eq('biggest purchase is no bill', year.biggest, { name: 'Laptop', amount: 900, date: '2026-11-05', percent: 97 });
+eq('days without spending', year.quiet, {
+  days: 56,
+  of: 61,
+  longest: 23,
+  run: { from: '2026-11-08', to: '2026-11-30' },
+  weekday: 6,
+  busy: ['2026-10-03', '2026-10-10', '2026-10-17', '2026-11-05', '2026-11-07'],
+});
 eq('set aside', year.saved, 300);
 eq('net worth', [year.netWorth.start, year.netWorth.end], [1849, 1849 + 4100 - 2508]);
 eq('net worth by month', year.netWorth.points, [1849, 1849 + 2000 - 818, 1849 + 4100 - 2508]);
 eq('no stocks', year.stocks, null);
+eq('everything in order, by what it was for', [year.log.length, year.log[0], year.log[1], year.log.at(-1)], [
+  13,
+  { kind: 'needs', amount: 800 },
+  { kind: 'income', amount: 2000 },
+  { kind: 'income', amount: 100 },
+]);
+
+// the money type: the first that fits
+const type = (change) => moneyType({ ...year, saved: 0, shop: null, quiet: null, biggest: null, ...change });
+eq('a saver', type({ saved: 820 }), 'saver');
+eq('not quite a saver', type({ saved: 700 }), 'allRounder');
+eq('a regular', type({ shop: { ...year.shop, visits: 10 } }), 'regular');
+eq('few purchases', type({ quiet: { ...year.quiet, days: 40 } }), 'quiet');
+eq('one big purchase', type({ biggest: { ...year.biggest, percent: 30 } }), 'bigBuy');
 
 const hold = (sym, sh, cost, more = {}) => ({ id: sym, sym, acct: 'x', sh, base: 0, off: 0, ...(cost ? { cost } : {}), ...more });
 records.hold = [hold('AAA', 1, 100), hold('BBB', 1, 50), hold('CCC', 1), hold('DDD', 0, 5), hold('EEE', 1, 1, { watch: true })];
@@ -73,7 +112,10 @@ records.mkt = [{ id: 'last', q: { AAA: { p: 110 }, BBB: { p: 80 }, CCC: { p: 999
 eq('stocks since they were bought, and the best one', reviewYear('2026').stocks, {
   gain: 40,
   paid: 150,
-  best: { symbol: 'BBB', gain: 30, paid: 50 },
+  list: [
+    { symbol: 'BBB', gain: 30, paid: 50 },
+    { symbol: 'AAA', gain: 10, paid: 100 },
+  ],
 });
 clock.today = '2027-03-01';
 eq('no stocks once that year is long over', reviewYear('2026').stocks, null);
