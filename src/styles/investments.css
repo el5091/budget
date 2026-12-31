@@ -348,3 +348,17 @@ button.hh[aria-pressed='true'] {
   position: static;
   clip-path: none;
 }
+.lk {
+  min-height: 32px;
+  margin-right: 12px;
+  padding: 0;
+  background: none;
+  color: var(--mute);
+  font-size: 14px;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lk:hover {
+  color: var(--ink);
+}

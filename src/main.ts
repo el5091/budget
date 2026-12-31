@@ -57,6 +57,7 @@ import { initTooltip } from './ui/tooltip.ts';
 import { initTour } from './ui/tour.ts';
 import { drawTrends, initTrends } from './ui/trends.ts';
 import { initUpcoming } from './ui/upcoming.ts';
+import { initWatchlists } from './ui/watchlists.ts';
 import { initWeekly } from './ui/weekly.ts';
 import { initYearReview } from './ui/yearReview.ts';
 
@@ -96,6 +97,7 @@ initWeekly();
 initYearReview();
 initSafeToSpend();
 initInvestments();
+initWatchlists();
 initAddForms();
 initAddMoneyIn();
 initAddTransfer();

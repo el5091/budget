@@ -118,6 +118,8 @@ export interface Holding extends Saved {
   /** The day it was added here, which is not when it was bought. */
   since?: IsoDate;
   watch?: boolean;
+  /** Id of the watchlist it is on; without one it is the first list. */
+  list?: string;
   /** Purchases whose day is known, oldest first. Together never more than `sh`; the rest has no date. */
   lots?: Lot[];
 }
@@ -210,6 +212,11 @@ export interface InvestSettings extends Saved {
   up?: boolean;
 }
 
+/** A list of stocks to follow, under a name of your own. */
+export interface Watchlist extends Saved {
+  name: string;
+}
+
 /** Your own words for sorting expenses into buckets. */
 export interface SortWords extends Saved {
   words: Partial<Record<Category, string[]>>;
@@ -254,6 +261,7 @@ export interface Records {
     | CheckIn
     | YearReviewSeen
     | InvestSettings
+    | Watchlist
     | Targets
     | SortWords
     | Subcategories

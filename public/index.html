@@ -430,8 +430,9 @@
                 </div>
               </div>
               <div class="ivo" id="iv-o">
-                <label>Sort by<select id="iv-so"></select></label>
+                <label id="iv-sl">Sort by<select id="iv-so"></select></label>
                 <button id="iv-up"></button>
+                <button id="iv-nl">New watchlist</button>
               </div>
               <div id="iv-l"></div>
               <p class="mute ivp">
@@ -829,6 +830,7 @@
             <option value="watch">Just watching</option>
           </select></label
         >
+        <label id="h-lw" hidden>List<select id="h-li"></select></label>
         <label class="hown">Shares<input id="h-sh" data-num="6" inputmode="decimal" placeholder="0" /></label>
         <label class="hown"
           >Paid per share (optional)<input id="h-cost" data-num="6" inputmode="decimal" placeholder="0.00"
@@ -1180,6 +1182,17 @@
         <p class="err" role="alert" id="bk-e"></p>
         <div class="row"><button class="pri" id="bk-r">Restore</button><button id="bk-c">Close</button></div>
       </div>
+    </dialog>
+    <dialog id="wl">
+      <form class="dg" id="wl-f" autocomplete="off">
+        <h2 id="wl-t"></h2>
+        <label>Name<input id="wl-n" enterkeyhint="done" placeholder="Chip makers" /></label>
+        <p class="err" role="alert" id="wl-e"></p>
+        <div class="row">
+          <button class="pri" id="wl-s"></button><button type="button" id="wl-x">Cancel</button
+          ><button type="button" id="wl-d">Delete list</button>
+        </div>
+      </form>
     </dialog>
     <dialog id="bi">
       <div class="dg">

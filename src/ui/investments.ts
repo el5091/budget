@@ -18,10 +18,13 @@ import {
 import { brandName } from '../model/stockNames.ts';
 import { STOCK_SORTS, inOrder, investSettings } from '../model/stockOrder.ts';
 import type { Holding, Quote, StockSort } from '../model/types.ts';
+import { MAIN_LIST, watchedIn, watchlists } from '../model/watchlists.ts';
 import { clock } from '../state/clock.ts';
 import { records, saveRecord } from '../state/records.ts';
 import { chartRange } from '../state/screen.ts';
 import { session } from '../state/session.ts';
+import { openForList } from './addStock.ts';
+import { openWatchlist } from './watchlists.ts';
 import { chartScale, clearChart, drawLineChart } from './chart.ts';
 
 const CHART = '#iv-c';
@@ -40,13 +43,15 @@ const isPresent = <T>(value: T | null): value is T => value !== null;
 export function drawInvestments() {
   const owned = ownedHoldings().filter((h) => h.sh > 0);
   const watched = records.hold.filter((h) => h.watch);
-  const hasAny = !!session.key && owned.length + watched.length > 0;
+  const hasLists = watchlists().length > 1;
+  const hasAny = !!session.key && (owned.length + watched.length > 0 || hasLists);
   $('#iv-e').hidden = hasAny;
   $('#iv-b').hidden = !hasAny;
   drawTotals(owned, watched);
   drawPriceStatus(hasAny);
   drawOrder(owned.length + watched.length > 1);
-  setHtml($('#iv-l'), hasAny ? groupsHtml(owned) + watchedHtml(watched) : '');
+  $('#iv-nl').hidden = !hasAny;
+  setHtml($('#iv-l'), hasAny ? groupsHtml(owned) + watchedHtml() : '');
   drawChart(hasAny && owned.length > 0);
 }
 
@@ -124,7 +129,9 @@ function sortBy(sort: StockSort) {
 }
 function drawOrder(isShown: boolean) {
   const { sort = 'worth', up } = investSettings();
-  $('#iv-o').hidden = !isShown;
+  for (const selector of ['#iv-sl', '#iv-up']) {
+    $(selector).hidden = !isShown;
+  }
   setHtml($('#iv-so'), STOCK_SORTS.map((s) => optionHtml(s.key, s.name)).join(''));
   $select('#iv-so').value = sort;
   const [low, high] =
@@ -187,24 +194,29 @@ function ownedRow(h: Holding, total: number) {
   const percent = total > 0 ? Math.round((value / total) * 100) : 0;
   return `<div class="hr" data-ed="hold:${esc(h.id)}">${nameHtml(h)} <div class="hq mute">${count}</div> <div class="hd1">${dayChange(quote, h.sh)}</div> <div class="hd2">${sinceBought}</div> <div class="hs"><span>${percent}%<span class="hl"> of your shares</span></span><progress max="100" value="${percent}" aria-hidden="true"></progress></div> <span class="num">${money(value)}</span></div>`;
 }
-function watchedHtml(watched: Holding[]) {
-  const rows = inOrder(watched, investSettings()).map((h) => {
-    const quote = quoteFor(h.sym);
-    return `<div class="hr w">${nameHtml(h)} <div class="hd1">${dayChange(quote)}</div> <span class="num">${quote ? money(quote.p) : '—'}</span> <button class="x" data-del="hold:${esc(h.id)}" aria-label="Stop watching ${esc(h.sym)}">×</button></div>`;
-  });
-  return rows.length
-    ? groupHtml(
-        'Watching',
-        'Not yours, just followed',
-        [
-          { text: dayColumn(watched), sort: 'day' },
-          { text: '' },
-          { text: '' },
-          { text: 'Price', sort: 'worth' },
-        ],
-        rows.join(''),
-      )
-    : '';
+function watchedRow(h: Holding) {
+  const quote = quoteFor(h.sym);
+  return `<div class="hr w">${nameHtml(h)} <div class="hd1">${dayChange(quote)}</div> <span class="num">${quote ? money(quote.p) : '—'}</span> <button class="x" data-del="hold:${esc(h.id)}" aria-label="Stop watching ${esc(h.sym)}">×</button></div>`;
+}
+/** One group a list. The first is left out while it is empty; the others were made on purpose. */
+function watchedHtml() {
+  return watchlists()
+    .map(({ id, name }) => ({ id, name, watched: inOrder(watchedIn(id), investSettings()) }))
+    .filter(({ id, watched }) => id !== MAIN_LIST || watched.length)
+    .map(({ id, name, watched }) => {
+      const columns: Column[] = watched.length
+        ? [
+            { text: dayColumn(watched), sort: 'day' },
+            { text: '' },
+            { text: '' },
+            { text: 'Price', sort: 'worth' },
+          ]
+        : [];
+      const actions = `<button class="lk" data-list="${esc(id)}" aria-label="Edit ${esc(name)}">Edit list</button> <button class="lk" data-list-add="${esc(id)}" aria-label="Add a stock to ${esc(name)}">Add stock</button>`;
+      const rows = watched.map(watchedRow).join('') || '<p class="hr mute">Nothing on this list yet.</p>';
+      return groupHtml(esc(name), actions, columns, rows);
+    })
+    .join('');
 }
 
 function drawChart(isShown: boolean) {
@@ -267,7 +279,14 @@ export function initInvestments() {
     }
   });
   $('#iv-up').addEventListener('click', () => sortBy(investSettings().sort ?? 'worth'));
+  $('#iv-nl').addEventListener('click', () => openWatchlist());
   $('#iv-l').addEventListener('click', (event) => {
+    const { list, listAdd } = closest(event, '[data-list],[data-list-add]')?.dataset ?? {};
+    if (list) {
+      openWatchlist(list);
+    } else if (listAdd) {
+      openForList(listAdd);
+    }
     const sort = closest(event, '[data-sort]')?.dataset.sort as StockSort | undefined;
     if (sort) {
       sortBy(sort);

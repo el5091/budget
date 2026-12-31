@@ -133,6 +133,7 @@ const READERS: Record<Collection, (value: unknown) => Fields> = {
     acct: optionalText,
     since: optionalDate,
     lots: listOf(readLot),
+    list: optionalText,
   }),
   goal: shape({ name: text, amt: number, acct: text, rank: number, by: optionalDate }),
   trade: shape({

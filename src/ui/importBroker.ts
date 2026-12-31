@@ -13,6 +13,7 @@ import { changeBetween, fitPosition, positionFrom, positionOf } from '../model/p
 import type { Change, Position } from '../model/positions.ts';
 import { readableName } from '../model/stockNames.ts';
 import type { Holding, IsoDate, Quotes, Trade } from '../model/types.ts';
+import { MAIN_LIST, watchedIn } from '../model/watchlists.ts';
 import { clock } from '../state/clock.ts';
 import { deleteRecords, records, saveRecords } from '../state/records.ts';
 import type { Entry } from '../state/records.ts';
@@ -217,7 +218,7 @@ async function importChosen() {
       .filter((t) => t.k === 'div' || !refused.has(t.sym))
       .map(({ name: _name, ...trade }): Trade => ({ ...trade, id: newId(), acct }));
     const added = new Set(holdings.map((h) => h.sym));
-    const watched = records.hold.filter((h) => h.watch && added.has(h.sym));
+    const watched = watchedIn(MAIN_LIST).filter((h) => added.has(h.sym));
     const changed = holdings
       .map((h) => records.hold.find((o) => o.id === h.id))
       .filter((h) => h !== undefined);

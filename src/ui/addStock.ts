@@ -7,20 +7,21 @@ import {
   saveQuotes,
   typedQuote,
 } from '../app/prices.ts';
-import { $, $$, $input, $select, esc, setHtml } from '../lib/dom.ts';
+import { $, $$, $input, $select, esc, optionHtml, setHtml } from '../lib/dom.ts';
 import { clearInputs, numberOf, onSubmit, textOf } from '../lib/forms.ts';
 import { changeHtml, formatShares, money, plural } from '../lib/format.ts';
 import { newId, roundCents, roundShares } from '../lib/numbers.ts';
 import { assetAccounts, balanceOf, findAccount } from '../model/balances.ts';
-import { isListed, listedSymbols, ownedHoldings, sharesValue } from '../model/holdings.ts';
+import { listedSymbols, ownedHoldings, sharesValue } from '../model/holdings.ts';
 import { lotsOf, withLots } from '../model/lots.ts';
 import type { Holding, Quote } from '../model/types.ts';
 import { TICKER_PATTERN } from '../model/validate.ts';
+import { MAIN_LIST, isWatchedIn, watchedIn, watchlists } from '../model/watchlists.ts';
 import { clock } from '../state/clock.ts';
 import { deleteRecord, records, saveRecord } from '../state/records.ts';
 import { session } from '../state/session.ts';
 import { fillAccountSelect } from './accounts.ts';
-import { closeAddDialog, isAddOpen, showAddError } from './addDialog.ts';
+import { closeAddDialog, isAddOpen, openAddDialog, showAddError } from './addDialog.ts';
 import { dayChange } from './investments.ts';
 import { onLockScreen } from './lockScreen.ts';
 import { initStockSearch, knownName } from './stockSearch.ts';
@@ -29,13 +30,25 @@ import { toast } from './toast.ts';
 export function drawStockForm() {
   const suggested = records.acct.find((a) => a.type === 'invest')?.id;
   fillAccountSelect($select('#h-acct'), assetAccounts(), { empty: 'Not tracked', suggested });
+  const chosen = $select('#h-li').value;
+  const lists = watchlists();
+  setHtml($('#h-li'), lists.map((l) => optionHtml(l.id, l.name)).join(''));
+  $select('#h-li').value = lists.some((l) => l.id === chosen) ? chosen : MAIN_LIST;
   updateFields();
+}
+/** Opens the form ready to follow a stock on this list. */
+export function openForList(listId: string) {
+  $select('#h-kind').value = 'watch';
+  $select('#h-li').value = listId;
+  updateFields();
+  openAddDialog('hold');
 }
 function updateFields() {
   const isWatching = $select('#h-kind').value === 'watch';
   for (const element of $$('.hown')) {
     element.hidden = isWatching;
   }
+  $('#h-lw').hidden = !isWatching;
   $('#h-inw').hidden = isWatching || !$select('#h-acct').value;
 }
 
@@ -83,6 +96,7 @@ interface NewStock {
   shares: number;
   costPerShare: number;
   accountId: string;
+  listId: string;
   /** The day they were bought, if given. */
   bought: string;
   /** The account's typed-in balance, or its cash, already covers these shares. */
@@ -95,9 +109,10 @@ const readForm = (): NewStock => ({
   costPerShare: numberOf('#h-cost'),
   accountId: $select('#h-acct').value,
   bought: $input('#h-on').value,
+  listId: $select('#h-li').value || MAIN_LIST,
   isInBalance: $input('#h-in').checked,
 });
-function problemWith({ symbol, isWatching, shares, bought }: NewStock) {
+function problemWith({ symbol, isWatching, shares, bought, listId }: NewStock) {
   if (!TICKER_PATTERN.test(symbol)) {
     return 'Choose a stock from the list, or type its ticker, like AAPL.';
   }
@@ -107,7 +122,8 @@ function problemWith({ symbol, isWatching, shares, bought }: NewStock) {
   if (!isWatching && bought > clock.today) {
     return 'The day you bought it cannot be in the future.';
   }
-  if (isWatching && records.hold.some((h) => h.sym === symbol && isListed(h))) {
+  const isOwned = listId === MAIN_LIST && ownedHoldings().some((h) => h.sym === symbol && h.sh > 0);
+  if (isWatching && (isOwned || isWatchedIn(symbol, listId))) {
     return `${symbol} is already on your list.`;
   }
   const symbols = listedSymbols();
@@ -131,7 +147,8 @@ async function lookUp(symbol: string): Promise<{ quote: Quote } | { problem: str
 function buildHolding(stock: NewStock, price: number, existing: Holding | undefined): Holding {
   const { symbol, shares, costPerShare, accountId } = stock;
   if (stock.isWatching) {
-    return { id: newId(), sym: symbol, watch: true, sh: 0 };
+    const list = stock.listId === MAIN_LIST ? {} : { list: stock.listId };
+    return { id: newId(), sym: symbol, watch: true, sh: 0, ...list };
   }
   const value = roundCents(shares * price);
   const account = findAccount(accountId);
@@ -193,7 +210,7 @@ async function addStock() {
   const name = knownName(symbol);
   const holding = { ...buildHolding(stock, quote.p, existing), ...(name ? { name } : {}) };
   await saveRecord('hold', holding);
-  const watched = records.hold.find((h) => h.watch && h.sym === symbol);
+  const watched = watchedIn(MAIN_LIST).find((h) => h.sym === symbol);
   if (!isWatching && watched) {
     deleteRecord('hold', watched.id);
   }
