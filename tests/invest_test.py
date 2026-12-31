@@ -40,10 +40,10 @@ try:
     p.click('[data-go=invest]');W(300);ck('tab opens',J("!document.querySelector('[data-v=invest]').hidden"),True);ck('no holdings, no lookups',asked(),0)
     # adding
     add('appl!','10');ck('bad symbol refused',V('#add-e')!='',True);add('AAPL','0');ck('shares needed',V('#add-e')!='',True)
-    post('/setquotes',{'fail':'net'});add('AAPL','10','150');ck('before setup, says so (browsers hide the missing function)','not set up' in V('#add-e'),True);quotes('2026-12-21',AAPL=(200,190),GOOG=(150,155),VTI=(300,300))
-    add('aapl','10','150');ck('already-counted shares leave the balance alone',card('Fidelity'),'$10,000.00');ck('row',row('AAPL'),'AAPL 10 shares · $200.00 $2,000.00 +$100.00 (+5.3%) today +$500.00 (+33.3%) since you bought')
+    post('/setquotes',{'fail':'net'});add('MSFT','10','150');ck('before setup, says so (browsers hide the missing function)','not set up' in V('#add-e'),True);quotes('2026-12-21',AAPL=(200,190),GOOG=(150,155),VTI=(300,300))
+    add('aapl','10','150');ck('already-counted shares leave the balance alone',card('Fidelity'),'$10,000.00');ck('row',row('AAPL'),'AAPL Apple 10 shares · $200.00 +$100.00 (+5.3%) today +$500.00 (+33.3%) in all 100% of your shares $2,000.00')
     edit('AAPL',sh='5');ck('same-day fix of the count leaves the balance',[card('Fidelity'),'$500' not in row('AAPL')],['$10,000.00',True]);T('#undo');W(600)
-    add('GOOG','4',counted=False);ck('new money raises the balance',card('Fidelity'),'$10,600.00');ck('no cost, no made-up gain','since you bought' in row('GOOG'),False);ck('down day','−$20.00 (−3.2%) today' in row('GOOG'),True)
+    add('GOOG','4',counted=False);ck('new money raises the balance',card('Fidelity'),'$10,600.00');ck('no cost, no made-up gain',['in all' in row('GOOG'),'Add what you paid' in row('GOOG')],[False,True]);ck('down day','−$20.00 (−3.2%) today' in row('GOOG'),True)
     ck('cash and shares named','Cash $8,000.00' in V('#iv-l') and 'Shares $2,600.00' in V('#iv-l'),True);ck('totals',[V('#iv-v'),V('#iv-d')],['$2,600.00','+$80.00 (+3.2%) today'])
     T('#nv-add');T('.tabs button[data-t=hold]');p.select_option('#h-acct',label='Not tracked');ck('balance question only with an account',p.is_visible('#h-in'),False)
     add('NOPE','1');ck('unknown symbol explained','NOPE' in V('#add-e'),True);ck('and offers typing a price',p.is_visible('#h-px'),True);add('NOPE','2',counted=False,price='50');ck('typed price works',card('Fidelity'),'$10,700.00')
@@ -54,10 +54,10 @@ try:
     ck('typed price kept when the service has none','$50.00' in row('NOPE'),True);ck('unknown one is pointed out','NOPE' in V('#iv-m'),True)
     ck('net worth follows',V('#k-nw'),'$11,840');ck('watched change','+1.0%' in row('VTI'),True);ck('gain over the week',V('#iv-g'),'+$140.00 this week');ck('line has both days',J("document.querySelectorAll('#iv-c circle').length"),2)
     # buy more, sell, fix
-    add('AAPL','5','210');ck('buying from cash keeps the balance',card('Fidelity'),'$10,840.00');ck('average cost',row('AAPL').startswith('AAPL 15 shares · $210.00 $3,150.00') and '+$600.00 (+23.5%) since' in row('AAPL'),True)
+    add('AAPL','5','210');ck('buying from cash keeps the balance',card('Fidelity'),'$10,840.00');ck('average cost',row('AAPL').startswith('AAPL Apple 15 shares · $210.00') and row('AAPL').endswith('$3,150.00') and '+$600.00 (+23.5%) in all' in row('AAPL'),True)
     edit('AAPL',sell='20',sellp='210');ck('cannot sell more than you have',V('#ed-e')!='',True);T('#ed-c')
-    edit('AAPL',sell='5',sellp='220');ck('sale money becomes cash',card('Fidelity'),'$10,890.00');ck('shares left',row('AAPL').startswith('AAPL 10 shares'),True)
-    edit('AAPL',sh='11');ck('later change (dividend, split) raises the balance, not the cost',[card('Fidelity'),'+$610.00' in row('AAPL')],['$11,100.00',True]);T('#undo');W(600);ck('undo',row('AAPL').startswith('AAPL 10 shares'),True)
+    edit('AAPL',sell='5',sellp='220');ck('sale money becomes cash',card('Fidelity'),'$10,890.00');ck('shares left',row('AAPL').startswith('AAPL Apple 10 shares'),True)
+    edit('AAPL',sh='11');ck('later change (dividend, split) raises the balance, not the cost',[card('Fidelity'),'+$610.00' in row('AAPL')],['$11,100.00',True]);T('#undo');W(600);ck('undo',row('AAPL').startswith('AAPL Apple 10 shares'),True)
     edit('GOOG',sell='4',sellp='160');ck('sold out: gone from the list, money kept',[row('GOOG'),card('Fidelity')],[None,'$10,890.00'])
     # last trading day, failures, past months
     quotes('2026-12-24',AAPL=(215,210),VTI=(303,300));on('2026-12-26');ck('weekend says which day',' Dec 24' in row('AAPL') and 'today' not in row('AAPL'),True);ck('balance',card('Fidelity'),'$10,940.00')

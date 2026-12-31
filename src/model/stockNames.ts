@@ -48,6 +48,12 @@ export function brandMatches(typed: string): StockName[] {
   );
 }
 
+const BRAND_NAMES = new Map(BRANDS.flatMap(([, ...stocks]) => stocks));
+export const brandName = (symbol: string) => BRAND_NAMES.get(symbol);
+/** The name in a search's answer that belongs to exactly this ticker. */
+export const nameIn = (found: unknown, symbol: string) =>
+  mergeStocks(symbol, [], found).find((stock) => stock.s === symbol)?.n;
+
 const KEEP_CAPITALS = /^(etf|etn|reit|adr|usa|us|llc|plc|lp|nv|sa|ag|ii|iii|iv|spdr|s&p)$/i;
 /** Exchanges write names in capitals. */
 export const readableName = (name: string) =>

@@ -1,6 +1,6 @@
 /* The pieces shared by the charts: axis, sizes, and the line chart. */
 import { $, esc } from '../lib/dom.ts';
-import { moneyCompact } from '../lib/format.ts';
+import { moneyScale } from '../lib/format.ts';
 
 const TOP = 20;
 const BOTTOM = 24;
@@ -36,13 +36,15 @@ export function openChart(selector: string, { height, left }: { height: number; 
     label: (x: number, text: string, anchor = 'middle') =>
       `<text x="${x}" y="${height - 4}" text-anchor="${anchor}" class="ax">${esc(text)}</text>`,
     draw(scale: Scale, body: string) {
-      const lines: string[] = [];
+      const values: number[] = [];
       for (let value = scale.low; value <= scale.high + scale.step / 1e6; value += scale.step) {
-        const y = this.y(value, scale);
-        lines.push(
-          `<line x1="${left}" x2="${width}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${left - 8}" y="${y + 4}" text-anchor="end" class="ax">${moneyCompact(value)}</text>`,
-        );
+        values.push(value);
       }
+      const amounts = moneyScale(values);
+      const lines = values.map((value, i) => {
+        const y = this.y(value, scale);
+        return `<line x1="${left}" x2="${width}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${left - 8}" y="${y + 4}" text-anchor="end" class="ax">${amounts[i]}</text>`;
+      });
       svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
       svg.style.height = `${height}px`;
       svg.innerHTML = lines.join('') + body;
@@ -67,9 +69,9 @@ export interface LinePoint {
 export function drawLineChart(
   selector: string,
   points: LinePoint[],
-  options: { height: number; left: number; scale: Scale; lastValue?: string },
+  options: { height: number; left: number; scale: Scale; lastValue?: string; color?: string },
 ) {
-  const { left, scale, lastValue } = options;
+  const { left, scale, lastValue, color = 'var(--v)' } = options;
   const chart = openChart(selector, options);
   const placed = points.map((p, i) => ({
     ...p,
@@ -84,7 +86,7 @@ export function drawLineChart(
     .filter((p) => !p.noDot)
     .map((p) => {
       const tip = p.tip ? ` data-tip="${esc(p.tip)}"` : '';
-      return `<circle cx="${p.x}" cy="${p.y}" r="${p.isLast ? DOT.last : DOT.normal}" fill="var(${p.isLast ? '--v' : '--bg'})" stroke="var(--v)" stroke-width="2"${tip}/>`;
+      return `<circle cx="${p.x}" cy="${p.y}" r="${p.isLast ? DOT.last : DOT.normal}" fill="${p.isLast ? color : 'var(--bg)'}" stroke="${color}" stroke-width="2"${tip}/>`;
     });
   const labels = placed.filter((p) => p.label).map((p) => chart.label(p.x, p.label!, p.anchor));
   const callout = lastValue
@@ -92,8 +94,8 @@ export function drawLineChart(
     : '';
   chart.draw(
     scale,
-    `<polygon points="${first.x},${chart.baseline} ${line} ${last.x},${chart.baseline}" fill="var(--v)" opacity=".12"/>
-     <polyline points="${line}" fill="none" stroke="var(--v)" stroke-width="3" stroke-linejoin="round"/>
+    `<polygon points="${first.x},${chart.baseline} ${line} ${last.x},${chart.baseline}" fill="${color}" opacity=".12"/>
+     <polyline points="${line}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round"/>
      ${dots.join('')}${labels.join('')}${callout}`,
   );
 }

@@ -122,6 +122,7 @@ const READERS: Record<Collection, (value: unknown) => Fields> = {
   rec: (value) => (object(value).kind === 'pay' ? readRepeatingPaycheck : readRepeatingExpense)(value),
   hold: shape({
     sym: ticker,
+    name: optionalText,
     sh: number,
     cost: optionalNumber,
     base: optionalNumber,

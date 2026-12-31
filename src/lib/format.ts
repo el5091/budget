@@ -14,6 +14,11 @@ const write = (format: Intl.NumberFormat, n: number) => format.format(n || 0).re
 export const money = (n: number) => write(exact, n);
 export const moneyWhole = (n: number) => write(whole, Math.sign(n || 0) * Math.round(Math.abs(n || 0)));
 export const moneyCompact = (n: number) => write(compact, n);
+/** Amounts for a scale: short, unless that would write two of them the same. */
+export function moneyScale(values: number[]) {
+  const short = values.map(moneyCompact);
+  return new Set(short).size === short.length ? short : values.map(moneyWhole);
+}
 export const signedMoney = (n: number) => (n < 0 ? MINUS : '+') + money(Math.abs(n));
 export const formatShares = (n: number) => String(Number(n.toFixed(6)));
 /** What an expense cost, or with a plus what a refund gave back. */

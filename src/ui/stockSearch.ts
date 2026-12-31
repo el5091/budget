@@ -1,7 +1,13 @@
 /* Suggestions in the stock box: type a company or a ticker, choose from the list. */
 import { withTimeout } from '../lib/async.ts';
 import { $, $input, esc, setHtml } from '../lib/dom.ts';
-import { brandMatches, isWorthSearching, mergeStocks, stillMatching } from '../model/stockNames.ts';
+import {
+  brandMatches,
+  brandName,
+  isWorthSearching,
+  mergeStocks,
+  stillMatching,
+} from '../model/stockNames.ts';
 import type { StockName } from '../model/stockNames.ts';
 import { session } from '../state/session.ts';
 import { onLockScreen } from './lockScreen.ts';
@@ -13,8 +19,13 @@ const SEARCH_TIMEOUT_MS = 8000;
 let shown: StockName[] = [];
 let timer: ReturnType<typeof setTimeout> | undefined;
 
+/** Names seen so far, to save with the stock. */
+const names = new Map<string, string>();
+export const knownName = (symbol: string) => names.get(symbol) ?? brandName(symbol);
+
 function offer(stocks: StockName[]) {
   shown = stocks;
+  stocks.forEach(({ s, n }) => names.set(s, n));
   setHtml($('#h-list'), stocks.map(({ s, n }) => `<option value="${esc(s)}">${esc(n)}</option>`).join(''));
 }
 
@@ -50,6 +61,7 @@ export function initStockSearch() {
   onLockScreen(() => {
     clearTimeout(timer);
     offer([]);
+    names.clear();
     $input('#h-sym').value = '';
   });
 }

@@ -106,6 +106,8 @@ export type Repeating = RepeatingPaycheck | RepeatingExpense;
 /** Shares you own, or a stock you only watch. See holdings.ts for how the numbers fit together. */
 export interface Holding extends Saved {
   sym: string;
+  /** The company's name, once known. */
+  name?: string;
   acct?: string;
   sh: number;
   cost?: number;

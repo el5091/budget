@@ -7,8 +7,9 @@ import {
   saveQuotes,
   typedQuote,
 } from '../app/prices.ts';
-import { $, $$, $input, $select } from '../lib/dom.ts';
+import { $, $$, $input, $select, esc, setHtml } from '../lib/dom.ts';
 import { clearInputs, numberOf, onSubmit, textOf } from '../lib/forms.ts';
+import { changeHtml, formatShares, money, plural } from '../lib/format.ts';
 import { newId, roundCents, roundShares } from '../lib/numbers.ts';
 import { assetAccounts, balanceOf, findAccount } from '../model/balances.ts';
 import { isListed, listedSymbols, ownedHoldings, sharesValue } from '../model/holdings.ts';
@@ -19,7 +20,9 @@ import { deleteRecord, records, saveRecord } from '../state/records.ts';
 import { session } from '../state/session.ts';
 import { fillAccountSelect } from './accounts.ts';
 import { closeAddDialog, isAddOpen, showAddError } from './addDialog.ts';
-import { initStockSearch } from './stockSearch.ts';
+import { dayChange } from './investments.ts';
+import { onLockScreen } from './lockScreen.ts';
+import { initStockSearch, knownName } from './stockSearch.ts';
 import { toast } from './toast.ts';
 
 export function drawStockForm() {
@@ -33,6 +36,44 @@ function updateFields() {
     element.hidden = isWatching;
   }
   $('#h-inw').hidden = isWatching || !$select('#h-acct').value;
+}
+
+/** The price of the stock in the box, shown before anything is saved. */
+let preview: { symbol: string; quote: Quote; at: number } | null = null;
+const PREVIEW_LIFE_MS = 5 * 60_000;
+const previewOf = (symbol: string) =>
+  preview?.symbol === symbol && Date.now() - preview.at < PREVIEW_LIFE_MS ? preview.quote : null;
+
+async function loadPreview() {
+  const { symbol } = readForm();
+  if (!TICKER_PATTERN.test(symbol) || previewOf(symbol) || !navigator.onLine) {
+    return;
+  }
+  const result = await lookUp(symbol);
+  if (session.key && readForm().symbol === symbol && 'quote' in result) {
+    preview = { symbol, quote: result.quote, at: Date.now() };
+    drawPreview();
+  }
+}
+function drawPreview() {
+  const { symbol, isWatching, shares, costPerShare } = readForm();
+  const quote = previewOf(symbol);
+  $('#h-sum').hidden = !quote;
+  if (!quote) {
+    return setHtml($('#h-sum'), '');
+  }
+  const name = knownName(symbol);
+  const worth = roundCents(shares * quote.p);
+  const paid = shares * costPerShare;
+  const gain = paid > 0 ? `, ${changeHtml(worth - paid, paid)} since you bought` : '';
+  const total =
+    !isWatching && shares > 0
+      ? ` <p>${formatShares(shares)} ${plural(shares, 'share is', 'shares are')} worth <b>${money(worth)}</b>${gain}</p>`
+      : '';
+  setHtml(
+    $('#h-sum'),
+    `<div><b>${esc(symbol)}</b>${name ? ` <span>${esc(name)}</span>` : ''}</div> <div><b>${money(quote.p)}</b> ${dayChange(quote)}</div>${total}`,
+  );
 }
 
 interface NewStock {
@@ -117,8 +158,8 @@ async function addStock() {
   if (problem) {
     return showAddError(problem);
   }
-  let quote = typedQuote(typedPrice);
-  if (!(typedPrice > 0)) {
+  let quote = typedPrice > 0 ? typedQuote(typedPrice) : previewOf(symbol);
+  if (!quote) {
     isLookingUp = true;
     showAddError('Looking up the price…');
     const result = await lookUp(symbol);
@@ -138,7 +179,8 @@ async function addStock() {
   const existing = isWatching
     ? undefined
     : ownedHoldings().find((h) => h.sym === symbol && h.acct === accountId && h.sh > 0);
-  const holding = buildHolding(stock, quote.p, existing);
+  const name = knownName(symbol);
+  const holding = { ...buildHolding(stock, quote.p, existing), ...(name ? { name } : {}) };
   await saveRecord('hold', holding);
   const watched = records.hold.find((h) => h.watch && h.sym === symbol);
   if (!isWatching && watched) {
@@ -148,6 +190,7 @@ async function addStock() {
   closeAddDialog();
   clearInputs('#h-sym', '#h-sh', '#h-cost', '#h-px');
   $('#h-pxw').hidden = true;
+  drawPreview();
   toast(isWatching ? `Watching ${symbol}` : `${symbol} added`, () =>
     existing ? saveRecord('hold', existing) : deleteRecord('hold', holding.id),
   );
@@ -162,5 +205,13 @@ export function initAddStock() {
     showAddError('');
   });
   initStockSearch();
+  for (const type of ['input', 'change']) {
+    $('#f-hold').addEventListener(type, drawPreview);
+  }
+  $('#h-sym').addEventListener('change', () => void loadPreview());
+  onLockScreen(() => {
+    preview = null;
+    drawPreview();
+  });
   onSubmit('#f-hold', addStock, showAddError);
 }

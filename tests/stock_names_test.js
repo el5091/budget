@@ -1,5 +1,5 @@
 // Suggestions while adding a stock: brand names, merging with the server's answer, readable names.
-import { brandMatches, mergeStocks, readableName, stillMatching } from '../src/model/stockNames.ts';
+import { brandMatches, brandName, nameIn, mergeStocks, readableName, stillMatching } from '../src/model/stockNames.ts';
 
 let count = 0;
 let failed = 0;
@@ -37,6 +37,8 @@ eq('no more than eight', mergeStocks('a', [], Array.from({ length: 20 }, (_, i) 
 eq('odd answers are dropped', mergeStocks('a', [], [{ s: '<b>', n: 'X' }, { s: 'OK', n: 5 }, null, { s: 'A' }]), []);
 eq('not a list', mergeStocks('a', [], 'x'), []);
 eq('kept while they still fit', stillMatching('hosp', found).map((s) => s.s), ['APLE']);
+eq('name of one ticker', [nameIn(found, 'AAPL'), nameIn(found, 'AAP'), nameIn(null, 'X')], ['Apple Inc', undefined, undefined]);
+eq('name of a brand', [brandName('GOOG'), brandName('ZZZZ')], ['Alphabet (Google), class C', undefined]);
 eq('capitals become names', readableName('ALPHABET INC-CL A'), 'Alphabet Inc-Cl A');
 eq('short ones stay', readableName('VANGUARD S&P 500 ETF'), 'Vanguard S&P 500 ETF');
 eq('mixed case is left alone', readableName('iShares Core'), 'iShares Core');

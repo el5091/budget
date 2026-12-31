@@ -378,26 +378,48 @@
               </p>
             </div>
             <div id="iv-b" hidden>
-              <p class="mute">Your shares are worth</p>
-              <p class="num" id="iv-v"></p>
-              <p id="iv-d"></p>
+              <div class="ivf">
+                <p class="mute" id="iv-t"></p>
+                <button type="button" id="iv-r">Refresh prices</button>
+              </div>
               <p id="iv-m" role="status"></p>
-              <div id="iv-cw" hidden>
-                <div class="hd">
-                  <p id="iv-g"></p>
-                  <div class="rng" id="iv-rng" role="group" aria-label="Range">
-                    <button data-iv="7" aria-pressed="true">Week</button
-                    ><button data-iv="30" aria-pressed="false">Month</button
-                    ><button data-iv="365" aria-pressed="false">Year</button>
-                  </div>
+              <div class="ivh">
+                <div id="iv-s">
+                  <p class="mute">Your shares are worth</p>
+                  <p class="num" id="iv-v"></p>
+                  <p id="iv-d"></p>
+                  <dl class="ivs">
+                    <div>
+                      <dt>Since you bought</dt>
+                      <dd id="iv-p"></dd>
+                    </div>
+                    <div>
+                      <dt>What you paid</dt>
+                      <dd id="iv-pd"></dd>
+                      <dd id="iv-pn"></dd>
+                    </div>
+                    <div>
+                      <dt>Cash in the same accounts</dt>
+                      <dd id="iv-ca"></dd>
+                    </div>
+                  </dl>
                 </div>
-                <svg id="iv-c" role="img" aria-label="Value of your shares over time"></svg>
+                <div id="iv-cw" hidden>
+                  <div class="hd">
+                    <p id="iv-g"></p>
+                    <div class="rng" id="iv-rng" role="group" aria-label="Range">
+                      <button data-iv="7" aria-pressed="true">Week</button
+                      ><button data-iv="30" aria-pressed="false">Month</button
+                      ><button data-iv="365" aria-pressed="false">Year</button>
+                    </div>
+                  </div>
+                  <svg id="iv-c" role="img" aria-label="Value of your shares over time"></svg>
+                </div>
               </div>
               <div id="iv-l"></div>
-              <div class="ivf">
-                <button type="button" id="iv-r">Refresh prices</button>
-                <p class="mute" id="iv-t"></p>
-              </div>
+              <p class="mute ivp">
+                Only tickers and what you type to find a stock are looked up, never your shares or balances.
+              </p>
             </div>
           </div>
         </section>
@@ -764,7 +786,7 @@
         <div class="acts"><button class="pri" type="submit">Add IOU</button></div>
       </form>
       <form class="frm" id="f-hold" autocomplete="off">
-        <label
+        <label class="wide"
           >Company or ticker<input
             id="h-sym"
             data-list="h-list"
@@ -791,6 +813,7 @@
         <label id="h-pxw" hidden
           >Price now<input id="h-px" data-num="6" inputmode="decimal" placeholder="0.00"
         /></label>
+        <div id="h-sum" role="status" hidden></div>
         <label class="ck full" id="h-inw"
           ><input type="checkbox" id="h-in" checked />Already part of that account's balance, or bought with
           its cash</label

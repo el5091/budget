@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (2380 checks, see Testing)
+- [x] App complete and tested (2417 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off (it must be on before inviting anyone, README step 9), and new sign-ups are off (checked Dec 22, 2026). People join by invitation (README step 9); sign-ups stay off, and `inviteOnly` in `config.js` hides the form.
@@ -128,6 +128,9 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - Selling is part of the edit window (`editHolding`). A new share count is a typing fix on the day it was added, and real (dividends, split) after that.
   - Prices: `remote.prices()` → Supabase function `prices` → Finnhub. At most every 15 minutes, only while unlocked and visible. A typed price works when there is none.
   - Finding a stock (`stockSearch.ts`, `model/stockNames.ts`): `remote.findStocks()` asks the same function with `{search}`, after a pause in typing. `BRANDS` covers names a company search misses (Google is Alphabet). Without an answer there are just no suggestions; a ticker can always be typed. A deployed function from before this answers 400.
+  - `hold.name` is the company's name, saved when picked from the list; `findMissingNames` (`src/app/stockNames.ts`) looks up the rest by ticker after a price refresh.
+  - The add form fetches the price once a stock is chosen (`preview` in `addStock.ts`) and reuses it when saving.
+  - Totals: `gainSinceBought` counts only stocks whose price paid is known, and the page names the others. Above 760px the rows are columns with headings; below, each amount carries its own label (`.hl`).
 - **Import from bank** (`#im`, `src/ui/importBank.ts`): reads a CSV on the device, shows every line for review, saves only what is ticked.
   - `readBankFile` finds the columns by name (or by their contents) and works out which sign means spending; "Swap them" is the way out if that is wrong. Refunds (`refundChance`): what says so, or a shop you know crediting a card, starts ticked; other card credits and shops you know start unticked.
   - Other money in (`bankIncome.ts`): a paycheck, money in, or a move from another account, each changeable in its row. A move without a known source starts unticked. A payment on a card's own file is a move from checking.
@@ -280,7 +283,8 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `sessions_test.py` (20): two people in one browser, a device signed out from elsewhere, lost answers, interrupted steps, entries that are too long.
 - `supabase_test.py` (11): what the real library sends to Supabase for all of that.
 - `prices_test.js` (36): the Supabase price and search function, run in Node with stand-ins.
-- `stock_names_test.js` (17) / `stock_search_test.py` (15): brand names and merging; suggestions by keyboard and mouse, failures, lock, sizes.
+- `stock_names_test.js` (19) / `stock_search_test.py` (15): brand names and merging; suggestions by keyboard and mouse, failures, lock, sizes.
+- `invest_page_test.py` (35): the page's totals, names and columns, the price in the form, the chart's scale, sizes in light and dark.
 - `layout_test.py` (25): Owed to me, account bars and small-phone forms do not overlap or get crushed.
 
 The mock server stands in for Supabase. The real Supabase calls were checked separately by recording supabase-js requests: `POST /rest/v1/records?on_conflict=user_id,coll,id` with `Prefer: resolution=merge-duplicates`, and `GET ...&order=updated_at.asc&limit=1000&updated_at=gte.…`, both sending the user's JWT. **The first real run against Edwin's Supabase project is the one untested piece.**

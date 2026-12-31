@@ -37,6 +37,16 @@ export function holdingValue(h: Holding) {
 }
 const paidFor = (h: Holding) => h.cost ?? h.base ?? 0;
 export const holdingGain = (h: Holding) => holdingValue(h) - paidFor(h) + (h.rg ?? 0);
+/** What the shares gained since they were bought, for those whose price paid is known. */
+export function gainSinceBought(holdings: Holding[]) {
+  const known = holdings.filter((h) => h.cost != null);
+  const paid = sumBy(known, (h) => h.cost!);
+  return {
+    paid,
+    gain: sumBy(known, holdingValue) - paid,
+    unknown: holdings.filter((h) => h.cost == null).map((h) => h.sym),
+  };
+}
 /** How far the market moved this holding away from the balance that was typed in. */
 export const holdingDrift = (h: Holding) => holdingValue(h) - (h.off ?? 0);
 

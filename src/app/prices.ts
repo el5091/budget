@@ -17,6 +17,7 @@ import { clock } from '../state/clock.ts';
 import { isLoaded, saveRecord } from '../state/records.ts';
 import { session } from '../state/session.ts';
 import type { PriceError } from '../sync/remote.ts';
+import { findMissingNames } from './stockNames.ts';
 
 /** Keep in step with MAX_SYMBOLS in supabase/functions/prices/index.ts. */
 export const MAX_SYMBOLS = 30;
@@ -109,6 +110,7 @@ export async function refreshPrices({ force = false } = {}) {
     priceStatus.error = '';
     priceStatus.notFound = symbols.filter((s) => !quotes[s]);
     await saveQuotes(quotes, Date.now());
+    void findMissingNames();
   } catch (error) {
     priceStatus.error = PRICE_ERRORS[priceErrorCode(error)].text;
   } finally {

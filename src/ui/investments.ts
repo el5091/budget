@@ -1,18 +1,21 @@
 import { onPriceStatus, priceStatus, refreshPrices } from '../app/prices.ts';
 import { DAY_MS, addDays, parseDate, shortDate, toIsoDate } from '../lib/dates.ts';
-import { $, $$, $button, esc, pressOnly } from '../lib/dom.ts';
+import { $, $$, $button, esc, pressOnly, setHtml } from '../lib/dom.ts';
 import { changeHtml, formatShares, money, plural } from '../lib/format.ts';
 import { groupBy, sumBy } from '../lib/numbers.ts';
 import { balanceOf, findAccount } from '../model/balances.ts';
 import {
   dailySnapshots,
+  gainSinceBought,
   holdingValue,
   isListed,
   latestPrices,
   ownedHoldings,
   previousPrice,
   quoteFor,
+  sharesValue,
 } from '../model/holdings.ts';
+import { brandName } from '../model/stockNames.ts';
 import type { Holding, Quote } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
 import { records } from '../state/records.ts';
@@ -29,6 +32,8 @@ function quoteDay(quote: Quote | null | undefined) {
   const day = quote?.t ? toIsoDate(new Date(quote.t * 1000)) : clock.today;
   return day === clock.today ? 'today' : `on ${shortDate(day)}`;
 }
+const listNames = (names: string[]) =>
+  names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join('');
 const isPresent = <T>(value: T | null): value is T => value !== null;
 
 export function drawInvestments() {
@@ -39,7 +44,7 @@ export function drawInvestments() {
   $('#iv-b').hidden = !hasAny;
   drawTotals(owned, watched);
   drawPriceStatus(hasAny);
-  $('#iv-l').innerHTML = hasAny ? groupsHtml(owned) + watchedHtml(watched) : '';
+  setHtml($('#iv-l'), hasAny ? groupsHtml(owned) + watchedHtml(watched) : '');
   drawChart(hasAny && owned.length > 0);
 }
 
@@ -56,6 +61,21 @@ function drawTotals(owned: Holding[], watched: Holding[]) {
     .sort((a, b) => b.t - a.t);
   $('#iv-v').textContent = money(value);
   $('#iv-d').innerHTML = owned.length ? `${changeHtml(value - before, before)} ${quoteDay(newest)}` : '';
+  $('#iv-s').hidden = !owned.length;
+
+  const { gain, paid, unknown } = gainSinceBought(owned);
+  const hasPaid = unknown.length < owned.length;
+  const accounts = new Set(owned.map((h) => findAccount(h.acct)).filter((a) => a !== undefined));
+  $('#iv-p').innerHTML = hasPaid ? changeHtml(gain, paid) : owned.length ? '—' : '';
+  $('#iv-pd').textContent = hasPaid ? money(paid) : owned.length ? '—' : '';
+  $('#iv-ca').textContent = accounts.size
+    ? money(sumBy([...accounts], (a) => balanceOf(a) - sharesValue(a.id)))
+    : owned.length
+      ? '—'
+      : '';
+  $('#iv-pn').textContent = unknown.length
+    ? `Without ${listNames([...new Set(unknown)])}: tap ${unknown.length === 1 ? 'it' : 'them'} to add what you paid.`
+    : '';
 }
 
 function drawPriceStatus(hasAny: boolean) {
@@ -67,10 +87,7 @@ function drawPriceStatus(hasAny: boolean) {
   $button('#iv-r').disabled = priceStatus.busy;
   $('#iv-r').textContent = priceStatus.busy ? 'Checking…' : 'Refresh prices';
   const checkedAt = latestPrices()?.at;
-  $('#iv-t').textContent =
-    hasAny && checkedAt
-      ? `Prices checked ${timeText(new Date(checkedAt))}. Only ticker symbols are looked up, never your shares or balances.`
-      : '';
+  $('#iv-t').textContent = hasAny && checkedAt ? `Prices checked ${timeText(new Date(checkedAt))}` : '';
 }
 function timeText(time: Date) {
   const day = toIsoDate(time);
@@ -78,47 +95,65 @@ function timeText(time: Date) {
   return `${day === clock.today ? '' : `${shortDate(day)}, `}${clockTime}`;
 }
 
-const groupHtml = (title: string, note: string, rows: string) =>
-  `<div class="hg"><div class="hgt"><h3>${title}</h3><p class="mute">${note}</p></div>${rows}</div>`;
+/** Labels stand above the columns, or beside each amount where there is no room for columns. */
+const label = (text: string) => `<span class="hl">${text}</span>`;
+const groupHtml = (title: string, note: string, columns: string[], rows: string) =>
+  `<div class="hg"><div class="hgt"><div><h3>${title}</h3><p class="mute">${note}</p></div>${columns.map((c) => `<span class="hh" aria-hidden="true">${c}</span>`).join('')}</div>${rows}</div>`;
+/** Every stock's change is about the same day, unless a price is older. */
+const dayColumn = (holdings: Holding[]) => {
+  const newest = Math.max(...holdings.map((h) => quoteFor(h.sym)?.t ?? 0));
+  const day = quoteDay({ p: 0, pc: 0, t: newest });
+  return day === 'today' ? 'Today' : day.replace('on ', '');
+};
+const nameHtml = (h: Holding) => {
+  const name = h.name ?? brandName(h.sym);
+  return `<div class="hn"><b>${esc(h.sym)}</b>${name ? ` <span class="mute">${esc(name)}</span>` : ''}</div>`;
+};
 
 function groupsHtml(owned: Holding[]) {
+  const total = sumBy(owned, holdingValue);
   return groupBy(owned, (h) => h.acct ?? '')
-    .map(([accountId, holdings]) => {
-      const rows = holdings.sort((a, b) => holdingValue(b) - holdingValue(a)).map(ownedRow);
+    .map(([accountId, holdings]) => ({ accountId, holdings, shares: sumBy(holdings, holdingValue) }))
+    .sort((a, b) => b.shares - a.shares)
+    .map(({ accountId, holdings, shares }) => {
+      const rows = holdings.sort((a, b) => holdingValue(b) - holdingValue(a)).map((h) => ownedRow(h, total));
+      const columns = [dayColumn(holdings), 'Since you bought', 'Share', 'Worth'];
       const account = findAccount(accountId);
       if (!account) {
-        return groupHtml('Not in an account', 'Not counted in net worth', rows.join(''));
+        return groupHtml('Not in an account', 'Not counted in net worth', columns, rows.join(''));
       }
-      const shares = sumBy(holdings, holdingValue);
       const cash = balanceOf(account) - shares;
-      const note = `Shares ${money(shares)} · Cash ${cash < -0.005 ? '−' : ''}${money(Math.abs(cash))}`;
-      return groupHtml(esc(account.name), note, rows.join(''));
+      const note = `Shares ${money(shares)} · Cash ${money(cash)}`;
+      return groupHtml(esc(account.name), note, columns, rows.join(''));
     })
     .join('');
 }
-function dayChange(quote: Quote | null, shares = 1) {
+export function dayChange(quote: Quote | null, shares = 1) {
   if (!quote) {
-    return 'No price yet';
+    return '<span class="mute">No price yet</span>';
   }
   const before = previousPrice(quote);
-  return `${changeHtml(shares * (quote.p - before), shares * before)} ${quoteDay(quote)}`;
+  return `${changeHtml(shares * (quote.p - before), shares * before)} ${label(quoteDay(quote))}`;
 }
-function ownedRow(h: Holding) {
+function ownedRow(h: Holding, total: number) {
   const quote = quoteFor(h.sym);
   const value = holdingValue(h);
   const count = `${formatShares(h.sh)} ${plural(h.sh, 'share')}${quote ? ` · ${money(quote.p)}` : ''}`;
   const sinceBought =
     h.cost != null
-      ? `${changeHtml(value - h.cost, h.cost)} since you bought`
-      : '<span class="mute">Tap to add what you paid</span>';
-  return `<div class="hr" data-ed="hold:${esc(h.id)}"><b>${esc(h.sym)}</b> <span class="mute">${count}</span> <span class="num">${money(value)}</span> <span class="hd1">${dayChange(quote, h.sh)}</span> <span class="hd2">${sinceBought}</span></div>`;
+      ? `${changeHtml(value - h.cost, h.cost)} ${label('in all')}`
+      : '<span class="mute">Add what you paid</span>';
+  const percent = total > 0 ? Math.round((value / total) * 100) : 0;
+  return `<div class="hr" data-ed="hold:${esc(h.id)}">${nameHtml(h)} <div class="hq mute">${count}</div> <div class="hd1">${dayChange(quote, h.sh)}</div> <div class="hd2">${sinceBought}</div> <div class="hs"><span>${percent}%<span class="hl"> of your shares</span></span><progress max="100" value="${percent}" aria-hidden="true"></progress></div> <span class="num">${money(value)}</span></div>`;
 }
 function watchedHtml(watched: Holding[]) {
   const rows = watched.map((h) => {
     const quote = quoteFor(h.sym);
-    return `<div class="hr w"><b>${esc(h.sym)}</b> <span class="num">${quote ? money(quote.p) : '—'}</span> <span class="hd1">${dayChange(quote)}</span> <button class="x" data-del="hold:${esc(h.id)}" aria-label="Stop watching ${esc(h.sym)}">×</button></div>`;
+    return `<div class="hr w">${nameHtml(h)} <div class="hd1">${dayChange(quote)}</div> <span class="num">${quote ? money(quote.p) : '—'}</span> <button class="x" data-del="hold:${esc(h.id)}" aria-label="Stop watching ${esc(h.sym)}">×</button></div>`;
   });
-  return rows.length ? groupHtml('Watching', 'Not yours, just followed', rows.join('')) : '';
+  return rows.length
+    ? groupHtml('Watching', 'Not yours, just followed', [dayColumn(watched), '', '', 'Price'], rows.join(''))
+    : '';
 }
 
 function drawChart(isShown: boolean) {
@@ -158,8 +193,9 @@ function drawChart(isShown: boolean) {
     noDot: days.length > MAX_DOTS && s !== last,
   }));
   drawLineChart(CHART, points, {
-    height: 220,
+    height: 240,
     left: 58,
+    color: 'var(--invest)',
     scale: chartScale(Math.max(0, low - margin), high + margin),
   });
 }
