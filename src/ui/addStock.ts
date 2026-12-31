@@ -13,6 +13,7 @@ import { changeHtml, formatShares, money, plural } from '../lib/format.ts';
 import { newId, roundCents, roundShares } from '../lib/numbers.ts';
 import { assetAccounts, balanceOf, findAccount } from '../model/balances.ts';
 import { isListed, listedSymbols, ownedHoldings, sharesValue } from '../model/holdings.ts';
+import { lotsOf, withLots } from '../model/lots.ts';
 import type { Holding, Quote } from '../model/types.ts';
 import { TICKER_PATTERN } from '../model/validate.ts';
 import { clock } from '../state/clock.ts';
@@ -82,6 +83,8 @@ interface NewStock {
   shares: number;
   costPerShare: number;
   accountId: string;
+  /** The day they were bought, if given. */
+  bought: string;
   /** The account's typed-in balance, or its cash, already covers these shares. */
   isInBalance: boolean;
 }
@@ -91,14 +94,18 @@ const readForm = (): NewStock => ({
   shares: roundShares(numberOf('#h-sh')),
   costPerShare: numberOf('#h-cost'),
   accountId: $select('#h-acct').value,
+  bought: $input('#h-on').value,
   isInBalance: $input('#h-in').checked,
 });
-function problemWith({ symbol, isWatching, shares }: NewStock) {
+function problemWith({ symbol, isWatching, shares, bought }: NewStock) {
   if (!TICKER_PATTERN.test(symbol)) {
     return 'Choose a stock from the list, or type its ticker, like AAPL.';
   }
   if (!isWatching && !(shares > 0)) {
     return 'Enter how many shares you have.';
+  }
+  if (!isWatching && bought > clock.today) {
+    return 'The day you bought it cannot be in the future.';
   }
   if (isWatching && records.hold.some((h) => h.sym === symbol && isListed(h))) {
     return `${symbol} is already on your list.`;
@@ -132,18 +139,22 @@ function buildHolding(stock: NewStock, price: number, existing: Holding | undefi
   const cash = account ? Math.max(0, balanceOf(account) - sharesValue(accountId)) : 0;
   const off = isCovered ? Math.min(value, roundCents(cash)) : 0;
   const paid = costPerShare > 0 ? shares * costPerShare : null;
+  const { bought } = stock;
+  const lot = { d: bought, sh: shares, ...(paid === null ? {} : { c: roundCents(paid) }) };
+  const lots = [...(existing ? lotsOf(existing) : []), ...(bought ? [lot] : [])];
   if (!existing) {
     const holding = { id: newId(), sym: symbol, acct: accountId, sh: shares, base: value, off };
     const cost = paid === null ? {} : { cost: roundCents(paid) };
-    return { ...holding, in: isCovered, since: clock.today, ...cost };
+    return withLots({ ...holding, in: isCovered, since: clock.today, ...cost }, lots);
   }
-  return {
+  const more = {
     ...existing,
     sh: roundShares(existing.sh + shares),
     base: roundCents((existing.base ?? 0) + value),
     off: roundCents((existing.off ?? 0) + off),
     ...(existing.cost == null ? {} : { cost: roundCents(existing.cost + (paid ?? value)) }),
   };
+  return withLots(more, lots);
 }
 
 let isLookingUp = false;
@@ -188,7 +199,7 @@ async function addStock() {
   }
   showAddError('');
   closeAddDialog();
-  clearInputs('#h-sym', '#h-sh', '#h-cost', '#h-px');
+  clearInputs('#h-sym', '#h-sh', '#h-cost', '#h-px', '#h-on');
   $('#h-pxw').hidden = true;
   drawPreview();
   toast(isWatching ? `Watching ${symbol}` : `${symbol} added`, () =>

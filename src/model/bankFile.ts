@@ -58,7 +58,7 @@ export function parseAmount(text: string): number | null {
 }
 
 const padTwo = (text: string) => text.padStart(2, '0');
-function parseBankDate(text: string, isDayFirst: boolean): IsoDate | null {
+export function parseBankDate(text: string, isDayFirst: boolean): IsoDate | null {
   let parts = text.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/)?.slice(1);
   if (!parts) {
     const [, a, b, year] = text.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d\d)\b/) ?? [];

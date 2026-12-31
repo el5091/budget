@@ -7,6 +7,7 @@ import { formatShares } from '../lib/format.ts';
 import { roundCents, roundPrice, roundShares, sumBy } from '../lib/numbers.ts';
 import { clock } from '../state/clock.ts';
 import { records } from '../state/records.ts';
+import { lotsAfterRecount, lotsOf, takeOldest, undatedShares, withLots } from './lots.ts';
 import type { DailySnapshot, Holding, IsoDate, LatestPrices, MarketRecord, Quote } from './types.ts';
 
 export const LATEST_PRICES_ID = 'last';
@@ -105,7 +106,15 @@ export function editHolding(old: Holding, edit: HoldingEdit): { error: string } 
   }
 
   let sh = edit.shares;
+  let lots = lotsAfterRecount(old, sh);
+  const [only] = lotsOf(old);
+  if (only && lotsOf(old).length === 1 && !undatedShares(old)) {
+    lots = [{ d: only.d, sh, ...(cost == null ? {} : { c: cost }) }]; // one purchase: the two always agree
+  }
   if (edit.sellShares > 0) {
+    // the ones without a day are taken to be the oldest
+    const undated = undatedShares({ ...old, sh, lots });
+    lots = takeOldest(lots, Math.max(0, edit.sellShares - undated));
     const sold = edit.sellShares / sh;
     const received = roundCents(edit.sellShares * edit.sellPrice);
     rg = roundCents(rg + received - (cost ?? base) * sold);
@@ -115,5 +124,5 @@ export function editHolding(old: Holding, edit: HoldingEdit): { error: string } 
     sh = roundShares(sh - edit.sellShares);
   }
   const { cost: _cost, ...rest } = old;
-  return { holding: { ...rest, sh, base, off, rg, ...(cost == null ? {} : { cost }) } };
+  return { holding: withLots({ ...rest, sh, base, off, rg, ...(cost == null ? {} : { cost }) }, lots) };
 }

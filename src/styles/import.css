@@ -1,12 +1,16 @@
-/* Import from bank */
-#im {
+/* Import from bank, and from a broker */
+#im,
+#bi {
   width: min(640px, 94vw);
 }
-#im-r {
+#im-r,
+#bi-r {
   display: grid;
   gap: 14px;
 }
 #im-r[hidden],
+#bi-r[hidden],
+#bi-s:empty,
 #im-v:empty,
 #im-o:empty,
 #im-go:empty {
@@ -32,6 +36,8 @@
   color: var(--mute);
 }
 #im-l > p,
+#bi-s,
+#bi details,
 #im-o {
   font-size: 14px;
 }
@@ -104,4 +110,25 @@
   .ims:has([data-im='as']) {
     grid-auto-flow: row;
   }
+}
+.bir {
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+}
+.bir > span {
+  text-align: right;
+}
+.bir:has(input:disabled) {
+  opacity: 0.65;
+}
+#bi summary {
+  cursor: pointer;
+  min-height: 32px;
+}
+#bi .ck:not([hidden]) {
+  display: flex;
+  gap: 10px;
+  align-items: start;
+}
+#bi .ck input {
+  flex: none;
 }

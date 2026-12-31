@@ -94,6 +94,8 @@ const readSubcategory = shape({
   only: (value) => (value === 'needs' || value === 'wants' ? value : undefined),
   from: optionalText,
 });
+const readLot = shape({ d: date, sh: number, c: optionalNumber });
+const TRADE_KINDS = ['buy', 'sell', 'div', 'in', 'out', 'split'];
 const readSnapshot = shape({ d: date, v: number, g: number, a: mapOf(number) });
 
 const READERS: Record<Collection, (value: unknown) => Fields> = {
@@ -130,8 +132,18 @@ const READERS: Record<Collection, (value: unknown) => Fields> = {
     rg: optionalNumber,
     acct: optionalText,
     since: optionalDate,
+    lots: listOf(readLot),
   }),
   goal: shape({ name: text, amt: number, acct: text, rank: number, by: optionalDate }),
+  trade: shape({
+    acct: text,
+    sym: ticker,
+    d: date,
+    k: (value) => (typeof value === 'string' && TRADE_KINDS.includes(value) ? value : reject()),
+    sh: number,
+    amt: optionalNumber,
+    key: requiredText,
+  }),
   mkt: (value) => (object(value).q ? readLatestPrices : readSnapshot)(value),
 };
 export const COLLECTIONS = Object.keys(READERS) as Collection[];

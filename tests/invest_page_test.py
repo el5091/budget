@@ -95,7 +95,7 @@ def steps(t):
     check('a row', row('AAPL'), 'AAPL Apple Inc 10 shares · $200.00 +$100.00 (+5.3%) today +$500.00 (+33.3%) in all 50% of your shares $2,000.00')
     check('a brand has its name', 'Alphabet (Google), class A' in row('GOOGL'))
     check('watched ones have no share', '%' in row('TSLA').replace('(−2.4%)', ''), False)
-    check('column headings', page.eval_on_selector_all('#iv-l .hg:first-child .hh', 'all=>all.map(e=>e.textContent)'), ['Today', 'Since you bought', 'Share', 'Worth'])
+    check('column headings', page.eval_on_selector_all('#iv-l .hg:first-child .hh', 'all=>all.map(e=>e.textContent)'), ['Today', 'Since you bought', 'Share', 'Worth ↓'])
 
     check('no name yet', 'Nvidia' in row('NVDA'), False)
     # names that are missing are looked up once, by ticker

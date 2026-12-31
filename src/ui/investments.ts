@@ -1,6 +1,6 @@
 import { onPriceStatus, priceStatus, refreshPrices } from '../app/prices.ts';
 import { DAY_MS, addDays, parseDate, shortDate, toIsoDate } from '../lib/dates.ts';
-import { $, $$, $button, esc, pressOnly, setHtml } from '../lib/dom.ts';
+import { $, $$, $button, $select, closest, esc, optionHtml, pressOnly, setHtml } from '../lib/dom.ts';
 import { changeHtml, formatShares, money, plural } from '../lib/format.ts';
 import { groupBy, sumBy } from '../lib/numbers.ts';
 import { balanceOf, findAccount } from '../model/balances.ts';
@@ -16,9 +16,10 @@ import {
   sharesValue,
 } from '../model/holdings.ts';
 import { brandName } from '../model/stockNames.ts';
-import type { Holding, Quote } from '../model/types.ts';
+import { STOCK_SORTS, inOrder, investSettings } from '../model/stockOrder.ts';
+import type { Holding, Quote, StockSort } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
-import { records } from '../state/records.ts';
+import { records, saveRecord } from '../state/records.ts';
 import { chartRange } from '../state/screen.ts';
 import { session } from '../state/session.ts';
 import { chartScale, clearChart, drawLineChart } from './chart.ts';
@@ -38,12 +39,13 @@ const isPresent = <T>(value: T | null): value is T => value !== null;
 
 export function drawInvestments() {
   const owned = ownedHoldings().filter((h) => h.sh > 0);
-  const watched = records.hold.filter((h) => h.watch).sort((a, b) => (a.sym < b.sym ? -1 : 1));
+  const watched = records.hold.filter((h) => h.watch);
   const hasAny = !!session.key && owned.length + watched.length > 0;
   $('#iv-e').hidden = hasAny;
   $('#iv-b').hidden = !hasAny;
   drawTotals(owned, watched);
   drawPriceStatus(hasAny);
+  drawOrder(owned.length + watched.length > 1);
   setHtml($('#iv-l'), hasAny ? groupsHtml(owned) + watchedHtml(watched) : '');
   drawChart(hasAny && owned.length > 0);
 }
@@ -97,8 +99,42 @@ function timeText(time: Date) {
 
 /** Labels stand above the columns, or beside each amount where there is no room for columns. */
 const label = (text: string) => `<span class="hl">${text}</span>`;
-const groupHtml = (title: string, note: string, columns: string[], rows: string) =>
-  `<div class="hg"><div class="hgt"><div><h3>${title}</h3><p class="mute">${note}</p></div>${columns.map((c) => `<span class="hh" aria-hidden="true">${c}</span>`).join('')}</div>${rows}</div>`;
+interface Column {
+  text: string;
+  sort?: StockSort;
+}
+/** A heading that sorts, with an arrow on the one in use. */
+function columnHtml({ text, sort }: Column) {
+  if (!sort) {
+    return `<span class="hh" aria-hidden="true">${text}</span>`;
+  }
+  const { sort: used = 'worth', up } = investSettings();
+  const arrow = sort === used ? ` <i aria-hidden="true">${up ? '↑' : '↓'}</i>` : '';
+  return `<button class="hh" data-sort="${sort}" aria-pressed="${sort === used}" aria-label="Sort by ${text}">${text}${arrow}</button>`;
+}
+const groupHtml = (title: string, note: string, columns: Column[], rows: string) =>
+  `<div class="hg"><div class="hgt"><div><h3>${title}</h3><p class="mute">${note}</p></div>${columns.map(columnHtml).join('')}</div>${rows}</div>`;
+
+/** The same column again turns it around; another one starts the way people expect. */
+function sortBy(sort: StockSort) {
+  const old = investSettings();
+  const isSame = (old.sort ?? 'worth') === sort;
+  const up = isSame ? !old.up : STOCK_SORTS.find((s) => s.key === sort)!.startsUp === true;
+  void saveRecord('cfg', { ...old, sort, up });
+}
+function drawOrder(isShown: boolean) {
+  const { sort = 'worth', up } = investSettings();
+  $('#iv-o').hidden = !isShown;
+  setHtml($('#iv-so'), STOCK_SORTS.map((s) => optionHtml(s.key, s.name)).join(''));
+  $select('#iv-so').value = sort;
+  const [low, high] =
+    sort === 'name'
+      ? ['A to Z', 'Z to A']
+      : sort === 'bought'
+        ? ['Oldest first', 'Newest first']
+        : ['Lowest first', 'Highest first'];
+  $('#iv-up').textContent = up ? low! : high!;
+}
 /** Every stock's change is about the same day, unless a price is older. */
 const dayColumn = (holdings: Holding[]) => {
   const newest = Math.max(...holdings.map((h) => quoteFor(h.sym)?.t ?? 0));
@@ -116,8 +152,13 @@ function groupsHtml(owned: Holding[]) {
     .map(([accountId, holdings]) => ({ accountId, holdings, shares: sumBy(holdings, holdingValue) }))
     .sort((a, b) => b.shares - a.shares)
     .map(({ accountId, holdings, shares }) => {
-      const rows = holdings.sort((a, b) => holdingValue(b) - holdingValue(a)).map((h) => ownedRow(h, total));
-      const columns = [dayColumn(holdings), 'Since you bought', 'Share', 'Worth'];
+      const rows = inOrder(holdings, investSettings()).map((h) => ownedRow(h, total));
+      const columns: Column[] = [
+        { text: dayColumn(holdings), sort: 'day' },
+        { text: 'Since you bought', sort: 'gain' },
+        { text: 'Share' },
+        { text: 'Worth', sort: 'worth' },
+      ];
       const account = findAccount(accountId);
       if (!account) {
         return groupHtml('Not in an account', 'Not counted in net worth', columns, rows.join(''));
@@ -147,12 +188,22 @@ function ownedRow(h: Holding, total: number) {
   return `<div class="hr" data-ed="hold:${esc(h.id)}">${nameHtml(h)} <div class="hq mute">${count}</div> <div class="hd1">${dayChange(quote, h.sh)}</div> <div class="hd2">${sinceBought}</div> <div class="hs"><span>${percent}%<span class="hl"> of your shares</span></span><progress max="100" value="${percent}" aria-hidden="true"></progress></div> <span class="num">${money(value)}</span></div>`;
 }
 function watchedHtml(watched: Holding[]) {
-  const rows = watched.map((h) => {
+  const rows = inOrder(watched, investSettings()).map((h) => {
     const quote = quoteFor(h.sym);
     return `<div class="hr w">${nameHtml(h)} <div class="hd1">${dayChange(quote)}</div> <span class="num">${quote ? money(quote.p) : '—'}</span> <button class="x" data-del="hold:${esc(h.id)}" aria-label="Stop watching ${esc(h.sym)}">×</button></div>`;
   });
   return rows.length
-    ? groupHtml('Watching', 'Not yours, just followed', [dayColumn(watched), '', '', 'Price'], rows.join(''))
+    ? groupHtml(
+        'Watching',
+        'Not yours, just followed',
+        [
+          { text: dayColumn(watched), sort: 'day' },
+          { text: '' },
+          { text: '' },
+          { text: 'Price', sort: 'worth' },
+        ],
+        rows.join(''),
+      )
     : '';
 }
 
@@ -209,6 +260,20 @@ export function initInvestments() {
       drawInvestments();
     });
   }
+  $('#iv-so').addEventListener('change', () => {
+    const sort = $select('#iv-so').value as StockSort;
+    if (sort !== (investSettings().sort ?? 'worth')) {
+      sortBy(sort);
+    }
+  });
+  $('#iv-up').addEventListener('click', () => sortBy(investSettings().sort ?? 'worth'));
+  $('#iv-l').addEventListener('click', (event) => {
+    const sort = closest(event, '[data-sort]')?.dataset.sort as StockSort | undefined;
+    if (sort) {
+      sortBy(sort);
+      $(`#iv-l [data-sort="${sort}"]`).focus();
+    }
+  });
   $('#iv-r').addEventListener('click', () => void refreshPrices({ force: true }));
   document.addEventListener('visibilitychange', () => void refreshPrices());
   onPriceStatus(drawInvestments);

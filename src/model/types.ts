@@ -115,8 +115,33 @@ export interface Holding extends Saved {
   off?: number;
   rg?: number;
   in?: boolean;
+  /** The day it was added here, which is not when it was bought. */
   since?: IsoDate;
   watch?: boolean;
+  /** Purchases whose day is known, oldest first. Together never more than `sh`; the rest has no date. */
+  lots?: Lot[];
+}
+/** Shares bought on one day and still held; `c` is what was paid for them in all. */
+export interface Lot {
+  d: IsoDate;
+  sh: number;
+  c?: number;
+}
+
+/** buy and sell; div: money paid out; in and out: shares that moved without a price; split: shares gained or
+    lost by one. */
+export type TradeKind = 'buy' | 'sell' | 'div' | 'in' | 'out' | 'split';
+/** A line of a broker's file. Kept so the next file only adds what is new. */
+export interface Trade extends Saved {
+  acct: string;
+  sym: string;
+  d: IsoDate;
+  k: TradeKind;
+  sh: number;
+  /** Dollars, never below zero. */
+  amt?: number;
+  /** Tells the same line apart from another in a later file. */
+  key: string;
 }
 
 /** Price now, previous close, and when it was quoted (seconds; 0 when typed in). */
@@ -177,6 +202,14 @@ export interface YearReviewSeen extends Saved {
   seen?: string;
 }
 
+export type StockSort = 'worth' | 'day' | 'gain' | 'name' | 'bought';
+/** How the Invest page is set up. */
+export interface InvestSettings extends Saved {
+  sort?: StockSort;
+  /** Lowest first. */
+  up?: boolean;
+}
+
 /** Your own words for sorting expenses into buckets. */
 export interface SortWords extends Saved {
   words: Partial<Record<Category, string[]>>;
@@ -220,6 +253,7 @@ export interface Records {
     | Saved
     | CheckIn
     | YearReviewSeen
+    | InvestSettings
     | Targets
     | SortWords
     | Subcategories
@@ -230,6 +264,7 @@ export interface Records {
   rec: Repeating[];
   hold: Holding[];
   mkt: MarketRecord[];
+  trade: Trade[];
   goal: Goal[];
 }
 export type Collection = keyof Records;

@@ -122,6 +122,43 @@
 .hh {
   color: var(--mute);
 }
+button.hh {
+  min-height: 0;
+  padding: 0;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+}
+button.hh:hover,
+button.hh[aria-pressed='true'] {
+  color: var(--ink);
+}
+.hh i {
+  font-style: normal;
+}
+.ivo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: end;
+  margin-top: 28px;
+}
+.ivo[hidden] {
+  display: none;
+}
+.ivo label {
+  flex: 0 1 240px;
+  min-width: 150px;
+}
+#invest .hd .flt {
+  flex-wrap: wrap;
+}
+@media (max-width: 360px) {
+  #invest .hd .flt button {
+    padding-inline: 12px;
+    font-size: 15px;
+  }
+}
 .hh:last-child {
   text-align: right;
 }

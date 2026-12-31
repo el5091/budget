@@ -19,8 +19,10 @@ import { session } from '../state/session.ts';
 import type { PriceError } from '../sync/remote.ts';
 import { findMissingNames } from './stockNames.ts';
 
-/** Keep in step with MAX_SYMBOLS in supabase/functions/prices/index.ts. */
-export const MAX_SYMBOLS = 30;
+/** The most different stocks. The price service answers 60 questions a minute. */
+export const MAX_SYMBOLS = 60;
+/** Keep in step with MAX in supabase/functions/prices/index.ts. */
+const AT_ONCE = 30;
 const REFRESH_EVERY_MS = 15 * 60_000;
 const REQUEST_TIMEOUT_MS = 20_000;
 
@@ -56,10 +58,14 @@ export const onPriceStatus = (listener: () => void) => {
 };
 
 export async function fetchQuotes(symbols: string[]): Promise<Quotes> {
-  const reply = await withTimeout(session.remote!.prices!(symbols), REQUEST_TIMEOUT_MS);
+  const answers: Quotes = {};
+  for (let i = 0; i < symbols.length; i += AT_ONCE) {
+    const part = symbols.slice(i, i + AT_ONCE);
+    Object.assign(answers, (await withTimeout(session.remote!.prices!(part), REQUEST_TIMEOUT_MS))?.q);
+  }
   const quotes: Quotes = {};
   for (const symbol of symbols) {
-    const quote = reply?.q && Object.hasOwn(reply.q, symbol) ? reply.q[symbol] : undefined;
+    const quote = Object.hasOwn(answers, symbol) ? answers[symbol] : undefined;
     const price = Number(quote?.p);
     if (quote && price > 0 && Number.isFinite(price)) {
       const previous = Number(quote.pc);

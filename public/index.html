@@ -379,12 +379,15 @@
           <div class="wrap">
             <div class="hd">
               <h2>Investments</h2>
-              <button class="pri" data-add="hold">Add stock</button>
+              <div class="flt">
+                <button id="iv-im">Import from broker</button
+                ><button class="pri" data-add="hold">Add stock</button>
+              </div>
             </div>
             <div id="iv-e">
               <p class="mute">
-                Add the shares you own and the account they sit in. The account's balance then follows the
-                market. You can also follow stocks you don't own.
+                Add the shares you own and the account they sit in, or import them all from your broker's
+                file. The account's balance then follows the market. You can also follow stocks you don't own.
               </p>
             </div>
             <div id="iv-b" hidden>
@@ -425,6 +428,10 @@
                   </div>
                   <svg id="iv-c" role="img" aria-label="Value of your shares over time"></svg>
                 </div>
+              </div>
+              <div class="ivo" id="iv-o">
+                <label>Sort by<select id="iv-so"></select></label>
+                <button id="iv-up"></button>
               </div>
               <div id="iv-l"></div>
               <p class="mute ivp">
@@ -826,6 +833,7 @@
         <label class="hown"
           >Paid per share (optional)<input id="h-cost" data-num="6" inputmode="decimal" placeholder="0.00"
         /></label>
+        <label class="hown">Bought on (optional)<input type="date" id="h-on" data-optional /></label>
         <label class="hown">Held in<select id="h-acct"></select></label>
         <label id="h-pxw" hidden
           >Price now<input id="h-px" data-num="6" inputmode="decimal" placeholder="0.00"
@@ -1171,6 +1179,43 @@
         </p>
         <p class="err" role="alert" id="bk-e"></p>
         <div class="row"><button class="pri" id="bk-r">Restore</button><button id="bk-c">Close</button></div>
+      </div>
+    </dialog>
+    <dialog id="bi">
+      <div class="dg">
+        <h2>Import from broker</h2>
+        <p class="mute" style="font-size: 14px">
+          Choose the CSV file from your broker. It is read on this device and never uploaded.
+        </p>
+        <details>
+          <summary>Where do I get it?</summary>
+          <p>
+            <b>Robinhood:</b> Account → Menu → Reports and statements → Reports → Generate new report. Start
+            before your first purchase. It can take a few hours. Crypto is not in it.
+          </p>
+          <p>
+            <b>Others:</b> look for “Download” or “Export” on the activity or history page. A file of your
+            positions works too, but has no purchase days.
+          </p>
+        </details>
+        <label class="fil"
+          ><span>Broker file</span
+          ><input class="vh" id="bi-f" type="file" accept=".csv,.txt,text/csv,text/plain" /><span class="fb"
+            >Choose file</span
+          ><span class="fn" id="bi-fn">No file chosen</span></label
+        >
+        <label>Account it is from<select id="bi-a"></select></label>
+        <div id="bi-r" hidden>
+          <p class="mute" id="bi-s"></p>
+          <div id="bi-l"></div>
+          <label class="ck" id="bi-cw"
+            ><input type="checkbox" id="bi-c" checked /><span id="bi-ct"></span
+          ></label>
+        </div>
+        <p class="err" role="alert" id="bi-e"></p>
+        <div class="row imf">
+          <button class="pri" id="bi-go" disabled></button><button id="bi-x">Cancel</button>
+        </div>
       </div>
     </dialog>
     <dialog id="im">
