@@ -9,7 +9,6 @@ from harness import API, Suite, serve
 
 serve()
 TODAY = '2026-12-30'
-NOON = 1798650000000
 CRYPTO = """
 const b=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)),e=new TextEncoder();
 const to=a=>{let s='';for(const c of new Uint8Array(a))s+=String.fromCharCode(c);return btoa(s)};
@@ -87,7 +86,7 @@ EVERYTHING = {
         {'id': 'h4', 'sym': 'SOLD', 'name': 'Sold Out', 'acct': 'inv', 'sh': 0, 'cost': 0, 'base': 0, 'off': -300, 'rg': 55},
     ],
     'mkt': [
-        {'id': 'last', 'at': NOON, 'q': {'AAPL': QUOTE, 'BRK.B': {'p': 480, 'pc': 481, 't': 0}, 'GOOGL': QUOTE}},
+        {'id': 'last', 'at': 0, 'q': {'AAPL': QUOTE, 'BRK.B': {'p': 480, 'pc': 481, 't': 0}, 'GOOGL': QUOTE}},
         {'id': 'd20261130', 'd': '2026-11-30', 'v': 2500, 'g': 100, 'a': {'inv': 42.5}},
         {'id': 'd20261229', 'd': '2026-12-29', 'v': 2600, 'g': 200, 'a': {'inv': -7}},
     ],
@@ -176,6 +175,8 @@ def steps(t):
     t.visit(TODAY)
     t.sign_up('first@example.com')
     page = t.page
+    # just checked, in whatever time zone this runs, so the app does not ask for new prices
+    EVERYTHING['mkt'][0]['at'] = page.evaluate('Date.now()')
     first = download(page)
     message = restore(page, sealed(page, first, EVERYTHING))
     want = by_name(EVERYTHING)
