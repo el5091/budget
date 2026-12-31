@@ -57,6 +57,7 @@ import { initTour } from './ui/tour.ts';
 import { drawTrends, initTrends } from './ui/trends.ts';
 import { initUpcoming } from './ui/upcoming.ts';
 import { initWeekly } from './ui/weekly.ts';
+import { initYearReview } from './ui/yearReview.ts';
 
 const MINUTE_MS = 60_000;
 
@@ -91,6 +92,7 @@ initTrends();
 initUpcoming();
 initAlerts();
 initWeekly();
+initYearReview();
 initSafeToSpend();
 initInvestments();
 initAddForms();

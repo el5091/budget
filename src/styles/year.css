@@ -1,0 +1,266 @@
+#yrc:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  background: var(--dk);
+  color: var(--dkt);
+  border-radius: 16px;
+  padding: 24px 20px;
+  margin-bottom: 28px;
+}
+#yrc .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#yrc-x {
+  background: var(--dkf);
+  color: inherit;
+}
+#me-yr {
+  flex-wrap: wrap;
+}
+
+#yr {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--yr);
+  color: var(--yt);
+  --yt: #0d0d0d;
+  transition: background 0.35s;
+}
+#yr[data-tone='orange'] {
+  --yr: #ff4a1c;
+}
+#yr[data-tone='green'] {
+  --yr: #4cd68f;
+}
+#yr[data-tone='bone'] {
+  --yr: #f3ede9;
+}
+#yr[data-tone='blue'] {
+  --yr: #6a9df5;
+}
+#yr[data-tone='yellow'] {
+  --yr: #e3ae45;
+}
+#yr[data-tone='purple'] {
+  --yr: #ab8af0;
+}
+/* the only slides with charts in color, so they take the dark set */
+#yr[data-tone='dark'] {
+  color-scheme: dark;
+  --yr: #0d0d0d;
+  --yt: #f3ede9;
+}
+.yf {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: max(14px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+    max(18px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+}
+#yr-p {
+  display: flex;
+  gap: 4px;
+}
+#yr-p i {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.25;
+}
+#yr-p .on {
+  opacity: 1;
+}
+.yh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+}
+#yr-n {
+  margin-right: auto;
+  font-size: 14px;
+}
+#yr .yh button {
+  background: none;
+  color: inherit;
+}
+#yr #yr-x {
+  width: 44px;
+  padding: 0;
+  font-size: 26px;
+}
+#yr #yr-go {
+  margin-left: auto;
+  min-width: 120px;
+  min-height: 52px;
+  background: var(--yt);
+  color: var(--yr);
+}
+#yr :focus-visible {
+  outline-color: currentColor;
+}
+#yr #yr-go:focus-visible {
+  outline-color: var(--yt);
+  outline-offset: 3px;
+}
+#yr-l {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  padding-block: 12px;
+  cursor: pointer;
+}
+/* centered while it fits, scrolled from the top when it does not */
+#yr-l::before,
+#yr-l::after {
+  content: '';
+  margin: auto;
+}
+#yr-l > * {
+  flex: none;
+  animation: yr-in 0.5s both cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+#yr-l > :nth-child(2) {
+  animation-delay: 0.12s;
+}
+#yr-l > :nth-child(n + 3) {
+  animation-delay: 0.3s;
+}
+@keyframes yr-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+#yr-l p {
+  max-width: 34ch;
+  font-size: clamp(18px, 2.4vw, 24px);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#yr-l .yb {
+  max-width: none;
+  font-size: clamp(64px, min(26vw, 26vh), 240px);
+  line-height: 0.95;
+}
+#yr-l .long {
+  font-size: clamp(56px, min(18vw, 26vh), 165px);
+}
+.yb .yn {
+  display: block;
+  font-size: clamp(44px, min(14vw, 20vh), 120px);
+}
+.yb .small {
+  font-size: clamp(34px, min(10vw, 12vh), 72px);
+}
+.ym,
+.yl {
+  width: 100%;
+  max-height: 18vh;
+}
+@media (max-height: 480px) {
+  .ym,
+  .yl {
+    display: none;
+  }
+}
+.ym {
+  fill: currentColor;
+}
+.ym text {
+  font:
+    600 11px 'Instrument Sans',
+    sans-serif;
+  text-anchor: middle;
+}
+.yl {
+  overflow: visible;
+}
+.yl polyline {
+  fill: none;
+  stroke: var(--v);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.yl circle {
+  fill: var(--v);
+}
+#yr ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+#yr li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 12px;
+}
+#yr li span:first-child,
+#yr dt {
+  overflow-wrap: anywhere;
+}
+#yr li .num {
+  font-size: 22px;
+}
+#yr li svg {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--dkf);
+}
+#yr li small {
+  margin-left: 4px;
+  opacity: 0.75;
+}
+#yr dl {
+  margin: 0;
+}
+#yr dl div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 2px solid;
+}
+#yr dd {
+  margin: 0;
+  max-width: 62%;
+  font-size: clamp(24px, 4vw, 36px);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+@media (max-height: 600px) {
+  #yr-l {
+    gap: 8px;
+    padding-block: 4px;
+  }
+  #yr dl div {
+    padding: 6px 0;
+  }
+  .ym,
+  .yl {
+    max-height: 14vh;
+  }
+}

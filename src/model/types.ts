@@ -172,6 +172,11 @@ export interface CheckIn extends Saved {
   off?: boolean;
 }
 
+/** The newest year whose review was looked at or put away. */
+export interface YearReviewSeen extends Saved {
+  seen?: string;
+}
+
 /** Your own words for sorting expenses into buckets. */
 export interface SortWords extends Saved {
   words: Partial<Record<Category, string[]>>;
@@ -214,6 +219,7 @@ export interface Records {
   cfg: (
     | Saved
     | CheckIn
+    | YearReviewSeen
     | Targets
     | SortWords
     | Subcategories

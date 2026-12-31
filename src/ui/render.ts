@@ -33,6 +33,7 @@ import { drawSubcategorySettings } from './subcategorySettings.ts';
 import { drawTrends } from './trends.ts';
 import { drawUpcoming } from './upcoming.ts';
 import { drawWeekly } from './weekly.ts';
+import { drawYearReview } from './yearReview.ts';
 
 function drawUnreadableNotice() {
   const count = session.key ? unreadableCount() : 0;
@@ -73,6 +74,7 @@ export function render() {
   drawSafeToSpend();
   drawAlerts();
   drawWeekly();
+  drawYearReview();
   drawChecklist();
   drawBackupStatus();
   drawSortWords();

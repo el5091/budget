@@ -84,6 +84,16 @@
           <div class="wrap">
             <div class="ask" id="pdc" hidden></div>
             <div class="ask" id="blc" hidden></div>
+            <div id="yrc" hidden>
+              <div>
+                <h2 id="yrc-t"></h2>
+                <p>What you earned, spent and saved, in a few taps.</p>
+              </div>
+              <div class="row">
+                <button type="button" class="pri" id="yrc-go">See your year</button
+                ><button type="button" id="yrc-x">Not now</button>
+              </div>
+            </div>
             <div id="wkc" hidden>
               <div>
                 <h2>Weekly check-in</h2>
@@ -583,6 +593,13 @@
               </div>
               <div class="set">
                 <div>
+                  <b>Year in review</b>
+                  <p class="mute" id="me-yrn"></p>
+                </div>
+                <div class="row" id="me-yr" role="group" aria-label="Year in review"></div>
+              </div>
+              <div class="set">
+                <div>
                   <b>Backup &amp; restore</b>
                   <p class="mute" id="me-bk"></p>
                 </div>
@@ -975,6 +992,19 @@
         <div id="wk-l"></div>
         <div class="row">
           <button type="button" class="pri" id="wk-ok">Done</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="yr" aria-labelledby="yr-t">
+      <div class="yf">
+        <div id="yr-p" aria-hidden="true"></div>
+        <div class="yh">
+          <span id="yr-n"></span><button type="button" id="yr-h"></button
+          ><button type="button" id="yr-x" aria-label="Close">×</button>
+        </div>
+        <div id="yr-l" aria-live="polite"></div>
+        <div class="yh">
+          <button type="button" id="yr-b">Back</button><button type="button" id="yr-go"></button>
         </div>
       </div>
     </dialog>
