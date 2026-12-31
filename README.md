@@ -141,9 +141,16 @@ The **Invest** tab works without this if you type prices in. To have them fetche
 3. Go to **Edge Functions** → **Deploy a new function** → **Via Editor**. Name it exactly `prices`, replace everything in the editor with `supabase/functions/prices/index.ts`, and deploy. Leave JWT verification on.
 4. Open the app → **Invest** → **Refresh prices**.
 
+**Charts of past prices** need a second free key:
+
+1. Make a free account at [twelvedata.com](https://twelvedata.com/register) and copy its **API key**. The free plan is for personal use only and allows 8 lookups a minute, so the first charts take a few minutes to fill.
+2. In Supabase, add it under **Edge Functions** → **Secrets** as `TWELVEDATA_KEY`.
+
+Crypto prices come from Coinbase and need no key.
+
 If the file changes later, paste it in again: **Edge Functions** → `prices` → **Code**, then deploy.
 
-Finnhub sees which ticker symbols were looked up and what was typed to find a stock, coming from Supabase. It never sees you, your share counts or your balances. In your database they are stored encrypted, like everything else.
+Finnhub, Twelve Data and Coinbase see which ticker symbols were looked up, and Finnhub what was typed to find a stock, coming from Supabase. They never see you, your share counts or your balances. In your database they are stored encrypted, like everything else.
 
 ## Updating the app later
 

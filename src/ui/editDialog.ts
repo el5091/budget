@@ -8,7 +8,13 @@ import { numberOf } from '../lib/forms.ts';
 import { formatShares, money } from '../lib/format.ts';
 import { PRECISE_DIGITS, numberBox, settleAll } from '../lib/numberBox.ts';
 import { newId, roundCents, roundShares } from '../lib/numbers.ts';
-import { accountTypeOptions, isLiability, isOwedType } from '../model/accountTypes.ts';
+import {
+  detailedType,
+  detailedTypeOptions,
+  isLiability,
+  isOwedType,
+  readDetailedType,
+} from '../model/accountTypes.ts';
 import {
   accountName,
   assetAccounts,
@@ -27,7 +33,6 @@ import { subcategoriesIn, subcategoryName, withSubcategory } from '../model/subc
 import { frequencyOptions, nextDate } from '../model/schedule.ts';
 import type {
   Account,
-  AccountType,
   Category,
   Collection,
   Expense,
@@ -267,7 +272,7 @@ const iou: Editor<Iou> = {
 const account: Editor<Account> = {
   title: () => 'Edit account',
   fields: ['name', 'type', 'bal'],
-  values: (a) => ({ ...a, bal: roundCents(balanceToday(a)) }),
+  values: (a) => ({ ...a, type: detailedType(a), bal: roundCents(balanceToday(a)) }),
   note(a) {
     const withAhead = roundCents(balanceOf(a));
     const ahead =
@@ -290,7 +295,8 @@ const account: Editor<Account> = {
     update();
   },
   read(old) {
-    const changed = { ...old, name: text('name') || old.name, type: text('type') as AccountType };
+    const { plan: _plan, ...rest } = old;
+    const changed = { ...rest, name: text('name') || old.name, ...readDetailedType(text('type')) };
     // the opening balance that makes today's balance come out as typed
     return { ...changed, open: roundCents(amount('bal') - balanceToday({ ...changed, open: 0 })) };
   },
@@ -472,7 +478,7 @@ function controlHtml(id: string, control: Control, value: string) {
     case 'optionalDate':
       return `<input id="${id}" type="date" value="${esc(value)}" data-optional>`;
     case 'accountType':
-      return select(accountTypeOptions(value));
+      return select(detailedTypeOptions(value));
     case 'frequency':
       return select(frequencyOptions(value));
     case 'money':

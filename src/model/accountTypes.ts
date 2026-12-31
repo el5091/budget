@@ -1,5 +1,5 @@
 import { optionHtml } from '../lib/dom.ts';
-import type { Account, AccountType } from './types.ts';
+import type { Account, AccountPlan, AccountType } from './types.ts';
 
 interface AccountTypeInfo {
   key: AccountType;
@@ -25,6 +25,32 @@ export const accountType = (key: string) => ACCOUNT_TYPES.find((t) => t.key === 
 export const accountRank = (key: string) => ACCOUNT_TYPES.indexOf(accountType(key));
 export const isOwedType = (key: string) => accountType(key).owed === true;
 export const isLiability = (account: Account | undefined) => !!account && isOwedType(account.type);
+
+const PLANS: Record<AccountPlan, string> = {
+  '401k': '401(k) or 403(b)',
+  roth: 'Roth IRA',
+  ira: 'Traditional IRA',
+  hsa: 'HSA',
+  crypto: 'Crypto wallet',
+};
+export const planName = ({ plan }: Pick<Account, 'plan'>) =>
+  plan && Object.hasOwn(PLANS, plan) ? PLANS[plan] : '';
+/** The choices with the special investment accounts, written like "invest/roth". */
+export const detailedTypeOptions = (selected?: string) =>
+  ACCOUNT_TYPES.flatMap((t) => [
+    optionHtml(t.key, t.name, t.key === selected),
+    ...(t.key === 'invest'
+      ? Object.entries(PLANS).map(([plan, name]) =>
+          optionHtml(`invest/${plan}`, name, selected === `invest/${plan}`),
+        )
+      : []),
+  ]).join('');
+export const detailedType = ({ type, plan }: Pick<Account, 'type' | 'plan'>) =>
+  plan ? `${type}/${plan}` : type;
+export function readDetailedType(value: string): Pick<Account, 'type' | 'plan'> {
+  const [type, plan] = value.split('/') as [AccountType, AccountPlan?];
+  return { type, ...(plan ? { plan } : {}) };
+}
 
 export const accountTypeOptions = (selected?: string) =>
   ACCOUNT_TYPES.map((t) => optionHtml(t.key, t.name, t.key === selected)).join('');

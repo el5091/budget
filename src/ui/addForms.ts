@@ -6,7 +6,7 @@ import { $, $input, $select, esc, setHtml } from '../lib/dom.ts';
 import { clearInputs, numberOf, onSubmit, textOf } from '../lib/forms.ts';
 import { money, moneyWhole, nextDateNote } from '../lib/format.ts';
 import { newId } from '../lib/numbers.ts';
-import { accountTypeOptions, isOwedType } from '../model/accountTypes.ts';
+import { detailedTypeOptions, isOwedType, readDetailedType } from '../model/accountTypes.ts';
 import { assetAccounts, defaultAccountId, isRefund, liabilityAccounts } from '../model/balances.ts';
 import { BUCKETS, bucketInfo, categoryInfo, categoryOptions, notARefund } from '../model/buckets.ts';
 import { isExtra } from '../model/moneyIn.ts';
@@ -16,14 +16,7 @@ import { readQuickEntry } from '../model/quickEntry.ts';
 import { FREQUENCIES, frequencyOptions } from '../model/schedule.ts';
 import { findSubcategory, isSplitBucket, subcategoriesIn, withSubcategory } from '../model/subcategories.ts';
 import { getTargets, isAmountTarget } from '../model/targets.ts';
-import type {
-  AccountType,
-  Category,
-  ExpenseTemplate,
-  Frequency,
-  IsoDate,
-  PaycheckTemplate,
-} from '../model/types.ts';
+import type { Category, ExpenseTemplate, Frequency, IsoDate, PaycheckTemplate } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
 import { records, saveRecord } from '../state/records.ts';
 import { fillAccountSelect, keepChoice } from './accounts.ts';
@@ -461,8 +454,12 @@ function addAccount() {
   if (!name) {
     return showAddError('Name the account');
   }
-  const type = $select('#a-type').value as AccountType;
-  void saveRecord('acct', { id: newId(), name, type, open: numberOf('#a-bal') });
+  void saveRecord('acct', {
+    id: newId(),
+    name,
+    ...readDetailedType($select('#a-type').value),
+    open: numberOf('#a-bal'),
+  });
   showAddError('');
   closeAddDialog();
   clearInputs('#a-name', '#a-bal');
@@ -472,7 +469,7 @@ function addAccount() {
 export function initAddForms() {
   $('#p-where').innerHTML = paycheckSplit.html();
   setHtml($('#e-cat'), categoryOptions());
-  setHtml($('#a-type'), accountTypeOptions());
+  setHtml($('#a-type'), detailedTypeOptions());
   for (const selector of ['#e-rep', '#p-rep', '#i-rep', '#t-rep']) {
     setHtml($(selector), `<option value="">Just once</option>${frequencyOptions()}`);
   }

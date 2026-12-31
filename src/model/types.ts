@@ -8,6 +8,7 @@ export type Bucket = 'needs' | 'wants' | 'savings' | 'invest';
 /** Where an expense goes: a bucket, or a transfer between accounts, which is not spending. */
 export type Category = Bucket | 'xfer';
 export type AccountType = 'checking' | 'savings' | 'invest' | 'cash' | 'credit' | 'loan' | 'other';
+export type AccountPlan = '401k' | 'roth' | 'ira' | 'hsa' | 'crypto';
 export type Frequency = 'weekly' | 'biweekly' | 'semi' | 'monthly';
 export type TargetUnit = 'pct' | 'amt';
 
@@ -20,6 +21,8 @@ export interface Account extends Saved {
   type: AccountType;
   /** Balance before any logged entry; for cards and loans, what was owed. */
   open: number;
+  /** What kind of investment account it is, if a special one. */
+  plan?: AccountPlan;
   /** Money in it that no savings goal may count. */
   keep?: number;
 }
@@ -166,6 +169,27 @@ export interface DailySnapshot extends Saved {
   g: number;
   a: Record<string, number>;
 }
+/** Closing prices of one stock, packed: day n is `s` plus the first n+1 steps of `o`. */
+export interface PriceHistory extends Saved {
+  sym: string;
+  /** The day it was fetched. */
+  at: IsoDate;
+  s: IsoDate;
+  o: number[];
+  p: number[];
+}
+/** What the price service knows about a company. */
+export interface StockFacts {
+  industry?: string;
+  ipo?: string;
+  /** Millions of dollars. */
+  cap?: number;
+  pe?: number;
+  high?: number;
+  low?: number;
+  beta?: number;
+  yield?: number;
+}
 export type MarketRecord = LatestPrices | DailySnapshot;
 
 type TargetValues = Record<Bucket, number>;
@@ -273,6 +297,7 @@ export interface Records {
   hold: Holding[];
   mkt: MarketRecord[];
   trade: Trade[];
+  hist: PriceHistory[];
   goal: Goal[];
 }
 export type Collection = keyof Records;

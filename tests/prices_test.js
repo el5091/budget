@@ -2,10 +2,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 const src=fs.readFileSync(path.join(import.meta.dirname,'..','supabase','functions','prices','index.ts'),'utf8');
-let handler,env={SUPABASE_URL:'https://proj.supabase.co',FINNHUB_KEY:'secret-key'},calls=[],up={},found={},n=0,bad=0;
+let handler,env={SUPABASE_URL:'https://proj.supabase.co',FINNHUB_KEY:'secret-key'},calls=[],more={},up={},found={},n=0,bad=0;
 const ok=(m,got,want)=>{n++;if(JSON.stringify(got)!==JSON.stringify(want)){bad++;console.log('FAIL',m,'got',JSON.stringify(got),'want',JSON.stringify(want))}};
 const res=(o,s=200)=>new Response(typeof o==='string'?o:JSON.stringify(o),{status:s});
-const fakeFetch=async(u,o={})=>{u=String(u);calls.push({u,h:o.headers||{}});if(u.endsWith('/auth/v1/user'))return o.headers.authorization==='Bearer good'?res({id:'u1'}):res({},401);const q=new URL(u).searchParams;if(u.startsWith('https://finnhub.io/api/v1/search?'))return typeof found==='function'?found():res(found);const s=q.get('symbol');return s in up?(typeof up[s]==='function'?up[s]():res(up[s])):res({c:0,d:null,dp:null,pc:0,t:0})};
+const fakeFetch=async(u,o={})=>{u=String(u);calls.push({u,h:o.headers||{}});if(u.endsWith('/auth/v1/user'))return o.headers.authorization==='Bearer good'?res({id:'u1'}):res({},401);const q=new URL(u).searchParams;if(u.startsWith('https://finnhub.io/api/v1/search?'))return typeof found==='function'?found():res(found);if(u in more)return typeof more[u]==='function'?more[u]():res(more[u]);const loose=Object.keys(more).find(k=>k.endsWith('*')&&u.startsWith(k.slice(0,-1)));if(loose)return res(more[loose]);const s=q.get('symbol');return s in up?(typeof up[s]==='function'?up[s]():res(up[s])):res({c:0,d:null,dp:null,pc:0,t:0})};
 new Function('Deno','fetch',src)({env:{get:k=>env[k]},serve:h=>{handler=h}},fakeFetch);
 const ask=async(body,{tok='good',method='POST',origin='https://el5091.github.io'}={})=>{calls=[];const r=await handler(new Request('https://proj.supabase.co/functions/v1/prices',{method,headers:{origin,apikey:'pub',...(tok?{authorization:'Bearer '+tok}:{})},...(method==='POST'?{body:typeof body==='string'?body:JSON.stringify(body)}:{})}));const t=await r.text();return{s:r.status,h:r.headers,t,j:t?JSON.parse(t):null}};
 (async()=>{
@@ -35,4 +35,25 @@ const ask=async(body,{tok='good',method='POST',origin='https://el5091.github.io'
  env.FINNHUB_KEY='';r=await ask({symbols:['AAPL']});ok('missing key is reported',[r.s,r.j.error],[500,'key']);
  r=await ask(null,{method:'OPTIONS',tok:''});ok('preflight',[r.s,/authorization/.test(r.h.get('access-control-allow-headers'))],[204,true]);
  r=await ask(null,{method:'GET'});ok('only POST',r.s,405);
+ // crypto, past prices, news and facts
+ env.FINNHUB_KEY='secret-key';
+ const CB='https://api.exchange.coinbase.com/products/',TD='https://api.twelvedata.com/time_series*',FH='https://finnhub.io/api/v1/';
+ more={[CB+'BTC-USD/stats']:{last:'97000.5',open:'95000'},[CB+'BTC-USD/candles*']:[[1766600000,1,3,2,101,5],[1766513600,1,3,2,100,5]]};up.AAPL={c:200,pc:198,t:5};
+ r=await ask({symbols:['BTC-USD','AAPL','DOGE-USD']});ok('crypto beside a stock',[r.j.q['BTC-USD'].p,r.j.q['BTC-USD'].pc,r.j.q.AAPL.p,r.j.bad],[97000.5,95000,200,['DOGE-USD']]);
+ ok('crypto takes no key',calls.filter(c=>c.u.startsWith(CB)).some(c=>JSON.stringify(c).includes('secret')),false);
+ r=await ask({history:'BTC-USD',span:'years'});ok('crypto by day, once each, oldest first',r.j,{points:[['2025-12-23',100],['2025-12-24',101]]});
+ r=await ask({history:'AAPL',span:'years'});ok('no key for past prices',[r.s,r.j.error],[500,'history']);
+ env.TWELVEDATA_KEY='second-key';more[TD]={status:'ok',values:[{datetime:'2026-12-29',close:'198.5'},{datetime:'2026-12-30',close:'<b>'},{datetime:'2026-12-31',close:'200'}]};
+ r=await ask({history:'AAPL',span:'years'});ok('past prices',r.j,{points:[['2026-12-29',198.5],['2026-12-31',200]]});
+ ok('that key only in the header, to that service',[calls.some(c=>c.u.includes('second-key')),calls.at(-1).h],[false,{Authorization:'apikey second-key'}]);
+ more[TD]={status:'ok',values:[{datetime:'2026-12-31 14:30:00',close:'200'}]};r=await ask({history:'AAPL',span:'day'});ok('within a day: seconds',r.j,{points:[[Date.UTC(2026,11,31,14,30)/1000,200]]});
+ for(const [code,s,error] of [[401,500,'history'],[429,429,'busy'],[500,502,'down']]){more[TD]={status:'error',code,message:'second-key'};r=await ask({history:'AAPL',span:'day'});ok('past prices: '+code,[r.s,r.j],[s,{error}])}
+ more[TD]={status:'error',code:404};r=await ask({history:'AAPL',span:'day'});ok('unknown there: none',r.j,{points:[]});
+ more[FH+'news?category=general']=[{headline:'Rates  held',source:'Reuters',url:'https://r.com/1',datetime:10,summary:'x'.repeat(500)},{headline:'Bad link',url:'javascript:alert(1)',datetime:11},{headline:'Newer',source:'AP',url:'https://a.com/2',datetime:20,summary:''}];
+ r=await ask({news:''});ok('news: newest first, safe links, short',[r.j.news.map(x=>x.h),r.j.news[1].d.length],[['Newer','Rates held'],260]);
+ more[FH+'company-news*']=[];r=await ask({news:'AAPL'});ok('news of one stock',[/company-news\?symbol=AAPL&from=\d{4}-\d\d-\d\d&to=/.test(calls[1].u),r.j],[true,{news:[]}]);
+ more[FH+'stock/profile2*']={finnhubIndustry:'Technology',ipo:'1980-12-12',marketCapitalization:3e6};more[FH+'stock/metric*']={metric:{'52WeekHigh':260,'52WeekLow':160,peTTM:31.2,beta:1.2,currentDividendYieldTTM:0.4}};
+ r=await ask({about:'AAPL'});ok('facts',r.j,{about:{industry:'Technology',ipo:'1980-12-12',cap:3e6,pe:31.2,high:260,low:160,beta:1.2,yield:0.4}});
+ for(const b of [{news:'a b'},{about:''},{history:'AAPL'},{history:'AAPL',span:'constructor'},{history:'../x',span:'day'}])ok('refuses '+JSON.stringify(b),(await ask(b)).s,400);
+ r=await ask({news:''},{tok:'pub'});ok('news: strangers refused',[r.s,calls.length],[401,1]);
  console.log(`${n-bad}/${n} price fetcher checks passed`);process.exit(bad?1:0)})();

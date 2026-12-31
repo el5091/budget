@@ -132,6 +132,9 @@ export function createSupabaseRemote({ supabaseUrl, supabaseKey }: AppConfig): R
     },
     prices: (symbols) => askPrices<{ q: Quotes }>({ symbols }),
     findStocks: (text) => askPrices<{ found: unknown }>({ search: text }),
+    history: (symbol, span) => askPrices<{ points: unknown }>({ history: symbol, span }),
+    news: (symbol) => askPrices<{ news: unknown }>({ news: symbol }),
+    about: (symbol) => askPrices<{ about: unknown }>({ about: symbol }),
     subscribe(uid, onChange) {
       const changes = { event: '*', schema: 'public', table: 'records', filter: `user_id=eq.${uid}` };
       const channel = client
@@ -149,8 +152,11 @@ async function priceErrorCode(response: Response | undefined): Promise<PriceErro
   }
   try {
     const { error } = (await response!.json()) as { error?: string };
-    if (error === 'key' || error === 'busy') {
+    if (error === 'key' || error === 'busy' || error === 'history') {
       return error;
+    }
+    if (error === 'symbols') {
+      return 'old';
     }
   } catch {
     // no readable reply

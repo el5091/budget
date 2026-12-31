@@ -30,9 +30,9 @@ try:
       if price: p.fill('#h-px',price)
       T('#f-hold .pri');W(700)
     def edit(sym,**f):
-      J("s=>[...document.querySelectorAll('#iv-l .hr')].find(r=>r.querySelector('b').textContent===s).click()",sym);W(200)
+      J("s=>[...document.querySelectorAll('#iv-l .hr')].find(r=>r.querySelector('b').textContent===s).click()",sym);W(200);T('#st-own [data-ed]');W(200)
       for k,v in f.items(): p.fill('#ed-'+k,v)
-      T('#ed-s');W(700)
+      T('#ed-s');W(700);J("location.hash='#/invest'");W(200)
     quotes('2026-12-21',AAPL=(200,190),GOOG=(150,155),VTI=(300,300))
     ctx.clock.set_fixed_time('2026-12-21T12:00:00');p.goto(WEB);p.click('#au-sw');p.fill('#au-e','inv@example.com');p.fill('#au-p','velvet otter lantern quilt');p.click('#au-go');p.wait_for_selector('#lk-p2');p.fill('#lk-p1',PHRASE);p.fill('#lk-p2',PHRASE);p.click('#lk-go');p.wait_for_selector('#su-go');W(500);J("document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
     for n,t,b in [('Chase','checking','1000'),('Fidelity','invest','10000')]:

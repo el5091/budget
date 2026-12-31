@@ -8,6 +8,7 @@ import {
   accountSwatch,
   accountType,
   isLiability,
+  planName,
 } from '../model/accountTypes.ts';
 import { accountFlow, balanceOf, netWorth } from '../model/balances.ts';
 import { sharesValue } from '../model/holdings.ts';
@@ -85,7 +86,7 @@ function cardHtml(account: AccountWithBalance) {
   const isBad = owed ? balance > 0 : balance < 0;
   const shares = sharesValue(id);
   return `<div class="card">
-    <div class="row"><span class="chip">${accountSwatch(type)}${accountType(type).name}</span><button data-ed="acct:${esc(id)}">Edit</button></div>
+    <div class="row"><span class="chip">${accountSwatch(type)}${planName(account) || accountType(type).name}</span><button data-ed="acct:${esc(id)}">Edit</button></div>
     <b>${esc(name)}</b>${owed ? '<span class="mute" style="font-size:13px;margin-bottom:-6px">Owed</span>' : ''}
     <p class="num${isBad ? ' neg' : ''}">${money(balance)}</p>
     ${shares > 0 ? `<p class="mute" style="font-size:14px">Shares ${moneyWhole(shares)} · Cash ${moneyWhole(balance - shares)}</p>` : ''}

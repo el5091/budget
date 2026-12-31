@@ -26,7 +26,7 @@ EVERYTHING = {
     'acct': [
         {'id': 'chk', 'name': 'Checking 🏦', 'type': 'checking', 'open': 2400.55, 'keep': 500},
         {'id': 'sav', 'name': 'Savings', 'type': 'savings', 'open': 8200},
-        {'id': 'inv', 'name': 'Brokerage', 'type': 'invest', 'open': 14500},
+        {'id': 'inv', 'name': 'Brokerage', 'type': 'invest', 'open': 14500, 'plan': 'roth'},
         {'id': 'cash', 'name': 'Кошелёк', 'type': 'cash', 'open': 0},
         {'id': 'card', 'name': "Rewards 'gold' card", 'type': 'credit', 'open': 310.1},
         {'id': 'loan', 'name': 'Car loan', 'type': 'loan', 'open': 9800},
@@ -70,6 +70,9 @@ EVERYTHING = {
         {'id': 'cats', 'cats': {'wants': [{'name': 'From before'}]}},
         {'id': 'checkin', 'done': '2026-12-27'},
         {'id': 'year', 'seen': '2025'},
+        {'id': 'invest', 'sort': 'gain', 'up': True},
+        {'id': 'list_main', 'name': 'Maybe later'},
+        {'id': 'list_a', 'name': 'Chips 🍟'},
         {'id': 'plan1', 'name': 'Tight month', 'needs': 60, 'wants': 10, 'savings': 20, 'invest': 10},
     ],
     'rec': [
@@ -80,15 +83,21 @@ EVERYTHING = {
         {'id': 'rb', 'kind': 'pay', 'freq': 'biweekly', 'start': '2026-12-25', 'day': 25, 'active': True, 'vary': True, 't': {**CHECK, 'net': 0}},
     ],
     'hold': [
-        {'id': 'h1', 'sym': 'AAPL', 'name': 'Apple', 'acct': 'inv', 'sh': 10.12345, 'cost': 1500.5, 'base': 1600, 'off': 1600, 'rg': 12.5, 'in': True, 'since': '2026-06-01'},
+        {'id': 'h1', 'sym': 'AAPL', 'name': 'Apple', 'acct': 'inv', 'sh': 10.12345, 'cost': 1500.5, 'base': 1600, 'off': 1600, 'rg': 12.5, 'in': True, 'since': '2026-06-01', 'lots': [{'d': '2025-06-01', 'sh': 4, 'c': 600.25}, {'d': '2026-06-01', 'sh': 1.5}]},
         {'id': 'h2', 'sym': 'BRK.B', 'name': 'Berkshire', 'acct': 'inv', 'sh': 2, 'base': 900, 'off': 0, 'since': '2026-07-01'},
         {'id': 'h3', 'sym': 'GOOGL', 'name': 'Google', 'sh': 0, 'watch': True},
+        {'id': 'h5', 'sym': 'GOOGL', 'sh': 0, 'watch': True, 'list': 'list_a'},
+        {'id': 'h6', 'sym': 'BTC-USD', 'name': 'Bitcoin', 'acct': 'inv', 'sh': 0.00012345, 'base': 6, 'off': 0},
         {'id': 'h4', 'sym': 'SOLD', 'name': 'Sold Out', 'acct': 'inv', 'sh': 0, 'cost': 0, 'base': 0, 'off': -300, 'rg': 55},
     ],
     'mkt': [
         {'id': 'last', 'at': 0, 'q': {'AAPL': QUOTE, 'BRK.B': {'p': 480, 'pc': 481, 't': 0}, 'GOOGL': QUOTE}},
         {'id': 'd20261130', 'd': '2026-11-30', 'v': 2500, 'g': 100, 'a': {'inv': 42.5}},
         {'id': 'd20261229', 'd': '2026-12-29', 'v': 2600, 'g': 200, 'a': {'inv': -7}},
+    ],
+    'trade': [
+        {'id': 't1', 'acct': 'inv', 'sym': 'AAPL', 'd': '2026-06-01', 'k': 'buy', 'sh': 1.5, 'amt': 300, 'key': 'a|b'},
+        {'id': 't2', 'acct': 'inv', 'sym': 'AAPL', 'd': '2026-08-14', 'k': 'div', 'sh': 0, 'amt': 2.6, 'key': 'c'},
     ],
     'goal': [
         {'id': 'g1', 'name': 'Emergency fund', 'amt': 10000, 'acct': 'sav', 'rank': 1, 'by': '2027-06-01'},
@@ -172,6 +181,10 @@ def steps(t):
         """The words, amounts and choices on every tab."""
         return page.evaluate("""()=>Object.fromEntries([...document.querySelectorAll('[data-v]')].map((e,i)=>[e.dataset.v+' '+(e.id||i),e.textContent.replace(/\\s+/g,' ').trim()]))""")
 
+    # past prices are fetched and saved too, but a backup leaves them out
+    prices = [['2026-12-28', 190], ['2026-12-29', 191]]
+    market = json.dumps({'history': {f'{s} years': prices for s in ('AAPL', 'BRK.B', 'BTC-USD', 'SPY')}}).encode()
+    urllib.request.urlopen(urllib.request.Request(API + '/setmarket', data=market)).read()
     t.visit(TODAY)
     t.sign_up('first@example.com')
     page = t.page
@@ -217,6 +230,11 @@ def steps(t):
     twice.pop('cfg/setup')
     twice.pop(TODAYS_SNAPSHOT)
     check('restoring twice adds nothing', differences(twice, want), {})
+
+    third.view('invest')
+    third.page.wait_for_timeout(1500)
+    kept = opened(third.page, download(third.page))
+    check('past prices are drawn but left out', [third.page.locator('#iv-c polyline').count(), 'hist' in kept], [1, False])
 
     # files that are not whole
     check('wrong passphrase', restore(other.page, backup, 'not the passphrase'), 'That passphrase does not open this backup.')

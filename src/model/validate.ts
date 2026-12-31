@@ -99,7 +99,7 @@ const TRADE_KINDS = ['buy', 'sell', 'div', 'in', 'out', 'split'];
 const readSnapshot = shape({ d: date, v: number, g: number, a: mapOf(number) });
 
 const READERS: Record<Collection, (value: unknown) => Fields> = {
-  acct: shape({ name: text, type: text, open: number, keep: optionalNumber }),
+  acct: shape({ name: text, type: text, open: number, keep: optionalNumber, plan: optionalText }),
   pay: shape({ date, ...paycheckFields }),
   exp: shape({ date, ...expenseFields }),
   owed: shape({
@@ -144,6 +144,13 @@ const READERS: Record<Collection, (value: unknown) => Fields> = {
     sh: number,
     amt: optionalNumber,
     key: requiredText,
+  }),
+  hist: shape({
+    sym: ticker,
+    at: date,
+    s: date,
+    o: (v) => listOf(number)(v ?? []),
+    p: (v) => listOf(number)(v ?? []),
   }),
   mkt: (value) => (object(value).q ? readLatestPrices : readSnapshot)(value),
 };

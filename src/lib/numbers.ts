@@ -18,8 +18,10 @@ export const newId = () => Date.now().toString(36) + Math.random().toString(36).
 
 const roundTo = (n: number, digits: number) => Number(n.toFixed(digits));
 export const roundCents = (n: number) => Math.round(n * 100) / 100;
-export const roundPrice = (n: number) => roundTo(n, 4);
-export const roundShares = (n: number) => roundTo(n, 6);
+/** Some crypto costs a tiny part of a cent. */
+export const roundPrice = (n: number) => roundTo(n, n < 1 ? 10 : 4);
+/** Crypto is counted to eight digits. */
+export const roundShares = (n: number) => roundTo(n, 8);
 
 /** What was typed in a box, as a number or a sum; 0 when empty. */
 export const toNumber = (text: string | null | undefined) => calculate(text ?? '') ?? 0;

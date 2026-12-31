@@ -9,8 +9,9 @@ import {
 } from '../app/prices.ts';
 import { $, $$, $input, $select, esc, optionHtml, setHtml } from '../lib/dom.ts';
 import { clearInputs, numberOf, onSubmit, textOf } from '../lib/forms.ts';
-import { changeHtml, formatShares, money, plural } from '../lib/format.ts';
+import { changeHtml, formatShares, money, plural, priceMoney } from '../lib/format.ts';
 import { newId, roundCents, roundShares } from '../lib/numbers.ts';
+import { shownSymbol } from '../model/assets.ts';
 import { assetAccounts, balanceOf, findAccount } from '../model/balances.ts';
 import { listedSymbols, ownedHoldings, sharesValue } from '../model/holdings.ts';
 import { lotsOf, withLots } from '../model/lots.ts';
@@ -22,8 +23,8 @@ import { deleteRecord, records, saveRecord } from '../state/records.ts';
 import { session } from '../state/session.ts';
 import { fillAccountSelect } from './accounts.ts';
 import { closeAddDialog, isAddOpen, openAddDialog, showAddError } from './addDialog.ts';
-import { dayChange } from './investments.ts';
 import { onLockScreen } from './lockScreen.ts';
+import { dayChange } from './stockBits.ts';
 import { initStockSearch, knownName } from './stockSearch.ts';
 import { toast } from './toast.ts';
 
@@ -42,6 +43,14 @@ export function openForList(listId: string) {
   $select('#h-li').value = listId;
   updateFields();
   openAddDialog('hold');
+}
+/** Opens the form with a stock already chosen. */
+export function openForStock(symbol: string, kind: 'own' | 'watch') {
+  $select('#h-kind').value = kind;
+  $input('#h-sym').value = symbol;
+  updateFields();
+  openAddDialog('hold');
+  void loadPreview();
 }
 function updateFields() {
   const isWatching = $select('#h-kind').value === 'watch';
@@ -86,7 +95,7 @@ function drawPreview() {
       : '';
   setHtml(
     $('#h-sum'),
-    `<div><b>${esc(symbol)}</b>${name ? ` <span>${esc(name)}</span>` : ''}</div> <div><b>${money(quote.p)}</b> ${dayChange(quote)}</div>${total}`,
+    `<div><b>${esc(symbol)}</b>${name ? ` <span>${esc(name)}</span>` : ''}</div> <div><b>${priceMoney(quote.p)}</b> ${dayChange(quote)}</div>${total}`,
   );
 }
 
@@ -219,7 +228,7 @@ async function addStock() {
   clearInputs('#h-sym', '#h-sh', '#h-cost', '#h-px', '#h-on');
   $('#h-pxw').hidden = true;
   drawPreview();
-  toast(isWatching ? `Watching ${symbol}` : `${symbol} added`, () =>
+  toast(isWatching ? `Watching ${shownSymbol(symbol)}` : `${shownSymbol(symbol)} added`, () =>
     existing ? saveRecord('hold', existing) : deleteRecord('hold', holding.id),
   );
 }

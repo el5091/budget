@@ -32,6 +32,16 @@ const BRANDS: [words: string, ...stocks: [symbol: string, name: string][]][] = [
     ['IVV', 'iShares S&P 500 ETF'],
   ],
   ['nasdaq 100', ['QQQ', 'Invesco QQQ (Nasdaq 100)']],
+  ['bitcoin btc crypto', ['BTC-USD', 'Bitcoin']],
+  ['ethereum ether eth crypto', ['ETH-USD', 'Ethereum']],
+  ['solana sol crypto', ['SOL-USD', 'Solana']],
+  ['xrp ripple crypto', ['XRP-USD', 'XRP']],
+  ['dogecoin doge crypto', ['DOGE-USD', 'Dogecoin']],
+  ['cardano ada', ['ADA-USD', 'Cardano']],
+  ['litecoin ltc', ['LTC-USD', 'Litecoin']],
+  ['chainlink', ['LINK-USD', 'Chainlink']],
+  ['avalanche avax', ['AVAX-USD', 'Avalanche']],
+  ['shiba inu shib', ['SHIB-USD', 'Shiba Inu']],
   ['total stock market', ['VTI', 'Vanguard Total Stock Market ETF']],
 ];
 /** At the start of a word, so "bell" finds Taco Bell but "oogle" finds nothing. */

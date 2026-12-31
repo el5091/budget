@@ -18,7 +18,9 @@ export interface StoredRow extends SealedRow {
 }
 /** What an emailed code is for. */
 export type CodePurpose = 'reset' | 'invite';
-export type PriceError = 'setup' | 'key' | 'busy' | 'down' | 'net';
+/** old: the function was deployed before it could do this. history: the key for past prices is missing. */
+export type PriceError = 'setup' | 'key' | 'busy' | 'down' | 'net' | 'old' | 'history';
+export type HistorySpan = 'day' | 'week' | 'years';
 
 /** The most rows one `pull` returns. */
 export const PAGE_SIZE = 1000;
@@ -53,5 +55,10 @@ export interface Remote {
   prices?(symbols: string[]): Promise<{ q: Quotes }>;
   /** Stocks whose name or ticker fits. */
   findStocks?(text: string): Promise<{ found: unknown }>;
+  /** Past prices, oldest first: [day or seconds, price]. */
+  history?(symbol: string, span: HistorySpan): Promise<{ points: unknown }>;
+  /** Headlines about a stock, or about everything for ''. */
+  news?(symbol: string): Promise<{ news: unknown }>;
+  about?(symbol: string): Promise<{ about: unknown }>;
   subscribe(uid: string, onChange: () => void): () => void;
 }

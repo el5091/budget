@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (2537 checks, see Testing)
+- [x] App complete and tested (2789 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off (it must be on before inviting anyone, README step 9), and new sign-ups are off (checked Dec 22, 2026). People join by invitation (README step 9); sign-ups stay off, and `inviteOnly` in `config.js` hides the form.
@@ -60,7 +60,7 @@ npm test           # build, then every suite (about a minute and a half)
 
 ## Layout
 
-Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/accounts`, `#/invest`, `#/me`. **+ Add** is last at every size. The bar is at the bottom at 760px and below, at the top above that. **+ Add** opens the `#add` dialog from anywhere (`data-add="exp|pay|owed|acct|hold"`). My account (`#/me`) holds all settings; don't put settings elsewhere.
+Six views and the page of one stock, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/accounts`, `#/invest`, `#/me`. **+ Add** is last at every size. The bar is at the bottom at 760px and below, at the top above that. **+ Add** opens the `#add` dialog from anywhere (`data-add="exp|pay|owed|acct|hold"`). My account (`#/me`) holds all settings; don't put settings elsewhere.
 
 - **First-time setup** (`#su`): balances → paycheck → targets. Drafts stay in memory and save only at the end. Opens by itself once, only when the budget is empty and `cfg/setup.done` is unset.
 - **Starter checklist** (`#chk`) and **tour** (`#tour`, steps in `STEPS`, `src/ui/tour.ts`). Progress lives in the encrypted record `cfg/setup`: `done`, `tour`, `hide`, `backup` (last backup date).
@@ -137,6 +137,15 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - `hold.name` is the company's name, saved when picked from the list; `findMissingNames` (`src/app/stockNames.ts`) looks up the rest by ticker after a price refresh.
   - The add form fetches the price once a stock is chosen (`preview` in `addStock.ts`) and reuses it when saving.
   - Totals: `gainSinceBought` counts only stocks whose price paid is known, and the page names the others. Above 760px the rows are columns with headings; below, each amount carries its own label (`.hl`).
+  - `hold.lots` = purchases with a known day (`model/lots.ts`); what they do not cover has none. Sales use the oldest first. Editable on the stock's page.
+  - **Import from broker** (`importBroker.ts`, `model/brokerFile.ts`): Robinhood, Schwab and Fidelity files, read on the device. Each line is kept as a `trade` with a `key`, so importing twice adds nothing. Dividends come from there.
+  - **Watchlists** (`model/watchlists.ts`): `cfg/list_…` holds a name; a watched `hold` points at it with `list`. Without one it is on the first list, which is only saved once renamed.
+  - **Stock page** (`#/stock`, `stockPage.ts`): which stock is in `openStock`, not in the address.
+  - **Past prices** (`app/market.ts`, `model/priceHistory.ts`): Twelve Data, 8 questions a minute, so `fillHistories` goes slowly and says how far it is. Days are saved packed in `hist` (weekly beyond two years), fetched again after 3 days, left out of backups. Within a day or week they stay in memory. Until they arrive, or without `TWELVEDATA_KEY`, the line uses the daily `mkt` records.
+  - The line shows today's shares, each from the day it was bought; shares without a day count all along. Money added in between is not a gain (`boughtBetween`).
+  - **Crypto** is written `BTC-USD` and priced by Coinbase without a key; `shownSymbol` drops the ending.
+  - `acct.plan` marks a 401(k), Roth, IRA, HSA or crypto wallet; the type stays `invest`. In selects it is `invest/roth`. **Add each year's IRS limits to `model/limits.ts`**; a year without them shows nothing.
+  - Facts (`model/stockFacts.ts`) say what is, never what to do. Headlines are never called the reason for a move. News text is untrusted: `esc`, https links only, `noreferrer`.
 - **Import from bank** (`#im`, `src/ui/importBank.ts`): reads a CSV on the device, shows every line for review, saves only what is ticked.
   - `readBankFile` finds the columns by name (or by their contents) and works out which sign means spending; "Swap them" is the way out if that is wrong. Refunds (`refundChance`): what says so, or a shop you know crediting a card, starts ticked; other card credits and shops you know start unticked.
   - Other money in (`bankIncome.ts`): a paycheck, money in, or a move from another account, each changeable in its row. A move without a known source starts unticked. A payment on a card's own file is a move from checking.
@@ -178,13 +187,13 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
   - Answers can get lost on the way: `isNoAnswer` errors mean it may have happened. Steps that cannot be repeated check with `currentUser` first. "Remove it" there wipes it.
   - Storage limits are in `supabase-setup.sql`: 64 KB a record, 50,000 records and 25 MB a person. Going over shows "your online storage is full".
   - Keep `public/privacy.html` true: change it with anything that sends or stores something new.
-- **Prices:** only ticker symbols, and what is typed to find a stock, leave, through `supabase/functions/prices/index.ts`, which checks for a real signed-in user itself (Supabase's own check accepts the public key). `FINNHUB_KEY` lives only in Supabase secrets.
+- **Prices:** only ticker symbols, and what is typed to find a stock, leave, through `supabase/functions/prices/index.ts`, which checks for a real signed-in user itself (Supabase's own check accepts the public key). `FINNHUB_KEY` and `TWELVEDATA_KEY` live only in Supabase secrets. Never put a ticker in a record's id or in the address: ids are readable on the server, and browsers remember addresses.
 - The app refuses to run inside a frame.
 - `supabase-separation-test.sql` checks on the live database that accounts are kept apart, limited and deletable (17 checks, always undoes itself; success is reported as an intentional error). Rerun after any change to `supabase-setup.sql`. The earlier 11 passed on the live project Dec 22, 2026; the new ones only in a scratch Postgres so far.
 
 ## Data and crypto (do not weaken)
 
-- **Lists in `records`:** `acct`, `pay`, `exp`, `owed`, `cfg` (settings: `targets`, `setup`, `words`), `rec`, `hold`, `mkt`, `goal`. Each item is one record `{coll, id, data}`.
+- **Lists in `records`:** `acct`, `pay`, `exp`, `owed`, `cfg` (settings: `targets`, `setup`, `words`), `rec`, `hold`, `mkt`, `goal`, `trade`, `hist`. Each item is one record `{coll, id, data}`.
 - **Per-record encryption:** AES-256-GCM with additional data `"{coll}/{id}"`, so a sealed record can't be swapped between slots. Stored shape `{v, iv, ct}`.
 - **Key setup:**
   - A random 32-byte data key (DEK) encrypts everything.
@@ -278,7 +287,7 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `alerts_test.js` (23): when an account or bucket is worth a warning.
 - `week_test.js` (20) / `weekly_test.py` (67): the week, the usual one, higher bills; the check-in and alerts on screen.
 - `year_test.js` (33) / `year_review_test.py` (66): a year added up by hand; every slide, hiding amounts, a year with huge amounts and long names, every size.
-- `backup_test.py` (21): a budget with every kind of entry and field, backed up and restored into a new account: entries and screens the same, on another device too; damaged and cut-short files; unreadable entries; 6,000 entries; a backup asked for while entries are still opening. **A new kind of entry or field goes in its `EVERYTHING`.**
+- `backup_test.py` (22): a budget with every kind of entry and field, backed up and restored into a new account: entries and screens the same, on another device too; damaged and cut-short files; unreadable entries; 6,000 entries; a backup asked for while entries are still opening. **A new kind of entry or field goes in its `EVERYTHING`.**
 - `recovery_test.js` (14) / `recovery_test.py` (71): the key's shape and typing mistakes; making, using, replacing and removing it across devices, a missing key record, backups.
 - `bank_income_test.js` (28) / `import_income_test.py` (40): what money in on a statement is, and that nothing counts twice across a savings, a checking and a card file.
 - `money_in_test.js` (20): what other money in raises and leaves alone; `money_in_test.py` (84): logged, repeating, varying, edited, made from an old refund, and transfers.
@@ -290,7 +299,12 @@ Six views, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/
 - `accounts_test.py` (108): codes, invitations, password and email changes, deleting, storage limits, the privacy page.
 - `sessions_test.py` (20): two people in one browser, a device signed out from elsewhere, lost answers, interrupted steps, entries that are too long.
 - `supabase_test.py` (11): what the real library sends to Supabase for all of that.
-- `prices_test.js` (36): the Supabase price and search function, run in Node with stand-ins.
+- `prices_test.js` (56): the Supabase function (prices, search, past prices, news, facts, crypto), run in Node with stand-ins.
+- `broker_test.js` (35) / `broker_import_test.py` (47): brokers' files and purchase days; importing, importing again, sorting, sizes.
+- `history_test.js` (34): past prices, gains, the index fund comparison, limits, the mix and the facts, by hand.
+- `market_queue_test.js` (9): twenty stocks against a service that answers 8 questions a minute, on a pretend clock.
+- `market_test.py` (69): the stock page, charts, news, facts, crypto and retirement accounts; missing keys, hostile headlines, lock, sizes.
+- `watchlists_test.py` (37): making, renaming, filling and deleting lists.
 - `stock_names_test.js` (19) / `stock_search_test.py` (15): brand names and merging; suggestions by keyboard and mouse, failures, lock, sizes.
 - `invest_page_test.py` (35): the page's totals, names and columns, the price in the form, the chart's scale, sizes in light and dark.
 - `layout_test.py` (25): Owed to me, account bars and small-phone forms do not overlap or get crushed.

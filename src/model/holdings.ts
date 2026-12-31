@@ -29,6 +29,11 @@ export const ownedHoldings = () => records.hold.filter((h) => !h.watch);
 export const isListed = (h: Holding) => h.watch === true || h.sh > 0;
 export const listedSymbols = () => [...new Set(records.hold.filter(isListed).map((h) => h.sym))].sort();
 
+/** Compared with: a fund that follows the 500 largest US companies. */
+export const INDEX = 'SPY';
+/** Only purchases with a day and a price paid can be compared. */
+export const isComparable = (h: Holding) => h.sh > 0 && lotsOf(h).some((lot) => lot.c != null);
+
 export function holdingValue(h: Holding) {
   if (!(h.sh > 0)) {
     return 0;

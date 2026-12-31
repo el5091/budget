@@ -55,6 +55,43 @@ export function clearChart(selector: string) {
   const svg = $<SVGSVGElement>(selector);
   svg.innerHTML = '';
   svg.style.height = '0';
+  placedIn.delete(selector);
+}
+
+interface Placed {
+  x: number;
+  y: number;
+}
+const placedIn = new Map<string, { points: Placed[]; color: string; baseline: number }>();
+/** Marks the point nearest to the pointer, by mouse or finger, and tells which one; −1 when it leaves. */
+export function trackChart(selector: string, show: (index: number) => void) {
+  const svg = $<SVGSVGElement>(selector);
+  const clear = () => {
+    svg.querySelector('.trk')?.remove();
+    show(-1);
+  };
+  const follow = (event: PointerEvent) => {
+    const chart = placedIn.get(selector);
+    if (!chart || !svg.innerHTML) {
+      return;
+    }
+    const x = event.clientX - svg.getBoundingClientRect().left;
+    const nearest = chart.points.reduce(
+      (best, p, i) => (Math.abs(p.x - x) < Math.abs(chart.points[best]!.x - x) ? i : best),
+      0,
+    );
+    const { x: at, y } = chart.points[nearest]!;
+    svg.querySelector('.trk')?.remove();
+    svg.insertAdjacentHTML(
+      'beforeend',
+      `<g class="trk" pointer-events="none"><line x1="${at}" x2="${at}" y1="${TOP}" y2="${chart.baseline}" stroke="var(--mute)" stroke-dasharray="3 3"/><circle cx="${at}" cy="${y}" r="5" fill="${chart.color}"/></g>`,
+    );
+    show(nearest);
+  };
+  svg.addEventListener('pointerdown', follow);
+  svg.addEventListener('pointermove', follow);
+  svg.addEventListener('pointerleave', clear);
+  svg.addEventListener('pointercancel', clear);
 }
 
 export interface LinePoint {
@@ -79,6 +116,7 @@ export function drawLineChart(
     y: chart.y(p.value, scale),
     isLast: i === points.length - 1,
   }));
+  placedIn.set(selector, { points: placed, color, baseline: chart.baseline });
   const first = placed[0]!;
   const last = placed.at(-1)!;
   const line = placed.map((p) => `${p.x},${p.y}`).join(' ');

@@ -15,6 +15,7 @@ export const records: Records = {
   hold: [],
   mkt: [],
   trade: [],
+  hist: [],
   goal: [],
 };
 

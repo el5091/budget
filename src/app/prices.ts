@@ -3,11 +3,13 @@ import { withTimeout } from '../lib/async.ts';
 import { compactDate } from '../lib/dates.ts';
 import { roundCents, roundPrice, sumBy } from '../lib/numbers.ts';
 import {
+  INDEX,
   LATEST_PRICES_ID,
   dailySnapshots,
   holdingDrift,
   holdingGain,
   holdingValue,
+  isComparable,
   latestPrices,
   listedSymbols,
   ownedHoldings,
@@ -35,6 +37,14 @@ export const PRICE_ERRORS: Record<PriceError, { text: string; whileAdding: strin
   key: {
     text: 'The price key is missing or was not accepted. Check FINNHUB_KEY in Supabase.',
     whileAdding: 'The price key is missing or was not accepted. You can type its price for now.',
+  },
+  old: {
+    text: 'This needs the newest version of the prices function in Supabase. The README has the steps.',
+    whileAdding: 'No price was found. You can type its price for now.',
+  },
+  history: {
+    text: 'Charts of past prices need a second free key, TWELVEDATA_KEY. The README has the steps.',
+    whileAdding: 'No price was found. You can type its price for now.',
   },
   busy: {
     text: 'Too many lookups in the last minute. Try again in a minute.',
@@ -109,7 +119,8 @@ export async function refreshPrices({ force = false } = {}) {
   lastTry = Date.now();
   onStatus();
   try {
-    const quotes = await fetchQuotes(symbols);
+    const isCompared = ownedHoldings().some(isComparable) && !symbols.includes(INDEX);
+    const quotes = await fetchQuotes(isCompared ? [...symbols, INDEX] : symbols);
     if (!session.key) {
       return;
     }

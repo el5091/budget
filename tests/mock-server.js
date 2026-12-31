@@ -1,5 +1,5 @@
 // Stand-in for Supabase: accounts + one records table, server clock decides order.
-import http from 'node:http';let quotes={},stocks={};const searched=[];const asked=[],users={},codes={},rows=new Map();let seq=0,people=0,room=Infinity,oneCode=false,longest=Infinity;
+import http from 'node:http';let quotes={},stocks={},market={};const looked=[];const searched=[];const asked=[],users={},codes={},rows=new Map();let seq=0,people=0,room=Infinity,oneCode=false,longest=Infinity;
 const stamp=()=>{const d=new Date();seq=(seq+1)%1000;return d.toISOString().replace('Z','').slice(0,23)+String(seq).padStart(3,'0')+'+00:00'};
 // Postgres jsonb hands keys back shortest first, not in the order they were sent
 const CODE=()=>String(Math.floor(1e5+Math.random()*9e5)),find=uid=>Object.keys(users).find(e=>users[e].uid===uid);
@@ -32,6 +32,9 @@ http.createServer((q,s)=>{s.setHeader('access-control-allow-origin','*');s.setHe
   if(u.pathname==='/search'){searched.push(j.text);if(stocks.fail)return send({error:'symbols'},400);return send({found:stocks[j.text]||[]})}
   if(u.pathname==='/setquotes'){quotes=j;return send({ok:1})}
   if(u.pathname==='/prices'){asked.push(j.symbols);if(quotes.fail)return send({error:quotes.fail},500);const q={},bad=[];for(const s of j.symbols)if(quotes[s])q[s]=quotes[s];else bad.push(s);return send({q,bad})}
+  if(u.pathname==='/setmarket'){market=j;return send({ok:1})}
+  if(u.pathname==='/looked')return send(looked);
+  if(['/history','/news','/about'].includes(u.pathname)){const what=u.pathname.slice(1);looked.push([what,j.symbol,j.span||'']);if(market.fail)return send({error:market.fail},500);const all=market[what];if(!all)return send({error:what==='history'?'history':'old'},500);const got=all[what==='history'?j.symbol+' '+j.span:j.symbol];return send(what==='history'?{points:got||[]}:{[what]:got||(what==='news'?[]:{})})}
   if(u.pathname==='/asked')return send(asked);
   if(u.pathname==='/dump')return send([...rows.values()]);
   send({error:'nope'},404)})}).listen(Number(process.env.PORT));

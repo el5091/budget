@@ -50,6 +50,7 @@ import { initSetup } from './ui/setup.ts';
 import { initSignIn } from './ui/signIn.ts';
 import { initSortWords } from './ui/sortWordSettings.ts';
 import { initSplitEditor } from './ui/splitEditor.ts';
+import { drawStock, initStockPage } from './ui/stockPage.ts';
 import { initSubcategorySettings } from './ui/subcategorySettings.ts';
 import { initStepper } from './ui/stepper.ts';
 import { initToast } from './ui/toast.ts';
@@ -97,6 +98,7 @@ initWeekly();
 initYearReview();
 initSafeToSpend();
 initInvestments();
+initStockPage();
 initWatchlists();
 initAddForms();
 initAddMoneyIn();
@@ -129,8 +131,9 @@ const redrawCharts = new ResizeObserver(() => {
   drawMoneyFlow();
   drawTrends();
   drawInvestments();
+  drawStock();
 });
-for (const chart of ['#sk', '#tr-nw', '#iv-cw']) {
+for (const chart of ['#sk', '#tr-nw', '#iv-cw', '#st-cw']) {
   redrawCharts.observe($(chart));
 }
 

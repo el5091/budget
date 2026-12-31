@@ -42,11 +42,14 @@ async function allOpened() {
   }
 }
 
+/** Past prices are only a copy of what anyone can look up; they would make the file many times larger. */
+const IN_BACKUP = COLLECTIONS.filter((c) => c !== 'hist');
+
 async function buildBackup() {
   await allOpened();
   const { v, salt, it, wk, check, kid } = session.keyRecord!;
   const everything = Object.fromEntries(
-    COLLECTIONS.map((c) => [c, records[c].map((r) => ({ ...toStored(r), id: r.id }))]),
+    IN_BACKUP.map((c) => [c, records[c].map((r) => ({ ...toStored(r), id: r.id }))]),
   );
   const backup: Backup = {
     app: APP_ID,

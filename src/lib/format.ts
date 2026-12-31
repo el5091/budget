@@ -20,7 +20,11 @@ export function moneyScale(values: number[]) {
   return new Set(short).size === short.length ? short : values.map(moneyWhole);
 }
 export const signedMoney = (n: number) => (n < 0 ? MINUS : '+') + money(Math.abs(n));
-export const formatShares = (n: number) => String(Number(n.toFixed(6)));
+export const formatShares = (n: number) =>
+  n > 0 && n < 0.01 ? n.toFixed(8).replace(/0+$/, '') : String(Number(n.toFixed(6)));
+const small = currency({ maximumSignificantDigits: 4, minimumFractionDigits: 2 });
+/** The price of one share: below a dollar the cents are not enough. */
+export const priceMoney = (n: number) => (n > 0 && n < 1 ? write(small, n) : money(n));
 /** What an expense cost, or with a plus what a refund gave back. */
 export const spentMoney = (n: number) => (n < 0 ? signedMoney(-n) : money(n));
 

@@ -415,18 +415,26 @@
                       <dt>Cash in the same accounts</dt>
                       <dd id="iv-ca"></dd>
                     </div>
+                    <div id="iv-dvw" hidden>
+                      <dt>Dividends this year</dt>
+                      <dd id="iv-dv"></dd>
+                    </div>
+                    <div id="iv-cmw" hidden>
+                      <dt>Same money in the S&amp;P 500</dt>
+                      <dd id="iv-cm"></dd>
+                      <dd class="note" id="iv-cmn"></dd>
+                    </div>
                   </dl>
                 </div>
                 <div id="iv-cw" hidden>
                   <div class="hd">
-                    <p id="iv-g"></p>
-                    <div class="rng" id="iv-rng" role="group" aria-label="Range">
-                      <button data-iv="7" aria-pressed="true">Week</button
-                      ><button data-iv="30" aria-pressed="false">Month</button
-                      ><button data-iv="365" aria-pressed="false">Year</button>
-                    </div>
+                    <p><span id="iv-g"></span> <span class="mute rd" id="iv-rd"></span></p>
+                    <div class="rng" id="iv-rng" role="group" aria-label="Range"></div>
                   </div>
                   <svg id="iv-c" role="img" aria-label="Value of your shares over time"></svg>
+                  <p class="mute note">
+                    <span id="iv-n"></span> <button class="lnk" id="iv-again" hidden>Try again</button>
+                  </p>
                 </div>
               </div>
               <div class="ivo" id="iv-o">
@@ -435,9 +443,74 @@
                 <button id="iv-nl">New watchlist</button>
               </div>
               <div id="iv-l"></div>
+              <div class="ivx" id="iv-x">
+                <div>
+                  <h3>Your mix</h3>
+                  <div class="alloc" id="iv-mb"></div>
+                  <div class="alab" id="iv-ml"></div>
+                  <div id="iv-lm"></div>
+                </div>
+                <div>
+                  <h3>Good to know</h3>
+                  <ul class="fct" id="iv-kl"></ul>
+                  <p class="tb"><b>Did you know?</b> <span id="iv-tb"></span></p>
+                  <p class="mute note">These are facts, not advice on what to buy or sell.</p>
+                </div>
+              </div>
+              <div id="iv-mv" hidden>
+                <h3>Moving the most</h3>
+                <div class="mvs" id="iv-mvl"></div>
+                <p class="mute note">The latest headline for each. It may not be the reason.</p>
+              </div>
+              <div class="ivn">
+                <h3>In the news</h3>
+                <div class="nws" id="iv-nwl"></div>
+              </div>
               <p class="mute ivp">
                 Only tickers and what you type to find a stock are looked up, never your shares or balances.
               </p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div data-v="stock" hidden>
+        <section class="band" id="stock">
+          <div class="wrap" id="st" hidden>
+            <a class="toin" href="#/invest">‹ Investments</a>
+            <div class="hd sth">
+              <div id="st-h"></div>
+              <div class="flt">
+                <button id="st-w">Watch</button><button class="pri" id="st-add">Add shares</button>
+              </div>
+            </div>
+            <div id="st-cw">
+              <div class="hd">
+                <p><span id="st-g"></span> <span class="mute rd" id="st-r"></span></p>
+                <div class="rng" id="st-rng" role="group" aria-label="Range"></div>
+              </div>
+              <svg id="st-c" role="img" aria-label="Price over time"></svg>
+              <p class="mute" id="st-m" role="status"></p>
+            </div>
+            <div class="ivx">
+              <div>
+                <h3>What you have</h3>
+                <div id="st-own"></div>
+              </div>
+              <div>
+                <h3>In numbers</h3>
+                <dl class="ivs" id="st-k"></dl>
+                <div id="st-fw">
+                  <h3>Good to know</h3>
+                  <ul class="fct" id="st-f"></ul>
+                  <p class="mute note">These are facts, not advice on what to buy or sell.</p>
+                </div>
+              </div>
+            </div>
+            <div class="ivn">
+              <h3>In the news</h3>
+              <p class="why" id="st-why"></p>
+              <div class="nws" id="st-n"></div>
             </div>
           </div>
         </section>

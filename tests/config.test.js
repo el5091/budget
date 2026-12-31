@@ -39,6 +39,10 @@ window.BT_CONFIG = { accountsReady: true };
       throw new Error('Signed out');
     }
   };
+  const coded = (p, body) =>
+    call(p, body).catch((e) => {
+      throw Object.assign(e, { code: e.message });
+    });
   const mine = (more) => ({ uid: s.uid, sid: s.sid, how: s.how, ...more });
   window.BT_REMOTE = {
     async session() {
@@ -74,6 +78,9 @@ window.BT_CONFIG = { accountsReady: true };
         throw e;
       }
     },
+    history: (symbol, span) => coded('/history', { symbol, span }),
+    news: (symbol) => coded('/news', { symbol }),
+    about: (symbol) => coded('/about', { symbol }),
     findStocks: (text) => call('/search', { text }),
     pull: async (uid, since) => mustBe(uid) || answer(await fetch(`${API}/pull?${new URLSearchParams({ uid: s.uid, sid: s.sid, since: since || '' })}`)),
     subscribe(uid, cb) {
