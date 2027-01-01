@@ -79,7 +79,7 @@ EVERYTHING = {
     'rec': [
         {'id': 'rp', 'kind': 'pay', 'freq': 'semi', 'start': '2026-12-01', 'day': 1, 'last': '2026-12-15', 'active': True, 'adj': True, 't': {**CHECK, 'split': [{'to': 'sav', 'pct': 10}]}},
         {'id': 're', 'kind': 'exp', 'freq': 'monthly', 'start': '2026-12-03', 'day': 3, 'last': '2026-12-03', 'active': True, 't': {'desc': 'Netflix', 'amt': 15.49, 'cat': 'wants', 'sub': 'Subscriptions', 'from': 'card', 'to': ''}},
-        {'id': 'rv', 'kind': 'exp', 'freq': 'monthly', 'start': '2026-12-28', 'day': 28, 'active': True, 'vary': True, 't': {'desc': 'Electric', 'amt': 90, 'cat': 'needs', 'from': 'chk', 'to': ''}},
+        {'id': 'rv', 'kind': 'exp', 'freq': 'monthly', 'start': '2026-12-28', 'day': 28, 'active': True, 'vary': True, 'spread': True, 'share': [{'who': 'Sam', 'amount': 0}, {'who': 'Jess', 'amount': 20.5}], 't': {'desc': 'Electric', 'amt': 90, 'cat': 'needs', 'from': 'chk', 'to': ''}},
         {'id': 'rw', 'kind': 'exp', 'freq': 'weekly', 'start': '2026-10-31', 'day': 31, 'last': '2026-11-28', 'active': False, 't': {'desc': 'Paused', 'amt': 5, 'cat': 'wants', 'from': 'chk', 'to': ''}},
         {'id': 'rb', 'kind': 'pay', 'freq': 'biweekly', 'start': '2026-12-25', 'day': 25, 'active': True, 'vary': True, 't': {**CHECK, 'net': 0}},
     ],

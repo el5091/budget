@@ -90,7 +90,7 @@ function bucketAlerts(coming: Coming[], period: Period): Alert[] {
         !isSetAside(item.ref.id) &&
         isInside(item.due ?? item.date),
     );
-    const bills = sumBy(toCome, (item) => item.amount ?? 0);
+    const bills = sumBy(toCome, (item) => item.own ?? item.amount ?? 0);
     const guess = ifGuess(toCome.some((item) => item.estimated));
     const left = roundCents(planned - spent - bills);
     if (left <= -NOTICEABLE) {

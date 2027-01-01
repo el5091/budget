@@ -127,7 +127,7 @@ function planLeft(untilPayday: Coming[], restOfPeriod: Coming[]): SafeToSpend['p
   // a dollar target is for the whole budget; a share of the pay so far only has to last until the next one
   const bills = sumBy(EVERYDAY, (key) =>
     sumBy(isAmountTarget(targets, key) ? restOfPeriod : untilPayday, (item) =>
-      item.kind === key ? (item.amount ?? 0) : 0,
+      item.kind === key ? (item.own ?? item.amount ?? 0) : 0,
     ),
   );
   const [p, s, b] = [planned, spent, bills].map(roundCents) as [number, number, number];

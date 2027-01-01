@@ -8,7 +8,7 @@ import { records } from '../state/records.ts';
 import { currentPeriod, isByPay, periodBefore, periodOf, periodsPerMonth, viewedPeriod } from './period.ts';
 import type { Period } from './period.ts';
 import { FREQUENCIES, entryIdFor, nextDate, nextDateAfter, previousDate, scheduledFor } from './schedule.ts';
-import { ownShare } from './sharedCosts.ts';
+import { ownPartOf, ownShare } from './sharedCosts.ts';
 import { breakdown } from './subcategories.ts';
 import type { SplitBucket } from './subcategories.ts';
 import type { Expense, IsoDate, Repeating, RepeatingExpense } from './types.ts';
@@ -60,7 +60,7 @@ function occurrences(rule: RepeatingExpense, from: IsoDate, to: IsoDate): Occurr
       unpaid.push(due);
     }
   }
-  const expected = expectedBill(rule, records.exp).amount ?? 0;
+  const expected = ownPartOf(rule, expectedBill(rule, records.exp).amount ?? 0);
   return [
     ...paid.map(({ due, amount }) => ({ rule, due, isPaid: true, parts: inParts(rule, due, amount) })),
     ...unpaid.map((due) => ({ rule, due, isPaid: false, parts: inParts(rule, due, expected) })),

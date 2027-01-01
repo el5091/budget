@@ -102,11 +102,19 @@ export interface RepeatingPaycheck extends RepeatingBase {
   /** Paid on the business day before a weekend or bank holiday. */
   adj?: boolean;
 }
+/** Someone who shares an expense. */
+export interface Person {
+  who: string;
+  /** What they pay; 0 for an equal part. */
+  amount: number;
+}
 export interface RepeatingExpense extends RepeatingBase {
   kind: 'exp';
   t: ExpenseTemplate;
   /** With budgets by payday: part of it counts in each budget that leads up to it, not all in the one it is paid in. */
   spread?: boolean;
+  /** Who pays a part of it each time. Logging it makes their IOUs. */
+  share?: Person[];
 }
 export type Repeating = RepeatingPaycheck | RepeatingExpense;
 

@@ -84,7 +84,11 @@ const repeatingFields = {
   active: (value: unknown) => value !== false,
 };
 const readRepeatingPaycheck = shape({ ...repeatingFields, t: shape(paycheckFields) });
-const readRepeatingExpense = shape({ ...repeatingFields, t: shape(expenseFields) });
+const readRepeatingExpense = shape({
+  ...repeatingFields,
+  t: shape(expenseFields),
+  share: listOf(shape({ who: requiredText, amount: number })),
+});
 const readLatestPrices = shape({ at: number, q: mapOf(shape({ p: number, pc: number, t: number })) });
 const readSubcategory = shape({
   name: requiredText,

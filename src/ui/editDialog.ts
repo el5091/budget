@@ -43,6 +43,7 @@ import type {
   Iou,
   Paycheck,
   PaycheckTemplate,
+  Person,
   RecordOf,
   Repeating,
   SplitPart,
@@ -52,6 +53,7 @@ import { deleteRecord, findRecord, records, saveRecord, saveRecords } from '../s
 import type { Entry } from '../state/records.ts';
 import { deleteWithUndo } from './entryRow.ts';
 import { onLockScreen } from './lockScreen.ts';
+import { PeopleSplit } from './peopleSplit.ts';
 import { SplitEditor } from './splitEditor.ts';
 import { fillSubcategorySelect } from './subcategorySelect.ts';
 import { openSplit } from './splitExpense.ts';
@@ -70,7 +72,8 @@ type Control =
   | 'asset' // an account that is not a debt
   | 'accountType'
   | 'frequency'
-  | 'split';
+  | 'split'
+  | 'people';
 const FIELDS = {
   date: { label: 'Date', control: 'date' },
   goal: { label: 'Goal amount', control: 'money' },
@@ -104,6 +107,7 @@ const FIELDS = {
   next: { label: 'Next date', control: 'date' },
   vary: { label: 'The amount varies — ask me each time', control: 'check' },
   adj: { label: 'Paid a day early before weekends and bank holidays', control: 'check' },
+  share: { label: 'Split each one: others owe me their part', control: 'people' },
   active: { label: 'Active — keep logging this', control: 'check' },
   sh: { label: 'Shares', control: 'precise' },
   cps: { label: 'Paid per share', control: 'precise' },
@@ -157,6 +161,24 @@ function followBucket(values: Values) {
   $(idOf('sub')).addEventListener('change', () => {
     $select(idOf('cat')).value = bucketFor(text('sub'), text('cat') as Category);
   });
+}
+const people = new PeopleSplit('#ed-people', () => amount('amt'));
+/** Who shares a repeating bill, for the buckets where that makes sense. */
+function followSharing(share: Person[] = []) {
+  const box = $input(idOf('share'));
+  const update = () => {
+    const isPossible = canShare({ cat: text('cat') as Category, amt: 1 });
+    box.closest('label')!.hidden = !isPossible;
+    $('#ed-people').hidden = !isPossible || !box.checked;
+    people.drawNote();
+  };
+  people.init();
+  people.load(share.length ? share : [{ who: '', amount: 0 }]);
+  for (const field of ['share', 'cat', 'sub'] as const) {
+    $(idOf(field)).addEventListener('change', update);
+  }
+  $(idOf('amt')).addEventListener('input', () => people.drawNote());
+  update();
 }
 /** A refund goes back to where it was paid from, and nowhere else. */
 function followRefund() {
@@ -401,13 +423,17 @@ const scheduleValues = (rule: Repeating) => ({ freq: rule.freq, active: rule.act
 
 const repeatingExpense: Editor<Repeating> = {
   title: () => 'Edit repeating entry',
-  fields: ['desc', 'amt', 'cat', 'sub', 'from', 'to', 'freq', 'next', 'vary', 'active'],
-  setUp: followBucket,
+  fields: ['desc', 'amt', 'cat', 'sub', 'from', 'to', 'freq', 'next', 'vary', 'share', 'active'],
+  setUp(values) {
+    followBucket(values);
+    followSharing(values.share as Person[] | undefined);
+  },
   values: (r) => ({
     ...r.t,
     ...(r.kind === 'exp' ? { amt: r.t.amt || '' } : {}),
     ...scheduleValues(r),
     vary: r.vary,
+    share: r.kind === 'exp' ? r.share : undefined,
   }),
   note: () => RULE_NOTE,
   read(old) {
@@ -416,7 +442,14 @@ const repeatingExpense: Editor<Repeating> = {
     if (old.kind !== 'exp' || !fields.desc || !(fields.amt > 0 || (vary && fields.amt === 0))) {
       return NEEDS_AMOUNT;
     }
-    return { ...readSchedule(old), vary, t: replaceSubcategory({ ...old.t, ...fields }) };
+    const isShared = checked('share') && canShare({ cat: fields.cat, amt: 1 });
+    const error = isShared ? people.problem() : '';
+    if (error) {
+      return { error };
+    }
+    const { share: _old, ...rule } = readSchedule(old);
+    const share = isShared ? { share: people.read() } : {};
+    return { ...rule, vary, ...share, t: replaceSubcategory({ ...old.t, ...fields }) };
   },
 };
 const repeatingPaycheck: Editor<Repeating> = {
@@ -507,6 +540,9 @@ function fieldHtml(name: FieldName, values: Values) {
   const id = `ed-${name}`;
   if (control === 'split') {
     return split.html(String(values.to ?? ''));
+  }
+  if (control === 'people') {
+    return `<label class="ck" hidden><input type="checkbox" id="${id}"${value ? ' checked' : ''}>${label}</label><div class="full" id="ed-people" hidden></div>`;
   }
   if (control === 'check') {
     return `<label class="ck"><input type="checkbox" id="${id}"${value ? ' checked' : ''}>${label}</label>`;
@@ -625,5 +661,6 @@ export function initEditDialog() {
       $(selector).textContent = '';
     }
     editing = null;
+    people.forget();
   });
 }
