@@ -119,6 +119,7 @@ const READERS: Record<Collection, (value: unknown) => Fields> = {
     name: optionalText,
     by: optionalText,
     rule: optionalText,
+    every: (value) => (value == null ? undefined : frequency(value)),
     needs: optionalNumber,
     wants: optionalNumber,
     savings: optionalNumber,

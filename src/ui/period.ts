@@ -1,6 +1,6 @@
 /* Budgets by month or by payday: how one is called, the choice on Plan, and the offer on Overview. */
 import { daysBetween, monthName, shortDate, yearOf } from '../lib/dates.ts';
-import { $, $$, $select, optionHtml, setHtml } from '../lib/dom.ts';
+import { $, $$, $button, $select, optionHtml, setHtml } from '../lib/dom.ts';
 import { nameOfPay } from '../model/moneyIn.ts';
 import {
   ANY_PAYCHECK,
@@ -8,6 +8,7 @@ import {
   followedRule,
   isByPay,
   isCurrentViewed,
+  isNextKnown,
   payRules,
   periodWord,
   periodsPerMonth,
@@ -18,12 +19,19 @@ import {
 } from '../model/period.ts';
 import type { Period } from '../model/period.ts';
 import { FREQUENCIES } from '../model/schedule.ts';
-import type { PeriodSettings, RepeatingPaycheck } from '../model/types.ts';
+import type { Frequency, PeriodSettings, RepeatingPaycheck } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
 import { deleteRecord, isLoaded, saveRecord } from '../state/records.ts';
 import { toast } from './toast.ts';
 
 const FAR_DAYS = 300;
+/** Said of pay in general, so not "1st & 15th" as for something that repeats. */
+const PAID: [Frequency, string][] = [
+  ['weekly', 'Every week'],
+  ['biweekly', 'Every 2 weeks'],
+  ['semi', 'Twice a month'],
+  ['monthly', 'Every month'],
+];
 
 const rangeText = ({ from, to, isOpen }: Period) =>
   isOpen ? `Since ${shortDate(from)}` : `${shortDate(from)} – ${shortDate(to)}`;
@@ -59,6 +67,7 @@ export function drawPeriod() {
   }
   $('#prev').setAttribute('aria-label', `Previous ${word}`);
   $('#next').setAttribute('aria-label', `Next ${word}`);
+  $button('#next').disabled = !!period.isOpen && !isNextKnown();
   for (const element of $$('[data-tp]')) {
     element.textContent = `this ${word}`;
   }
@@ -77,6 +86,8 @@ function drawChoice() {
       optionHtml(ANY_PAYCHECK, 'Every paycheck I log'),
   );
   $select('#pr-r').value = rule?.id ?? ANY_PAYCHECK;
+  $('#pr-ew').hidden = !isByPay() || !!rule;
+  $select('#pr-e').value = savedPeriod()?.every ?? '';
   $('#pr-n').textContent = choiceNote(rule);
 }
 function choiceNote(rule: RepeatingPaycheck | null) {
@@ -85,6 +96,9 @@ function choiceNote(rule: RepeatingPaycheck | null) {
   }
   if (!isByPay()) {
     return 'Add your paycheck first. Until then, each budget is one calendar month.';
+  }
+  if (!isNextKnown()) {
+    return 'Say how often you are paid, so this budget ends the day before your next paycheck.';
   }
   return rule
     ? 'Each budget starts on payday and ends the day before the next. Trends and Year in review stay by month.'
@@ -112,7 +126,7 @@ function drawOffer() {
 function choose(change: Omit<PeriodSettings, 'id'>, message: string) {
   const before = savedPeriod();
   clock.viewed = clock.today;
-  void saveRecord('cfg', { id: PERIOD_ID, ...change });
+  void saveRecord('cfg', { ...change, id: PERIOD_ID });
   toast(message, async () => {
     clock.viewed = clock.today;
     if (before) {
@@ -123,9 +137,9 @@ function choose(change: Omit<PeriodSettings, 'id'>, message: string) {
   });
 }
 function chooseBy(by: PeriodSettings['by']) {
-  const { rule } = savedPeriod() ?? {};
+  const { rule, every } = savedPeriod() ?? {};
   const message = by === 'month' ? 'Your budget runs by month' : 'Your budget runs from payday to payday';
-  choose({ by, ...(rule ? { rule } : {}) }, message);
+  choose({ by, ...(rule ? { rule } : {}), ...(every ? { every } : {}) }, message);
 }
 
 export function initPeriod(redraw: () => void) {
@@ -140,8 +154,20 @@ export function initPeriod(redraw: () => void) {
   }
   $('#pr-by').addEventListener('change', () => chooseBy($select('#pr-by').value === 'pay' ? 'pay' : 'month'));
   $('#pr-r').addEventListener('change', () =>
-    choose({ by: 'pay', rule: $select('#pr-r').value }, 'Your budget follows that paycheck'),
+    choose(
+      { ...savedPeriod(), by: 'pay', rule: $select('#pr-r').value },
+      'Your budget follows that paycheck',
+    ),
   );
+  setHtml(
+    $('#pr-e'),
+    `<option value="">It varies</option>${PAID.map(([value, name]) => optionHtml(value, name)).join('')}`,
+  );
+  $('#pr-e').addEventListener('change', () => {
+    const { every: _old, ...rest } = savedPeriod()!;
+    const every = $select('#pr-e').value as Frequency | '';
+    choose({ ...rest, ...(every ? { every } : {}) }, 'Saved');
+  });
   $('#prc-y').addEventListener('click', () => chooseBy('pay'));
   $('#prc-x').addEventListener('click', () => chooseBy('month'));
 }

@@ -282,6 +282,8 @@ export interface PeriodSettings extends Saved {
   by: 'month' | 'pay';
   /** The repeating paycheck that starts each one, or "any" for every paycheck logged. Without it, the main one. */
   rule?: string;
+  /** How often pay comes, for paychecks that are logged one by one. */
+  every?: Frequency;
 }
 
 /** Your categories, once changed from the ones everyone starts with. */
