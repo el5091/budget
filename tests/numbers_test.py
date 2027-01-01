@@ -1,8 +1,9 @@
 # Sums in number boxes, the paycheck form with a split and deductions, and targets that must not turn into 0.
-import sys
+import datetime,sys
 from playwright.sync_api import sync_playwright
 from harness import WEB,serve
 serve()
+LAST_MONTH=(datetime.date.today().replace(day=1)-datetime.timedelta(1)).strftime('%b')
 SIGN='velvet otter lantern quilt';PHRASE='maple tugboat crimson fern'
 P=F=0;fails=[]
 def ck(name,got,want):
@@ -56,7 +57,7 @@ try:
     J("document.querySelector('#pt [data-ed] td.a').click()");W();write('#ed-ded','0');ck('edit: no deductions puts them back in taxes',[val('#ed-tax'),val('#ed-net')],['1185.49','2291.13']);shot('edit');T('#ed-s');W(600);ck('saved without','deductions' in J("document.querySelector('#pt').textContent"),False)
 
     month=lambda n:J("n=>[...document.querySelectorAll('.card')].find(c=>c.textContent.includes(n)).querySelector('.cm').textContent",n)
-    ck('cards say only what moved',[month('Chase'),month('Ally'),month('Discover')],['This month+$2,091 in−$7 out','This month+$200 in','This monthNo change']);T('#prev');W();ck('and name another month',month('Chase'),'NovNo change');T('#next');W()
+    ck('cards say only what moved',[month('Chase'),month('Ally'),month('Discover')],['This month+$2,091 in−$7 out','This month+$200 in','This monthNo change']);T('#prev');W();ck('and name another month',month('Chase'),LAST_MONTH+'No change');T('#next');W()
 
     # targets
     J("location.hash='#/plan'");W();write('#t-needs','');p.keyboard.press('Tab');W(400);ck('emptied target keeps its value',val('#t-needs'),'50')

@@ -39,7 +39,7 @@ const check = (name, got, want = true) =>
 
 clock.today = '2026-12-30';
 session.key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-session.store = { save() {}, saveMany() {}, remove() {}, write() {}, set() {} };
+session.store = null; // nothing is encrypted or sent, which would take real time
 for (const collection of COLLECTIONS ?? Object.keys(records)) await receiveSealed(collection, []);
 const asked = [];
 let refused = 0;
