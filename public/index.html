@@ -83,129 +83,151 @@
       <div data-v="overview">
         <section class="band" id="flow">
           <div class="wrap">
-            <div class="ask" id="pdc" hidden></div>
-            <div class="ask" id="blc" hidden></div>
-            <div id="yrc" hidden>
-              <div>
-                <h2 id="yrc-t"></h2>
-                <p>What you earned, spent and saved, in a few taps.</p>
-              </div>
-              <div class="row">
-                <button type="button" class="pri" id="yrc-go">See your year</button
-                ><button type="button" id="yrc-x">Not now</button>
-              </div>
+            <button type="button" id="at-j" hidden></button>
+            <div id="de-h" hidden>
+              <h2 tabindex="-1">Edit my dashboard</h2>
+              <p class="mute">
+                Drag a card by its handle, or use the arrows. Nothing is saved until you tap Done.
+              </p>
             </div>
-            <div id="wkc" class="ofr" hidden>
-              <div>
-                <h2>Weekly check-in</h2>
-                <p class="mute" id="wkc-n"></p>
-              </div>
-              <div class="row">
-                <button type="button" class="pri" data-week>Look at your week</button
-                ><button type="button" id="wkc-x">Not this week</button>
-              </div>
+            <div id="de-b" hidden>
+              <button type="button" class="pri" id="de-ok">Done</button
+              ><button type="button" id="de-no">Cancel</button
+              ><button type="button" id="de-add">Add a card</button
+              ><button type="button" id="de-st">Start over…</button>
             </div>
-            <div id="prc" class="ofr" hidden>
-              <div>
-                <h2>Budget by paycheck?</h2>
-                <p class="mute" id="prc-n"></p>
-              </div>
-              <div class="row">
-                <button type="button" class="pri" id="prc-y">Use my paydays</button
-                ><button type="button" id="prc-x">Keep months</button>
-              </div>
-            </div>
-            <div id="al-l" role="group" aria-label="Alerts" hidden></div>
-            <div id="chk" hidden>
-              <div class="hd">
-                <div>
-                  <h2>Get started</h2>
-                  <p class="mute" id="chk-n"></p>
+            <p class="vh" id="de-s" role="status"></p>
+            <div id="dash">
+              <section class="dc" data-dc="attention" aria-label="Needs your attention">
+                <div class="ask" id="pdc" hidden></div>
+                <div class="ask" id="blc" hidden></div>
+                <div id="al-l" role="group" aria-label="Alerts" hidden></div>
+              </section>
+              <div id="ofr">
+                <div id="yrc" hidden>
+                  <div>
+                    <h2 id="yrc-t"></h2>
+                    <p>What you earned, spent and saved, in a few taps.</p>
+                  </div>
+                  <div class="row">
+                    <button type="button" class="pri" id="yrc-go">See your year</button
+                    ><button type="button" id="yrc-x">Not now</button>
+                  </div>
                 </div>
-                <div class="row" style="display: flex; gap: 16px">
-                  <button class="sg" id="chk-tour">Show me around</button
-                  ><button class="sg" id="chk-hide">Hide</button>
+                <div id="wkc" class="ofr" hidden>
+                  <div>
+                    <h2>Weekly check-in</h2>
+                    <p class="mute" id="wkc-n"></p>
+                  </div>
+                  <div class="row">
+                    <button type="button" class="pri" data-week>Look at your week</button
+                    ><button type="button" id="wkc-x">Not this week</button>
+                  </div>
                 </div>
-              </div>
-              <div id="chk-l"></div>
-              <div id="empty">
-                <span class="mute">Just looking?</span
-                ><button class="sg" id="sample">Load sample data</button>
-              </div>
-            </div>
-            <div class="hero">
-              <div>
-                <button type="button" id="sts" hidden>
-                  <span class="mute">Safe to spend</span><span class="num nw" id="sts-a"></span
-                  ><span id="sts-n"></span><span class="lk">How it was worked out</span>
-                </button>
-                <p class="mute">Net worth across accounts</p>
-                <p class="num nw" id="k-nw">$0</p>
-                <p class="mute" id="k-nwp"></p>
-                <div class="kg">
+                <div id="prc" class="ofr" hidden>
                   <div>
-                    <p>Take-home <span data-tp>this month</span></p>
-                    <p class="num" id="k-net">$0</p>
+                    <h2>Budget by paycheck?</h2>
+                    <p class="mute" id="prc-n"></p>
                   </div>
-                  <div>
-                    <p>Spent and allocated</p>
-                    <p class="num" id="k-sp">$0</p>
+                  <div class="row">
+                    <button type="button" class="pri" id="prc-y">Use my paydays</button
+                    ><button type="button" id="prc-x">Keep months</button>
                   </div>
-                  <div>
-                    <p>Left to assign</p>
-                    <p class="num" id="k-left">$0</p>
+                </div>
+                <div id="chk" hidden>
+                  <div class="hd">
+                    <div>
+                      <h2>Get started</h2>
+                      <p class="mute" id="chk-n"></p>
+                    </div>
+                    <div class="row" style="display: flex; gap: 16px">
+                      <button class="sg" id="chk-tour">Show me around</button
+                      ><button class="sg" id="chk-hide">Hide</button>
+                    </div>
                   </div>
-                  <div>
-                    <p>Saved + invested</p>
-                    <p class="num" id="k-rate">0%</p>
+                  <div id="chk-l"></div>
+                  <div id="empty">
+                    <span class="mute">Just looking?</span
+                    ><button class="sg" id="sample">Load sample data</button>
                   </div>
                 </div>
               </div>
-              <figure style="margin: 0; position: relative">
-                <p id="ske" hidden></p>
-                <svg
-                  id="sk"
-                  role="group"
-                  aria-label="Money flow from gross pay through taxes into buckets and categories"
-                ></svg>
-                <div id="skc" hidden></div>
-                <figcaption id="skb"></figcaption>
-                <p id="skt" hidden>Tap or point at a bar to see what is behind it.</p>
-              </figure>
+              <section class="dc" data-dc="numbers" aria-label="Your numbers">
+                <div class="hero">
+                  <button type="button" id="sts" data-n="safe" hidden>
+                    <span class="mute">Safe to spend</span><span class="num nw" id="sts-a"></span
+                    ><span id="sts-n"></span><span class="lk">How it was worked out</span>
+                  </button>
+                  <div data-n="worth">
+                    <p class="mute">Net worth across accounts</p>
+                    <p class="num nw" id="k-nw">$0</p>
+                    <p class="mute" id="k-nwp"></p>
+                  </div>
+                  <div class="kg">
+                    <div data-n="net">
+                      <p>Take-home <span data-tp>this month</span></p>
+                      <p class="num" id="k-net">$0</p>
+                    </div>
+                    <div data-n="spent">
+                      <p>Spent and allocated</p>
+                      <p class="num" id="k-sp">$0</p>
+                    </div>
+                    <div data-n="left">
+                      <p>Left to assign</p>
+                      <p class="num" id="k-left">$0</p>
+                    </div>
+                    <div data-n="rate">
+                      <p>Saved + invested</p>
+                      <p class="num" id="k-rate">0%</p>
+                    </div>
+                  </div>
+                </div>
+              </section>
+              <section class="dc" data-dc="flow" aria-label="Where money went">
+                <figure style="margin: 0; position: relative">
+                  <p id="ske" hidden></p>
+                  <svg
+                    id="sk"
+                    role="group"
+                    aria-label="Money flow from gross pay through taxes into buckets and categories"
+                  ></svg>
+                  <div id="skc" hidden></div>
+                  <figcaption id="skb"></figcaption>
+                  <p id="skt" hidden>Tap or point at a bar to see what is behind it.</p>
+                </figure>
+              </section>
+              <section class="dc" data-dc="upcoming" aria-label="Coming up">
+                <div id="up" hidden>
+                  <div class="hd">
+                    <h2>Coming up</h2>
+                    <div class="rng" id="up-r" role="group" aria-label="How far ahead">
+                      <button data-days="14" aria-pressed="true">2 weeks</button
+                      ><button data-days="30" aria-pressed="false">30 days</button>
+                    </div>
+                  </div>
+                  <p class="mute" id="up-s"></p>
+                  <div id="up-a"></div>
+                  <div id="up-l"></div>
+                  <button class="sg" data-add="exp" data-repeat="monthly">Add a bill</button>
+                </div>
+              </section>
+              <section class="dc" data-dc="buckets" aria-label="Buckets">
+                <div class="hd">
+                  <h2>Buckets</h2>
+                  <a class="more" href="#/plan">See plan</a>
+                </div>
+                <div id="ov-b"></div>
+              </section>
+              <section class="dc" data-dc="latest" aria-label="Latest">
+                <div class="hd">
+                  <h2>Latest</h2>
+                  <a class="more" href="#/activity">See all</a>
+                </div>
+                <div id="ov-r"></div>
+              </section>
             </div>
-          </div>
-        </section>
-        <section class="band" id="up" hidden>
-          <div class="wrap">
-            <div class="hd">
-              <h2>Coming up</h2>
-              <div class="rng" id="up-r" role="group" aria-label="How far ahead">
-                <button data-days="14" aria-pressed="true">2 weeks</button
-                ><button data-days="30" aria-pressed="false">30 days</button>
-              </div>
-            </div>
-            <p class="mute" id="up-s"></p>
-            <div id="up-a"></div>
-            <div id="up-l"></div>
-            <button class="sg" data-add="exp" data-repeat="monthly">Add a bill</button>
-          </div>
-        </section>
-        <section class="band" id="ov" style="padding-top: 0">
-          <div class="wrap ov">
-            <div>
-              <div class="hd">
-                <h2>Buckets</h2>
-                <a class="more" href="#/plan">See plan</a>
-              </div>
-              <div id="ov-b"></div>
-            </div>
-            <div>
-              <div class="hd">
-                <h2>Latest</h2>
-                <a class="more" href="#/activity">See all</a>
-              </div>
-              <div id="ov-r"></div>
-            </div>
+            <div id="de-off" hidden></div>
+            <button type="button" class="sg" id="de-go">Edit my dashboard</button>
           </div>
         </section>
       </div>
@@ -633,6 +655,14 @@
                   <p class="mute">A dot on Overview tells you when something there needs an answer.</p>
                 </div>
                 <select id="lo-st" aria-label="Open the app on"></select>
+              </div>
+              <div class="set">
+                <div>
+                  <b>Overview</b>
+                  <p class="mute">Move, hide and add cards.</p>
+                </div>
+                <button id="lo-de">Edit my dashboard</button>
+                <button id="lo-dr" hidden>Reset to standard</button>
               </div>
               <div class="set sw">
                 <div>
@@ -1370,6 +1400,27 @@
           </form>
         </details>
         <button type="button" id="lc-x">Close</button>
+      </div>
+    </dialog>
+    <dialog id="da" aria-labelledby="da-t">
+      <div class="dg">
+        <h2 id="da-t">Add a card</h2>
+        <div id="da-l"></div>
+        <button type="button" id="da-x">Close</button>
+      </div>
+    </dialog>
+    <dialog id="ds" aria-labelledby="ds-t">
+      <div class="dg">
+        <h2 id="ds-t">Start over from</h2>
+        <p class="mute">This replaces what you have on Overview. You can still cancel.</p>
+        <div id="ds-l"></div>
+        <button type="button" id="ds-x">Close</button>
+      </div>
+    </dialog>
+    <dialog id="uw" aria-label="Coming up">
+      <div class="dg">
+        <div id="uw-b"></div>
+        <button type="button" id="uw-x">Close</button>
       </div>
     </dialog>
     <dialog id="wl">

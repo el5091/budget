@@ -51,6 +51,26 @@ const textsIfAny = (value: unknown) =>
     ? Object.fromEntries(Object.entries(value).filter(([, item]) => typeof item === 'string'))
     : undefined;
 
+/** Overview's cards. What a newer version added to one is kept as it is. */
+const cardsIfAny = (value: unknown) =>
+  Array.isArray(value)
+    ? value.filter(isObject).flatMap((card) => {
+        const { c, of, w, off, show, ...rest } = card;
+        return typeof c === 'string'
+          ? [
+              {
+                ...rest,
+                c,
+                ...(typeof of === 'string' ? { of } : {}),
+                ...(typeof w === 'number' ? { w } : {}),
+                ...(off === true ? { off } : {}),
+                ...(Array.isArray(show) ? { show: show.filter((part) => typeof part === 'string') } : {}),
+              },
+            ]
+          : [];
+      })
+    : undefined;
+
 type Shape = Record<string, (value: unknown) => unknown>;
 /** Reads the listed fields and keeps the others as they are, in case a newer version added them. */
 function shape(fields: Shape) {
@@ -126,6 +146,7 @@ const READERS: Record<Collection, (value: unknown) => Fields> = {
     start: textIfAny,
     main: textIfAny,
     colors: textsIfAny,
+    cards: cardsIfAny,
     needs: optionalNumber,
     wants: optionalNumber,
     savings: optionalNumber,

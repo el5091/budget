@@ -17,6 +17,7 @@ import { drawBackupStatus } from './backup.ts';
 import { drawBillCard } from './billCard.ts';
 import { drawBreakdown } from './breakdown.ts';
 import { drawChecklist } from './checklist.ts';
+import { drawDashSettings, drawOverviewCards } from './editDashboard.ts';
 import { drawDeviceUnlock } from './deviceUnlock.ts';
 import { drawGoals } from './goals.ts';
 import { drawInvestments } from './investments.ts';
@@ -82,6 +83,8 @@ export function render() {
   drawWeekly();
   drawYearReview();
   drawChecklist();
+  drawOverviewCards();
+  drawDashSettings();
   drawBackupStatus();
   drawSortWords();
   drawSubcategorySettings();

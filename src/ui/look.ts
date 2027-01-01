@@ -31,8 +31,8 @@ import {
   toHueAndStrength,
   toneOf,
 } from '../model/palette.ts';
-import { builtInCategory, categoryColor, isBuiltInCategory, subcategories } from '../model/subcategories.ts';
-import type { LookSettings, Subcategory } from '../model/types.ts';
+import { builtInCategory, categoryColor, categoryRef, subcategories } from '../model/subcategories.ts';
+import type { LookSettings } from '../model/types.ts';
 import { deleteRecord, isLoaded, saveRecord } from '../state/records.ts';
 import { session } from '../state/session.ts';
 import { onLockScreen } from './lockScreen.ts';
@@ -52,8 +52,6 @@ const styleOf = (color: string) => {
   const tone = toneOf(color);
   return tone ? cssOf(tone) : 'transparent';
 };
-const paintedOf = (category: Subcategory): Painted =>
-  isBuiltInCategory(category) ? `cat:${category.key!}` : `own:${category.name}`;
 /** What it is called on screen; empty for a category that is no longer in your list. */
 function nameOf(painted: Target) {
   if (painted === MAIN) {
@@ -105,7 +103,7 @@ export function drawLook() {
   setHtml(
     $('#lo-c'),
     subcategories()
-      .map((s) => swatchButton(paintedOf(s), s.name, categoryColor(s.name)))
+      .map((s) => swatchButton(categoryRef(s), s.name, categoryColor(s.name)))
       .join(''),
   );
   $('#lo-rw').hidden = !look?.main && !look?.colors;

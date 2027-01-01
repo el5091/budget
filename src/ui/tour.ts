@@ -6,7 +6,12 @@ import { session } from '../state/session.ts';
 import { saveSetupProgress, setupProgress } from '../state/setupProgress.ts';
 import { goTo, showCurrentView } from './router.ts';
 
-const STEPS = [
+interface Step {
+  target: string;
+  title: string;
+  text: string;
+}
+const STEPS: Step[] = [
   {
     target: '#k-nw',
     title: 'Your whole picture',
@@ -33,6 +38,12 @@ const STEPS = [
     text: 'Backups, auto-lock and your passphrase. Save a backup once a month.',
   },
 ];
+/** Instead of the first step, for someone who took net worth off their dashboard. */
+const OWN_DASHBOARD: Step = {
+  target: '#dash > .dc:not([hidden])',
+  title: 'Your dashboard',
+  text: 'The cards you chose. They move on their own as you log things. Edit them at the end of this page.',
+};
 const HALO = 6;
 const EDGE = 12;
 const GAP = 18;
@@ -50,7 +61,9 @@ export function startTour() {
 }
 
 function draw() {
-  const { target, title, text } = STEPS[current]!;
+  const step = STEPS[current]!;
+  const isThere = $(step.target).getClientRects().length > 0;
+  const { target, title, text } = isThere || current > 0 ? step : OWN_DASHBOARD;
   const element = $(target);
   if (current === 0) {
     element.scrollIntoView({ block: 'center' });

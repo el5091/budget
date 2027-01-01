@@ -85,6 +85,20 @@ const findNamed = (list: Subcategory[], name: string) =>
 export const subcategoryName = ({ sub }: { sub?: string }) =>
   sub ? (findNamed(everyOne(), sub)?.name ?? sub) : '';
 
+/** How settings point at a category: the app's own by their key, yours by name. */
+export const categoryRef = (category: Subcategory): `cat:${string}` | `own:${string}` =>
+  isBuiltInCategory(category) ? `cat:${category.key!}` : `own:${category.name}`;
+/** The category meant, whatever it is called by now; nothing once it is removed. */
+export function categoryByRef(ref: string) {
+  const name = ref.slice(4);
+  return ref.startsWith('cat:')
+    ? subcategories().find((s) => s.key === name && isBuiltInCategory(s))
+    : findNamed(
+        subcategories().filter((s) => !isBuiltInCategory(s)),
+        name,
+      );
+}
+
 /** Which built-in colors your own categories take, starting with the ones least often in a chart. */
 const COLORS_TO_SHARE = [
   ...['gifts', 'fun', 'insurance', 'transport', 'health', 'loans', 'phone', 'subscriptions'],

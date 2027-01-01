@@ -1,6 +1,6 @@
 /* Coming up, on Overview: the bills on the way, and whether each account can cover them. */
 import { shortDate } from '../lib/dates.ts';
-import { $, $$, esc, pressOnly, setHtml } from '../lib/dom.ts';
+import { $, $$, $dialog, esc, pressOnly, setHtml } from '../lib/dom.ts';
 import { money, plural } from '../lib/format.ts';
 import { accountName, assetAccounts, balanceToday } from '../model/balances.ts';
 import { categoryInfo } from '../model/buckets.ts';
@@ -95,7 +95,21 @@ export function drawUpcoming() {
   setHtml($('#up-l'), coming.map(rowHtml).join(''));
 }
 
+/** Scrolls to it, or opens it in a window while its card is hidden. */
+export function showUpcoming() {
+  const upcoming = $('#up');
+  if (upcoming.getClientRects().length) {
+    upcoming.scrollIntoView({ block: 'start' });
+    return;
+  }
+  const home = upcoming.parentElement!;
+  $('#uw-b').append(upcoming);
+  $('#uw').addEventListener('close', () => home.append(upcoming), { once: true });
+  $dialog('#uw').showModal();
+}
+
 export function initUpcoming() {
+  $('#uw-x').addEventListener('click', () => $dialog('#uw').close());
   const buttons = $$('#up-r button');
   for (const button of buttons) {
     button.addEventListener('click', () => {

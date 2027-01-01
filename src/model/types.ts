@@ -284,6 +284,23 @@ export interface LookSettings extends Saved {
   colors?: Record<string, string>;
 }
 
+/** One card on Overview. */
+export interface DashCard {
+  /** What kind it is; see dashboard.ts. */
+  c: string;
+  /** What it is about: the id of a goal, account or list, a category, or the name of a number. */
+  of?: string;
+  /** Its width in sixths. */
+  w?: number;
+  off?: boolean;
+  /** The lines it shows, when not all of them. */
+  show?: string[];
+}
+/** Overview's cards, once changed. */
+export interface DashSettings extends Saved {
+  cards: DashCard[];
+}
+
 /** Your categories, once changed from the ones everyone starts with. */
 export interface Subcategories extends Saved {
   list: Subcategory[];
@@ -298,12 +315,13 @@ export interface Records {
   pay: Paycheck[];
   exp: Expense[];
   owed: Iou[];
-  /** Settings, told apart by id: targets, setup progress, check-in, budget period, look, sort words, categories, saved plans. */
+  /** Settings, told apart by id: targets, setup progress, check-in, budget period, look, dashboard, sort words, categories, saved plans. */
   cfg: (
     | Saved
     | CheckIn
     | PeriodSettings
     | LookSettings
+    | DashSettings
     | YearReviewSeen
     | InvestSettings
     | Watchlist

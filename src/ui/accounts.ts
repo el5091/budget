@@ -70,7 +70,7 @@ function drawBars(accounts: AccountWithBalance[]) {
 }
 
 /** What moved in the budget on screen. Money that helps is green: coming in, or paying off a debt. */
-function monthHtml(account: Account) {
+export function monthHtml(account: Account) {
   const { in: received, out, back } = accountFlow(account.id, within(viewedPeriod()));
   const owed = isLiability(account);
   const moves = [

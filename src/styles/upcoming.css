@@ -1,12 +1,5 @@
-#up {
-  padding-top: 0;
-}
 #up .hd {
-  margin-bottom: 10px;
   align-items: center;
-}
-#up h2 {
-  font-size: 28px;
 }
 #up-a {
   display: grid;

@@ -17,7 +17,7 @@ import { toast } from './toast.ts';
 const monthYear = (date: IsoDate) => `${monthName(date)} ${yearOf(date)}`;
 
 /** One plain sentence on when it will be reached. */
-function outlook({ by }: Goal, progress: GoalProgress) {
+export function outlook({ by }: Goal, progress: GoalProgress) {
   const { hasAccount, isReached, monthly, reachedOn, needed } = progress;
   if (!hasAccount) {
     return 'Its account was deleted or is a debt now. Tap to choose another.';
@@ -74,7 +74,7 @@ export function drawGoals() {
   );
 }
 
-function addGoal() {
+export function addGoal() {
   const accounts = assetAccounts();
   const account = accounts.find((a) => a.type === 'savings')?.id ?? defaultAccountId();
   if (!account) {

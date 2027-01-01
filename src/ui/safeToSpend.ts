@@ -10,11 +10,11 @@ import { openAddDialog } from './addDialog.ts';
 import { onLockScreen } from './lockScreen.ts';
 
 /** Whole dollars, rounded down: a cent too many is a cent too many. */
-const roundedDown = (n: number) => moneyWhole(Math.floor(n));
+export const roundedDown = (n: number) => moneyWhole(Math.floor(n));
 
 const untilText = ({ payday, until }: SafeToSpend) =>
   payday ? `until payday, ${shortDate(payday)}` : `until ${shortDate(until)}`;
-function noteOf(safe: SafeToSpend) {
+export function noteOf(safe: SafeToSpend) {
   const { amount, days, money: at, plan } = safe;
   if (amount >= 1) {
     const daily = days > 1 && amount / days >= 1 ? `, about ${roundedDown(amount / days)} a day` : '';
