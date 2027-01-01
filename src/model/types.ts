@@ -23,6 +23,8 @@ export interface Account extends Saved {
   open: number;
   /** What kind of investment account it is, if a special one. */
   plan?: AccountPlan;
+  /** One emoji, shown in front of its name. */
+  icon?: string;
   /** Money in it that no savings goal may count. */
   keep?: number;
 }
@@ -266,6 +268,8 @@ export interface Subcategory {
   only?: 'needs' | 'wants';
   /** The account it is usually paid from. */
   from?: string;
+  /** One emoji, shown in front of its name. */
+  icon?: string;
 }
 /** What a budget covers: a calendar month, or payday to payday. */
 export interface PeriodSettings extends Saved {

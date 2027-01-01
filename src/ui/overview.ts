@@ -9,7 +9,7 @@ import { isExtra, nameOfPay } from '../model/moneyIn.ts';
 import { periodWord, viewedPeriod, within } from '../model/period.ts';
 import { monthPlan } from '../model/plans.ts';
 import { newestFirst } from '../model/order.ts';
-import { subcategoryName } from '../model/subcategories.ts';
+import { categoryIcon, subcategoryName } from '../model/subcategories.ts';
 import { periodTargets } from '../model/targets.ts';
 import { records } from '../state/records.ts';
 import { recentRow } from './activity.ts';
@@ -59,6 +59,7 @@ export function drawOverview(stats: MonthStats) {
       date: e.date,
       name: e.desc,
       kind: `${isRefund(e) ? 'Refund · ' : ''}${subcategoryName(e) || categoryInfo(e.cat).name}${othersShare(e) ? ` · your share ${money(ownShare(e))}` : ''}`,
+      icon: isRefund(e) ? undefined : categoryIcon(subcategoryName(e)),
       amount: spentMoney(e.amt),
     }));
   const recent = newestFirst([...paychecks, ...expenses]).slice(0, RECENT);

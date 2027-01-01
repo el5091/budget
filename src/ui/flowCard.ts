@@ -5,6 +5,7 @@ import { moneyWhole } from '../lib/format.ts';
 import { clamp } from '../lib/numbers.ts';
 import type { Explanation } from '../model/flowExplain.ts';
 import { showExpenses } from './activity.ts';
+import { iconHtml } from './icons.ts';
 import { onLockScreen } from './lockScreen.ts';
 
 const GAP = 10;
@@ -13,6 +14,7 @@ const LEAVE_MS = 200; // enough to move the mouse from the bar into the card
 export interface FlowBar {
   id: string;
   name: string;
+  icon?: string;
   amount: number;
   x: number;
   /** Where its label ends and starts: the card goes below it, or above it. */
@@ -47,13 +49,13 @@ export function setFlowBars(list: FlowBar[]) {
   bars = new Map(list.map((bar) => [bar.id, bar]));
 }
 
-function cardHtml({ name, amount, explain }: FlowBar) {
+function cardHtml({ name, icon, amount, explain }: FlowBar) {
   const { lines, rows, more, link } = explain();
   const items = rows.map(
     (row) => `<li><span>${esc(row.name)}</span><b class="num">${moneyWhole(row.amount)}</b></li>`,
   );
   return [
-    `<h3><span>${esc(name)}</span><span class="num">${moneyWhole(amount)}</span></h3>`,
+    `<h3><span>${iconHtml(icon)}${esc(name)}</span><span class="num">${moneyWhole(amount)}</span></h3>`,
     ...lines.map((line) => `<p>${esc(line)}</p>`),
     items.length ? `<ul>${items.join('')}</ul>` : '',
     more ? `<p>${more}</p>` : '',

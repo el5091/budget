@@ -1,5 +1,6 @@
 /* Checks and tidies what comes out of storage. Whatever passes has the shape promised in types.ts, so the
    rest of the app does not check again. Whatever fails is hidden, counted and reported, never trusted. */
+import { readIcon } from './icons.ts';
 import { isIsoDate } from '../lib/dates.ts';
 import { FREQUENCIES } from './schedule.ts';
 import type { Collection, RecordOf } from './types.ts';
@@ -120,13 +121,21 @@ const readSubcategory = shape({
   gone: (value) => (value === true ? true : undefined),
   only: (value) => (value === 'needs' || value === 'wants' ? value : undefined),
   from: optionalText,
+  icon: readIcon,
 });
 const readLot = shape({ d: date, sh: number, c: optionalNumber });
 const TRADE_KINDS = ['buy', 'sell', 'div', 'in', 'out', 'split'];
 const readSnapshot = shape({ d: date, v: number, g: number, a: mapOf(number) });
 
 const READERS: Record<Collection, (value: unknown) => Fields> = {
-  acct: shape({ name: text, type: text, open: number, keep: optionalNumber, plan: optionalText }),
+  acct: shape({
+    name: text,
+    type: text,
+    open: number,
+    keep: optionalNumber,
+    plan: optionalText,
+    icon: readIcon,
+  }),
   pay: shape({ date, ...paycheckFields }),
   exp: shape({ date, ...expenseFields }),
   owed: shape({

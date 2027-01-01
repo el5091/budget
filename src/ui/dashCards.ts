@@ -25,6 +25,7 @@ import { watchedIn, watchlists } from '../model/watchlists.ts';
 import { findRecord, records } from '../state/records.ts';
 import { monthHtml } from './accounts.ts';
 import { outlook } from './goals.ts';
+import { accountLabel, categoryLabel } from './icons.ts';
 import { noteOf, roundedDown } from './safeToSpend.ts';
 import { changeDay, dayChange, stockButton } from './stockBits.ts';
 import { drawNetWorth, setAside } from './trends.ts';
@@ -132,7 +133,7 @@ function accountBody(account: Account): CardBody {
     name: account.name,
     html: smallHtml({
       to: 'accounts',
-      label: `${accountSwatch(account.type)}${esc(account.name)}`,
+      label: `${accountSwatch(account.type)}${accountLabel(account)}`,
       value: money(balance),
       isBad: owed ? balance > 0 : balance < 0,
       note: `${owed ? 'Owed' : planName(account) || accountType(account.type).name}${monthHtml(account).replaceAll('div', 'span')}`,
@@ -154,7 +155,7 @@ function categoryBody(ref: string): CardBody {
     name,
     html: smallHtml({
       to: 'month',
-      label: `<i style="background:${categoryColor(name)}"></i>${esc(name)}`,
+      label: `<i style="background:${categoryColor(name)}"></i>${categoryLabel(name)}`,
       value: moneyWhole(sumBy(slices, (s) => s.amount)),
       note: `This ${periodWord()}${usual >= 0.5 ? `, usually ${moneyWhole(usual)}` : ''}`,
     }),
@@ -187,13 +188,13 @@ function investedBody(name: string): CardBody {
 function debtsBody(name: string): CardBody {
   const debts = records.acct
     .filter(isLiability)
-    .map((a) => ({ name: a.name, balance: balanceOf(a) }))
+    .map((a) => ({ label: accountLabel(a), balance: balanceOf(a) }))
     .filter((d) => d.balance > 0)
     .sort((a, b) => b.balance - a.balance);
   const total = sumBy(debts, (d) => d.balance);
   const rows = debts
     .slice(0, MOST_DEBTS)
-    .map((d) => `<span><span>${esc(d.name)}</span><b>${money(d.balance)}</b></span>`);
+    .map((d) => `<span><span>${d.label}</span><b>${money(d.balance)}</b></span>`);
   const rest = debts.length - rows.length;
   return {
     name,

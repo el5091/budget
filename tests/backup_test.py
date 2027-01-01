@@ -24,7 +24,7 @@ QUOTE = {'p': 191.25, 'pc': 189.5, 't': 1798600000}
 # Every kind of entry, with every field the app can save and the awkward values they can hold.
 EVERYTHING = {
     'acct': [
-        {'id': 'chk', 'name': 'Checking 🏦', 'type': 'checking', 'open': 2400.55, 'keep': 500},
+        {'id': 'chk', 'name': 'Checking 🏦', 'type': 'checking', 'open': 2400.55, 'keep': 500, 'icon': '🏦'},
         {'id': 'sav', 'name': 'Savings', 'type': 'savings', 'open': 8200},
         {'id': 'inv', 'name': 'Brokerage', 'type': 'invest', 'open': 14500, 'plan': 'roth'},
         {'id': 'cash', 'name': 'Кошелёк', 'type': 'cash', 'open': 0},
@@ -65,10 +65,12 @@ EVERYTHING = {
             {'name': 'Groceries', 'key': 'groceries', 'only': 'wants', 'from': 'card'},
             {'name': 'Fun money', 'key': 'fun', 'was': ['Entertainment', 'Fun']},
             {'name': 'Travel', 'key': 'travel', 'gone': True},
-            {'name': 'Shopping', 'key': 'shopping'},
-            {'name': 'Pets 🐈'},
+            {'name': 'Shopping', 'key': 'shopping', 'icon': '🛍️'},
+            {'name': 'Pets 🐈', 'icon': '👨‍👩‍👧‍👦'},
         ]},
         {'id': 'cats', 'cats': {'wants': [{'name': 'From before'}]}},
+        {'id': 'look', 'theme': 'dark', 'start': 'plan', 'main': 'teal', 'colors': {'needs': 'green', 'savings': 'blue', 'cat:groceries': '#a1b2c3', 'own:Pets 🐈': 'rose', 'later': 'x'}},
+        {'id': 'dash', 'cards': [{'c': 'numbers', 'w': 6, 'show': ['safe', 'worth']}, {'c': 'goal', 'of': 'g1', 'w': 2}, {'c': 'account', 'of': 'chk'}, {'c': 'category', 'of': 'own:Pets 🐈', 'w': 3}, {'c': 'latest', 'off': True}, {'c': 'from-a-newer-app', 'shape': 'round'}, {'c': 'attention', 'w': 6}]},
         {'id': 'checkin', 'done': '2026-12-27'},
         {'id': 'year', 'seen': '2025'},
         {'id': 'invest', 'sort': 'gain', 'up': True},

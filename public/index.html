@@ -664,6 +664,17 @@
                 <button id="lo-de">Edit my dashboard</button>
                 <button id="lo-dr" hidden>Reset to standard</button>
               </div>
+              <div class="set">
+                <div>
+                  <b>Icons</b>
+                  <p class="mute">
+                    A small picture in front of categories and accounts. Change one under Categories, or where
+                    you edit an account.
+                  </p>
+                </div>
+                <button id="ic-all">Use suggested icons</button>
+                <button id="ic-none" hidden>Remove all icons</button>
+              </div>
               <div class="set sw">
                 <div>
                   <b>Colors</b>
@@ -1400,6 +1411,18 @@
           </form>
         </details>
         <button type="button" id="lc-x">Close</button>
+      </div>
+    </dialog>
+    <dialog id="ic" aria-labelledby="ic-t">
+      <div class="dg">
+        <h2 id="ic-t"></h2>
+        <button type="button" id="ic-n">No icon</button>
+        <div id="ic-l"></div>
+        <form class="row" id="ic-f" autocomplete="off">
+          <label>Or your own emoji<input id="ic-o" maxlength="40" /></label><button>Use it</button>
+        </form>
+        <p class="err" role="alert" id="ic-e"></p>
+        <button type="button" id="ic-x">Close</button>
       </div>
     </dialog>
     <dialog id="da" aria-labelledby="da-t">

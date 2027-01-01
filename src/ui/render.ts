@@ -22,6 +22,7 @@ import { drawDeviceUnlock } from './deviceUnlock.ts';
 import { drawGoals } from './goals.ts';
 import { drawInvestments } from './investments.ts';
 import { drawIous } from './iouList.ts';
+import { drawIconSettings } from './iconPicker.ts';
 import { drawLook } from './look.ts';
 import { drawMoneyFlow } from './moneyFlow.ts';
 import { drawOverview, drawSummary } from './overview.ts';
@@ -55,6 +56,7 @@ export function render() {
   }
   const stats = viewedStats();
   drawLook();
+  drawIconSettings();
   drawUnreadableNotice();
   drawPeriod();
   drawSummary(stats);

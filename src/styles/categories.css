@@ -93,10 +93,13 @@ td > .chip:has(+ .sbn) {
 }
 #ct-l .cat {
   display: grid;
-  grid-template-columns: minmax(0, calc(50% - 3px)) minmax(0, 1fr) 44px;
+  grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr) 44px;
   margin-bottom: 14px;
 }
 .cat input {
+  grid-column: 2 / 4;
+}
+.cat select {
   grid-column: 1 / 3;
 }
 #ct-l .cat select {
@@ -105,23 +108,26 @@ td > .chip:has(+ .sbn) {
   font-size: 14px;
 }
 .cat select + select {
-  grid-column: 2 / 4;
+  grid-column: 3 / 5;
 }
 .cat .x {
-  grid-area: 1 / 3;
+  grid-area: 1 / 4;
 }
 @container (min-width: 560px) {
   #ct-l .cat {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) 44px;
+    grid-template-columns: 44px minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) 44px;
     margin-bottom: 6px;
   }
   .cat input {
-    grid-column: 1;
+    grid-column: 2;
   }
-  .cat select + select {
+  .cat select {
     grid-column: 3;
   }
+  .cat select + select {
+    grid-column: 4;
+  }
   .cat .x {
-    grid-area: 1 / 4;
+    grid-area: 1 / 5;
   }
 }

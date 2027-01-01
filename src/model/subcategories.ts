@@ -5,6 +5,7 @@
 import { addDays } from '../lib/dates.ts';
 import { groupBy, roundCents, sumBy } from '../lib/numbers.ts';
 import { records } from '../state/records.ts';
+import { suggestedCategoryIcon } from './icons.ts';
 import { chosenColor } from './look.ts';
 import { cssOf, toneOf } from './palette.ts';
 import { periodOf, periodsPerMonth, within } from './period.ts';
@@ -84,6 +85,7 @@ const findNamed = (list: Subcategory[], name: string) =>
 /** What an entry's category is called today; empty when it has none. */
 export const subcategoryName = ({ sub }: { sub?: string }) =>
   sub ? (findNamed(everyOne(), sub)?.name ?? sub) : '';
+export const categoryIcon = (name: string) => (name ? findNamed(everyOne(), name)?.icon : undefined);
 
 /** How settings point at a category: the app's own by their key, yours by name. */
 export const categoryRef = (category: Subcategory): `cat:${string}` | `own:${string}` =>
@@ -188,8 +190,11 @@ export function removeCategory(name: string): ListChange {
   const list = everyOne().map((s): Subcategory => (s.name === name ? { ...s, gone: true } : s));
   return { list: withList(list), done: `${name} removed. Past expenses keep it` };
 }
-/** Ties a category to a bucket or an account, or with '' unties it. Past expenses stay as they are. */
-export function tieCategory(name: string, tie: { only: SplitBucket | '' } | { from: string }): ListChange {
+/** Ties a category to a bucket or an account or gives it an icon, or with '' undoes that. Past expenses stay as they are. */
+export function tieCategory(
+  name: string,
+  tie: { only: SplitBucket | '' } | { from: string } | { icon: string },
+): ListChange {
   const change = Object.fromEntries(Object.entries(tie).map(([key, value]) => [key, value || undefined]));
   return { list: withList(everyOne().map((s) => (s.name === name ? { ...s, ...change } : s))) };
 }
@@ -208,12 +213,30 @@ export function renameCategory(from: string, to: string): ListChange {
   const isMerge = !!twin && !twin.gone;
   const kept = isMerge ? twin : old;
   const name = isMerge ? twin.name : to;
+  const icon = kept.icon ?? old.icon;
   const was = [...new Set([...(twin?.was ?? []), ...(old.was ?? []), old.name])].filter((n) => n !== name);
   const next = list
     .filter((s) => s === kept || (s !== old && s !== twin))
-    .map((s) => (s === kept ? { ...s, name, was } : s));
+    .map((s) => (s === kept ? { ...s, name, was, ...(icon ? { icon } : {}) } : s));
   return {
     list: withList(next),
     done: isMerge ? `${from} merged into ${name}` : `Renamed to ${name}`,
   };
+}
+
+export const hasCategoryIcons = () => subcategories().some((s) => s.icon);
+/** Gives the app's own categories their icon where they have none; nothing when all have one. */
+export function suggestIcons(): Subcategories | undefined {
+  const open = (s: Subcategory) => (s.icon || s.gone ? undefined : suggestedCategoryIcon(s.key));
+  return everyOne().some(open)
+    ? withList(
+        everyOne().map((s) => {
+          const icon = open(s);
+          return icon ? { ...s, icon } : s;
+        }),
+      )
+    : undefined;
+}
+export function withoutIcons(): Subcategories | undefined {
+  return everyOne().some((s) => s.icon) ? withList(everyOne().map(({ icon: _icon, ...s }) => s)) : undefined;
 }

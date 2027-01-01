@@ -55,11 +55,13 @@ export function pauseButtons(area: Element) {
 export interface Named {
   id: string;
   name: string;
+  icon?: string;
 }
-export const optionHtml = (value: string, label: string, selected = false) =>
-  `<option value="${esc(value)}"${selected ? ' selected' : ''}>${esc(label)}</option>`;
+/** The icon is drawn by our own list (`picker.ts`); the option's text stays the name alone. */
+export const optionHtml = (value: string, label: string, selected = false, icon?: string) =>
+  `<option value="${esc(value)}"${selected ? ' selected' : ''}${icon ? ` data-icon="${esc(icon)}"` : ''}>${esc(label)}</option>`;
 export const accountOptions = (accounts: Named[], selectedId?: string) =>
-  accounts.map((a) => optionHtml(a.id, a.name, a.id === selectedId)).join('');
+  accounts.map((a) => optionHtml(a.id, a.name, a.id === selectedId, a.icon)).join('');
 
 /* Older browsers have no popovers: the element then simply shows in the page. */
 const hasPopover = () => 'showPopover' in HTMLElement.prototype;
