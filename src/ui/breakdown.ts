@@ -3,22 +3,23 @@ import { subcategoryGuesser } from '../app/sortWords.ts';
 import { $, $button, closest, esc, setHtml } from '../lib/dom.ts';
 import { moneyWhole, plural } from '../lib/format.ts';
 import { categoryInfo, chip } from '../model/buckets.ts';
+import { periodWord, viewedPeriod } from '../model/period.ts';
 import { SPLIT_BUCKETS, breakdown, categoryColor, isSplitBucket } from '../model/subcategories.ts';
 import type { Slice, SplitBucket } from '../model/subcategories.ts';
 import type { Expense } from '../model/types.ts';
-import { clock } from '../state/clock.ts';
 import { records, saveRecords } from '../state/records.ts';
 import { showExpenses } from './activity.ts';
 import { toast } from './toast.ts';
 
 function sliceHtml(bucket: SplitBucket, slice: Slice, longest: number) {
   const { name, amount, usual } = slice;
-  const compare = usual === null ? '' : usual >= 0.5 ? `usually ${moneyWhole(usual)}` : 'new this month';
+  const compare =
+    usual === null ? '' : usual >= 0.5 ? `usually ${moneyWhole(usual)}` : `new this ${periodWord()}`;
   const label = name || 'No category';
   return `<button type="button" class="bds" data-sl="${bucket}" data-name="${esc(name)}"><span class="slt"><span>${esc(label)}${compare ? `<small>${compare}</small>` : ''}</span><b class="num">${moneyWhole(amount)}</b></span><span class="trk"><span class="f" style="width:${(Math.max(0, amount) / longest) * 100}%;background:${name ? categoryColor(name) : 'var(--g)'}"></span></span></button>`;
 }
 function bucketHtml(bucket: SplitBucket) {
-  const slices = breakdown(records.exp, bucket, clock.month);
+  const slices = breakdown(records.exp, bucket, viewedPeriod());
   if (!slices.length) {
     return '';
   }

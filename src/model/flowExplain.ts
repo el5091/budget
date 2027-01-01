@@ -3,7 +3,8 @@ import { moneyWhole } from '../lib/format.ts';
 import { groupBy, sumBy } from '../lib/numbers.ts';
 import { records } from '../state/records.ts';
 import { ownShare } from './sharedCosts.ts';
-import { viewedMonthExpenses } from './balances.ts';
+import { periodWord, viewedPeriod } from './period.ts';
+import { viewedExpenses } from './balances.ts';
 import type { MonthStats } from './balances.ts';
 import { bucketInfo } from './buckets.ts';
 import type { FlowPart } from './flowSplit.ts';
@@ -12,7 +13,6 @@ import { amountPaidTo } from './paychecks.ts';
 import { breakdown, subcategoryName } from './subcategories.ts';
 import type { SplitBucket } from './subcategories.ts';
 import type { Expense } from './types.ts';
-import { clock } from '../state/clock.ts';
 
 const BIGGEST = 3;
 const MOST_ROWS = 5;
@@ -62,7 +62,7 @@ function firstRows(rows: Row[]): Pick<Explanation, 'rows' | 'more'> {
 }
 
 function expensesOf(bucket: string, sub: string | null): Pick<Explanation, 'rows' | 'link'> {
-  const all = viewedMonthExpenses().filter(
+  const all = viewedExpenses().filter(
     (e) => e.cat === bucket && (sub === null || subcategoryName(e) === sub),
   );
   const biggest = all
@@ -81,9 +81,15 @@ function explainCategory({ bucket, part }: { bucket: SplitBucket; part: FlowPart
   const share = shareLine(part.share, month.byBucket[bucket], bucketInfo(bucket)!.name);
   if (!part.others) {
     const usual =
-      breakdown(records.exp, bucket, clock.month).find((s) => s.name === part.name)?.usual ?? null;
+      breakdown(records.exp, bucket, viewedPeriod()).find((s) => s.name === part.name)?.usual ?? null;
     const compared =
-      usual === null ? [] : [usual >= 0.5 ? `Usually about ${moneyWhole(usual)} a month` : 'New this month'];
+      usual === null
+        ? []
+        : [
+            usual >= 0.5
+              ? `Usually about ${moneyWhole(usual)} a ${periodWord()}`
+              : `New this ${periodWord()}`,
+          ];
     return { lines: [...share, ...compared], ...expensesOf(bucket, part.name) };
   }
   if (part.others.every((s) => !s.name)) {
@@ -120,7 +126,7 @@ export function explainFlow({ id, value, category }: FlowSubject, month: MonthSt
         lines: [
           month.net > SMALLEST
             ? `You ${did} ${moneyWhole(value)} more than you took home, so it came out of money you already had.`
-            : 'There is no paycheck this month, so it came out of money you already had.',
+            : `There is no paycheck this ${periodWord()}, so it came out of money you already had.`,
         ],
         rows: [],
       };

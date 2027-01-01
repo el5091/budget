@@ -41,6 +41,19 @@ export function nextDateAfter(rule: Schedule, after: IsoDate): IsoDate | null {
   return null;
 }
 
+/** Every scheduled date in a range, also from before the rule began. */
+export function scheduledBetween(rule: Schedule, from: IsoDate, to: IsoDate): IsoDate[] {
+  const step = { weekly: 7, biweekly: 14, semi: 0, monthly: 0 }[rule.freq];
+  const daysBefore = (parseDate(rule.start).getTime() - parseDate(from).getTime()) / DAY_MS;
+  const back = step && daysBefore > 0 ? Math.ceil(daysBefore / step + 1) * step : 0;
+  const pattern = { ...rule, start: addDays(rule.start, -back) };
+  const dates: IsoDate[] = [];
+  for (let d = nextDateAfter(pattern, addDays(from, -1)); d && d <= to; d = nextDateAfter(pattern, d)) {
+    dates.push(d);
+  }
+  return dates;
+}
+
 /** The same on every device, so logging one twice cannot count it twice. */
 export const entryIdFor = (rule: Pick<Repeating, 'id'>, scheduled: IsoDate) =>
   `r${rule.id}_${compactDate(scheduled)}`;

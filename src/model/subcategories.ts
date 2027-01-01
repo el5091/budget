@@ -2,11 +2,13 @@
    subcategories, because Category already means the bucket. An entry keeps the name it was saved with, and the list
    remembers old names. So renaming changes one small record: rewriting every past expense could undo what another
    device did to them meanwhile. */
-import { addMonths, monthOf } from '../lib/dates.ts';
+import { addDays } from '../lib/dates.ts';
 import { groupBy, roundCents, sumBy } from '../lib/numbers.ts';
 import { records } from '../state/records.ts';
+import { periodOf, periodsPerMonth, within } from './period.ts';
+import type { Period } from './period.ts';
 import { ownShare } from './sharedCosts.ts';
-import type { Expense, IsoMonth, OldSubcategories, Subcategories, Subcategory } from './types.ts';
+import type { Expense, OldSubcategories, Subcategories, Subcategory } from './types.ts';
 
 export const SUBCATEGORIES_ID = 'categories';
 export const OLD_SUBCATEGORIES_ID = 'cats';
@@ -97,33 +99,36 @@ export function categoryColor(name: string) {
 /** A category to spread into an expense, left out when there is none. */
 export const withSubcategory = (sub: string) => (sub ? { sub } : {});
 
+/** What is usual is told from this many months, or as many budgets as they make. */
 const USUAL_MONTHS = 3;
 export interface Slice {
   /** Empty for expenses without a category. */
   name: string;
   amount: number;
-  /** Average of up to three months before; null when there is nothing to compare with. */
+  /** Average of the budgets before, up to three months of them; null when there is nothing to compare with. */
   usual: number | null;
 }
-/** What a bucket was spent on in a month, biggest first; expenses without a category come last. */
-export function breakdown(expenses: Expense[], bucket: SplitBucket, month: IsoMonth): Slice[] {
+/** What a bucket was spent on in one budget, biggest first; expenses without a category come last. */
+export function breakdown(expenses: Expense[], bucket: SplitBucket, period: Period): Slice[] {
   const inBucket = expenses.filter((e) => e.cat === bucket);
-  const first = expenses.reduce((least, e) => (monthOf(e.date) < least ? monthOf(e.date) : least), month);
-  const from = [addMonths(month, -USUAL_MONTHS), first].sort()[1]!;
-  const before = inBucket.filter((e) => monthOf(e.date) >= from && monthOf(e.date) < month);
-  let months = 0;
-  for (let m = from; m < month; m = addMonths(m, 1)) {
-    months++;
+  const first = expenses.reduce((least, e) => (e.date < least ? e.date : least), period.from);
+  const most = Math.round(USUAL_MONTHS * periodsPerMonth());
+  let { from } = period;
+  let earlier = 0;
+  while (earlier < most && from > first) {
+    from = periodOf(addDays(from, -1)).from;
+    earlier++;
   }
+  const before = inBucket.filter((e) => e.date >= from && e.date < period.from);
   const totalOf = (list: Expense[]) => roundCents(sumBy(list, ownShare));
   return groupBy(
-    inBucket.filter((e) => monthOf(e.date) === month),
+    inBucket.filter((e) => within(period)(e.date)),
     subcategoryName,
   )
     .map(([name, list]) => ({
       name,
       amount: totalOf(list),
-      usual: name && months ? totalOf(before.filter((e) => subcategoryName(e) === name)) / months : null,
+      usual: name && earlier ? totalOf(before.filter((e) => subcategoryName(e) === name)) / earlier : null,
     }))
     .sort((a, b) => Number(!a.name) - Number(!b.name) || b.amount - a.amount);
 }

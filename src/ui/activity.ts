@@ -8,7 +8,7 @@ import {
   allExpenses,
   isRefund,
   paycheckAccountNames,
-  viewedMonthExpenses,
+  viewedExpenses,
 } from '../model/balances.ts';
 import type { MonthStats } from '../model/balances.ts';
 import { BUCKETS, categoryChip } from '../model/buckets.ts';
@@ -17,6 +17,7 @@ import { newestFirst } from '../model/order.ts';
 import { subcategoryName } from '../model/subcategories.ts';
 import type { Expense, Paycheck } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
+import { periodWord } from '../model/period.ts';
 import { othersShare, ownShare } from '../model/sharedCosts.ts';
 import { records } from '../state/records.ts';
 import { onLockScreen } from './lockScreen.ts';
@@ -52,7 +53,7 @@ function matcher(search: string) {
 export function drawExpenses() {
   const search = $input('#xq').value.trim();
   const isMatch = matcher(search);
-  const found = (search ? allExpenses() : viewedMonthExpenses()).filter(
+  const found = (search ? allExpenses() : viewedExpenses()).filter(
     (e) =>
       (filter === 'all' || e.cat === filter) &&
       (subFilter === null || subcategoryName(e) === subFilter) &&
@@ -62,7 +63,7 @@ export function drawExpenses() {
   const isFiltered = filter !== 'all' || subFilter !== null;
   const nothing = search
     ? `Nothing matches${isFiltered ? ' in this bucket' : ''}, in any month.`
-    : `No expenses${isFiltered ? ' match' : ''} this month.`;
+    : `No expenses${isFiltered ? ' match' : ''} this ${periodWord()}.`;
   $('#x-more').hidden = shown.length === found.length;
   $('#x-more').textContent = `Show more (${found.length - shown.length} left)`;
   $('#x-sub').hidden = subFilter === null;
@@ -91,9 +92,12 @@ function extraRow(entry: Paycheck) {
 }
 export function drawPaychecks(stats: MonthStats) {
   const sorted = newestFirst(stats.paychecks.filter((p) => !isExtra(p)));
-  setHtml($('#pt'), sorted.map(paycheckRow).join('') || emptyRow(8, 'No paychecks logged this month.'));
+  setHtml(
+    $('#pt'),
+    sorted.map(paycheckRow).join('') || emptyRow(8, `No paychecks logged this ${periodWord()}.`),
+  );
 
-  const year = yearOf(clock.month);
+  const year = yearOf(clock.viewed);
   const inYear = records.pay.filter((p) => yearOf(p.date) === year);
   const thisYear = inYear.filter((p) => !isExtra(p));
   const gross = sumBy(thisYear, (p) => p.gross);
@@ -106,7 +110,8 @@ export function drawPaychecks(stats: MonthStats) {
 
   setHtml(
     $('#it'),
-    newestFirst(stats.extras).map(extraRow).join('') || emptyRow(5, 'No other money in this month.'),
+    newestFirst(stats.extras).map(extraRow).join('') ||
+      emptyRow(5, `No other money in this ${periodWord()}.`),
   );
   const extras = inYear.filter(isExtra);
   $('#i-ytd').textContent = extras.length ? `${year} so far: ${money(sumBy(extras, (p) => p.net))} ·` : '';

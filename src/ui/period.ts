@@ -1,0 +1,147 @@
+/* Budgets by month or by payday: how one is called, the choice on Plan, and the offer on Overview. */
+import { daysBetween, monthName, shortDate, yearOf } from '../lib/dates.ts';
+import { $, $$, $select, optionHtml, setHtml } from '../lib/dom.ts';
+import { nameOfPay } from '../model/moneyIn.ts';
+import {
+  ANY_PAYCHECK,
+  PERIOD_ID,
+  followedRule,
+  isByPay,
+  isCurrentViewed,
+  payRules,
+  periodWord,
+  periodsPerMonth,
+  savedPeriod,
+  scheduledPeriod,
+  viewNext,
+  viewedPeriod,
+} from '../model/period.ts';
+import type { Period } from '../model/period.ts';
+import { FREQUENCIES } from '../model/schedule.ts';
+import type { PeriodSettings, RepeatingPaycheck } from '../model/types.ts';
+import { clock } from '../state/clock.ts';
+import { deleteRecord, isLoaded, saveRecord } from '../state/records.ts';
+import { toast } from './toast.ts';
+
+const FAR_DAYS = 300;
+
+const rangeText = ({ from, to, isOpen }: Period) =>
+  isOpen ? `Since ${shortDate(from)}` : `${shortDate(from)} – ${shortDate(to)}`;
+/** Without the year, the same days of last year would be read as these. */
+const needsYear = ({ to }: Period) => Math.abs(daysBetween(to, clock.today)) > FAR_DAYS;
+/** "Jan 2027" or "Dec 24 – Jan 6", with the year when it is long ago or far ahead. */
+export function periodName(period = viewedPeriod()) {
+  return isByPay()
+    ? `${rangeText(period)}${needsYear(period) ? `, ${yearOf(period.to)}` : ''}`
+    : `${monthName(period.from)} ${yearOf(period.from)}`;
+}
+/** "This month", "This pay period", or its name when it is another. */
+export const viewedName = () => (isCurrentViewed() ? `This ${periodWord()}` : periodName());
+
+const frequencyOf = (rule: RepeatingPaycheck) => FREQUENCIES[rule.freq].name.toLowerCase();
+
+/** The header, the words on the page that say "this month", and the choice itself. */
+export function drawPeriod() {
+  const period = viewedPeriod();
+  const word = periodWord();
+  const label = $('#mlabel');
+  label.classList.toggle('pd', isByPay());
+  if (isByPay()) {
+    const old = needsYear(period) ? ` ’${yearOf(period.to).slice(2)}` : '';
+    const end = period.isOpen ? 'now' : shortDate(period.to);
+    setHtml(label, `<span>${shortDate(period.from)} –</span> <span>${end}${old}</span>`);
+  } else {
+    const year = yearOf(period.from);
+    setHtml(
+      label,
+      `${monthName(period.from)} <span class="yl">${year}</span><span class="ys">’${year.slice(2)}</span>`,
+    );
+  }
+  $('#prev').setAttribute('aria-label', `Previous ${word}`);
+  $('#next').setAttribute('aria-label', `Next ${word}`);
+  for (const element of $$('[data-tp]')) {
+    element.textContent = `this ${word}`;
+  }
+  drawChoice();
+  drawOffer();
+}
+
+function drawChoice() {
+  const rules = payRules();
+  const rule = followedRule();
+  $select('#pr-by').value = savedPeriod()?.by === 'pay' ? 'pay' : 'month';
+  $('#pr-rw').hidden = !isByPay() || !rules.length;
+  setHtml(
+    $('#pr-r'),
+    rules.map((r) => optionHtml(r.id, `${nameOfPay(r.t)}, ${frequencyOf(r)}`)).join('') +
+      optionHtml(ANY_PAYCHECK, 'Every paycheck I log'),
+  );
+  $select('#pr-r').value = rule?.id ?? ANY_PAYCHECK;
+  $('#pr-n').textContent = choiceNote(rule);
+}
+function choiceNote(rule: RepeatingPaycheck | null) {
+  if (savedPeriod()?.by !== 'pay') {
+    return 'Each budget is one calendar month.';
+  }
+  if (!isByPay()) {
+    return 'Add your paycheck first. Until then, each budget is one calendar month.';
+  }
+  return rule
+    ? 'Each budget starts on payday and ends the day before the next. Trends and Year in review stay by month.'
+    : 'Each budget starts with a paycheck you log and lasts until the next. Trends and Year in review stay by month.';
+}
+/** What dollar targets for a month come to in one budget. */
+export const perPeriodNote = () =>
+  isByPay() && Math.abs(periodsPerMonth() - 1) > 0.05
+    ? ` $1,000 a month is about $${Math.round(1000 / periodsPerMonth()).toLocaleString('en-US')} in each pay period.`
+    : '';
+
+const howOften = (rule: RepeatingPaycheck) =>
+  rule.freq === 'semi' ? 'on the 1st and 15th' : frequencyOf(rule);
+/** Offered once to someone with a repeating paycheck, unless it comes on the 1st of the month anyway. */
+function drawOffer() {
+  const rule = followedRule();
+  const isMonth = rule?.freq === 'monthly' && (rule.day || 1) === 1;
+  const isShown = !!rule && !isMonth && isLoaded() && !savedPeriod();
+  $('#prc').hidden = !isShown;
+  $('#prc-n').textContent = isShown
+    ? `You are paid ${howOften(rule)}. Your budget can follow that: this one would run ${rangeText(scheduledPeriod(rule, clock.today))}, and the next starts when you are paid.`
+    : '';
+}
+
+function choose(change: Omit<PeriodSettings, 'id'>, message: string) {
+  const before = savedPeriod();
+  clock.viewed = clock.today;
+  void saveRecord('cfg', { id: PERIOD_ID, ...change });
+  toast(message, async () => {
+    clock.viewed = clock.today;
+    if (before) {
+      await saveRecord('cfg', before);
+    } else {
+      deleteRecord('cfg', PERIOD_ID);
+    }
+  });
+}
+function chooseBy(by: PeriodSettings['by']) {
+  const { rule } = savedPeriod() ?? {};
+  const message = by === 'month' ? 'Your budget runs by month' : 'Your budget runs from payday to payday';
+  choose({ by, ...(rule ? { rule } : {}) }, message);
+}
+
+export function initPeriod(redraw: () => void) {
+  for (const [selector, direction] of [
+    ['#prev', -1],
+    ['#next', 1],
+  ] as const) {
+    $(selector).addEventListener('click', () => {
+      viewNext(direction);
+      redraw();
+    });
+  }
+  $('#pr-by').addEventListener('change', () => chooseBy($select('#pr-by').value === 'pay' ? 'pay' : 'month'));
+  $('#pr-r').addEventListener('change', () =>
+    choose({ by: 'pay', rule: $select('#pr-r').value }, 'Your budget follows that paycheck'),
+  );
+  $('#prc-y').addEventListener('click', () => chooseBy('pay'));
+  $('#prc-x').addEventListener('click', () => chooseBy('month'));
+}

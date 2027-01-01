@@ -267,6 +267,13 @@ export interface Subcategory {
   /** The account it is usually paid from. */
   from?: string;
 }
+/** What a budget covers: a calendar month, or payday to payday. */
+export interface PeriodSettings extends Saved {
+  by: 'month' | 'pay';
+  /** The repeating paycheck that starts each one, or "any" for every paycheck logged. Without it, the main one. */
+  rule?: string;
+}
+
 /** Your categories, once changed from the ones everyone starts with. */
 export interface Subcategories extends Saved {
   list: Subcategory[];
@@ -281,10 +288,11 @@ export interface Records {
   pay: Paycheck[];
   exp: Expense[];
   owed: Iou[];
-  /** Settings, told apart by id: targets, setup progress, check-in, sort words, categories, saved plans. */
+  /** Settings, told apart by id: targets, setup progress, check-in, budget period, sort words, categories, saved plans. */
   cfg: (
     | Saved
     | CheckIn
+    | PeriodSettings
     | YearReviewSeen
     | InvestSettings
     | Watchlist

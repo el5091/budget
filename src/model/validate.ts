@@ -113,6 +113,8 @@ const READERS: Record<Collection, (value: unknown) => Fields> = {
   }),
   cfg: shape({
     name: optionalText,
+    by: optionalText,
+    rule: optionalText,
     needs: optionalNumber,
     wants: optionalNumber,
     savings: optionalNumber,

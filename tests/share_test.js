@@ -1,4 +1,5 @@
 // Splitting an expense: everyone's part to the cent, what is wrong with it, and that only your share is spent.
+import { monthPeriod } from '../src/model/period.ts';
 import { balanceOf, monthStats } from '../src/model/balances.ts';
 import { iousFor, othersShare, ownShare, shareOut, shareProblem, shareText } from '../src/model/sharedCosts.ts';
 import { breakdown } from '../src/model/subcategories.ts';
@@ -35,7 +36,7 @@ eq('nothing left', shareProblem(10, who(['Sam', 10], ['Jess'])), 'Nothing is lef
 eq('fine', shareProblem(10, who(['Sam', 10])), '');
 
 clock.today = '2026-12-20';
-clock.month = '2026-12';
+clock.viewed = '2026-12-01';
 const dinner = { id: 'e1', date: '2026-12-05', desc: 'Dinner', amt: 80, cat: 'wants', sub: 'Dining out', from: 'card', to: '' };
 records.acct = [{ id: 'card', name: 'Card', type: 'credit', open: 0 }, { id: 'chk', name: 'Chk', type: 'checking', open: 100 }];
 records.exp = [dinner, { ...dinner, id: 'e2', amt: 20 }, { ...dinner, id: 'e3', amt: -5 }];
@@ -45,7 +46,7 @@ eq('the IOUs', records.owed[0], { id: 'o1', who: 'Sam', amt: 30, date: '2026-12-
 eq('shares', [othersShare(dinner), ownShare(dinner), ownShare(records.exp[1]), ownShare(records.exp[2])], [40, 40, 20, -5]);
 eq('words', shareText(dinner), 'Split: Sam $30.00, Jess $10.00. Your share is $40.00.');
 eq('spent is your part', [monthStats('2026-12').byBucket.wants, monthStats('2026-12').spent], [55, 55]);
-eq('by category too', breakdown(records.exp, 'wants', '2026-12')[0].amount, 55);
+eq('by category too', breakdown(records.exp, 'wants', monthPeriod('2026-12'))[0].amount, 55);
 eq('the card was charged all of it', balanceOf(records.acct[0]), 95);
 records.owed[0] = { ...records.owed[0], paid: true, paidDate: '2026-12-10', to: 'chk' };
 eq('paid back: the account rises, spending stays', [balanceOf(records.acct[1]), monthStats('2026-12').spent], [130, 55]);

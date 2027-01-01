@@ -1,4 +1,4 @@
-import { monthName, monthOf } from '../lib/dates.ts';
+import { monthName } from '../lib/dates.ts';
 import { $, accountOptions, esc, setHtml } from '../lib/dom.ts';
 import { money, moneyWhole } from '../lib/format.ts';
 import { sumBy, wholePercents } from '../lib/numbers.ts';
@@ -13,7 +13,9 @@ import {
 import { accountFlow, balanceOf, netWorth } from '../model/balances.ts';
 import { sharesValue } from '../model/holdings.ts';
 import type { Account } from '../model/types.ts';
-import { clock, inViewedMonth } from '../state/clock.ts';
+import { isByPay, isCurrentViewed, viewedPeriod, within } from '../model/period.ts';
+import { clock } from '../state/clock.ts';
+import { viewedName } from './period.ts';
 import { records } from '../state/records.ts';
 
 type AccountWithBalance = Account & { balance: number };
@@ -67,9 +69,9 @@ function drawBars(accounts: AccountWithBalance[]) {
     .join('');
 }
 
-/** What moved in the month on screen. Money that helps is green: coming in, or paying off a debt. */
+/** What moved in the budget on screen. Money that helps is green: coming in, or paying off a debt. */
 function monthHtml(account: Account) {
-  const { in: received, out, back } = accountFlow(account.id, inViewedMonth);
+  const { in: received, out, back } = accountFlow(account.id, within(viewedPeriod()));
   const owed = isLiability(account);
   const moves = [
     !owed && received > 0 && `<b class="up">+${moneyWhole(received)} in</b>`,
@@ -77,8 +79,7 @@ function monthHtml(account: Account) {
     owed && back > 0 && `<b class="up">−${moneyWhole(back)} refunded</b>`,
     out > 0 && `<b>${owed ? '+' : '−'}${moneyWhole(out)} ${owed ? 'charged' : 'out'}</b>`,
   ].filter(Boolean);
-  const label = clock.month === monthOf(clock.today) ? 'This month' : monthName(clock.month);
-  return `<div class="cm"><span>${label}</span><span>${moves.join('') || 'No change'}</span></div>`;
+  return `<div class="cm"><span>${isByPay() || isCurrentViewed() ? viewedName() : monthName(clock.viewed)}</span><span>${moves.join('') || 'No change'}</span></div>`;
 }
 function cardHtml(account: AccountWithBalance) {
   const { id, type, name, balance } = account;

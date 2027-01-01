@@ -1,5 +1,4 @@
-/* Overview: the month in numbers, buckets at a glance, and the latest entries. */
-import { monthName, monthOf, yearOf } from '../lib/dates.ts';
+/* Overview: the budget in numbers, buckets at a glance, and the latest entries. */
 import { $, setHtml } from '../lib/dom.ts';
 import { money, moneyWhole, spentMoney } from '../lib/format.ts';
 import { isRefund } from '../model/balances.ts';
@@ -7,11 +6,11 @@ import { othersShare, ownShare } from '../model/sharedCosts.ts';
 import type { MonthStats } from '../model/balances.ts';
 import { BUCKETS, barPercent, categoryInfo, chip } from '../model/buckets.ts';
 import { isExtra, nameOfPay } from '../model/moneyIn.ts';
+import { periodWord, viewedPeriod, within } from '../model/period.ts';
 import { monthPlan } from '../model/plans.ts';
 import { newestFirst } from '../model/order.ts';
 import { subcategoryName } from '../model/subcategories.ts';
-import { getTargets } from '../model/targets.ts';
-import { clock } from '../state/clock.ts';
+import { periodTargets } from '../model/targets.ts';
 import { records } from '../state/records.ts';
 import { recentRow } from './activity.ts';
 import type { RecentEntry } from './activity.ts';
@@ -20,10 +19,7 @@ import { setAside } from './trends.ts';
 
 const RECENT = 6;
 
-export function drawMonthSummary(stats: MonthStats) {
-  const year = yearOf(clock.month);
-  $('#mlabel').innerHTML =
-    `${monthName(clock.month)} <span class="yl">${year}</span><span class="ys">’${year.slice(2)}</span>`;
+export function drawSummary(stats: MonthStats) {
   const left = stats.net - stats.spent;
   $('#k-net').textContent = moneyWhole(stats.net);
   $('#k-sp').textContent = moneyWhole(stats.spent);
@@ -33,7 +29,7 @@ export function drawMonthSummary(stats: MonthStats) {
 }
 
 export function drawOverview(stats: MonthStats) {
-  const { total } = monthPlan(stats.paychecks, getTargets());
+  const { total } = monthPlan(stats.paychecks, periodTargets());
   const bars = BUCKETS.map(({ key, name, color, accountType }) => {
     const spent = stats.byBucket[key];
     const target = total[key];
@@ -44,7 +40,7 @@ export function drawOverview(stats: MonthStats) {
   });
   setHtml($('#ov-b'), bars.join(''));
 
-  const month = records.exp.filter((e) => monthOf(e.date) === clock.month);
+  const isInside = within(viewedPeriod());
   const pay = [...stats.paychecks.filter((p) => !isExtra(p)), ...stats.extras];
   const paychecks = pay.map((p): RecentEntry => ({
     id: p.id,
@@ -54,14 +50,20 @@ export function drawOverview(stats: MonthStats) {
     kind: isExtra(p) ? 'Money in' : 'Paycheck',
     amount: `+${money(p.net)}`,
   }));
-  const expenses = month.map((e): RecentEntry => ({
-    id: e.id,
-    ref: refTo('exp', e),
-    date: e.date,
-    name: e.desc,
-    kind: `${isRefund(e) ? 'Refund · ' : ''}${subcategoryName(e) || categoryInfo(e.cat).name}${othersShare(e) ? ` · your share ${money(ownShare(e))}` : ''}`,
-    amount: spentMoney(e.amt),
-  }));
+  // in the order they were added, which decides between entries of one day
+  const expenses = records.exp
+    .filter((e) => isInside(e.date))
+    .map((e): RecentEntry => ({
+      id: e.id,
+      ref: refTo('exp', e),
+      date: e.date,
+      name: e.desc,
+      kind: `${isRefund(e) ? 'Refund · ' : ''}${subcategoryName(e) || categoryInfo(e.cat).name}${othersShare(e) ? ` · your share ${money(ownShare(e))}` : ''}`,
+      amount: spentMoney(e.amt),
+    }));
   const recent = newestFirst([...paychecks, ...expenses]).slice(0, RECENT);
-  setHtml($('#ov-r'), recent.map(recentRow).join('') || '<p class="mute">Nothing logged this month.</p>');
+  setHtml(
+    $('#ov-r'),
+    recent.map(recentRow).join('') || `<p class="mute">Nothing logged this ${periodWord()}.</p>`,
+  );
 }

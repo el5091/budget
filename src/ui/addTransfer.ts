@@ -9,6 +9,7 @@ import { assetAccounts, defaultAccountId, findAccount } from '../model/balances.
 import { FREQUENCIES } from '../model/schedule.ts';
 import { savingBucket, savingName, transfer } from '../model/transfers.ts';
 import type { Frequency } from '../model/types.ts';
+import { periodWord } from '../model/period.ts';
 import { clock } from '../state/clock.ts';
 import { records, saveRecord } from '../state/records.ts';
 import { fillAccountSelect, keepChoice } from './accounts.ts';
@@ -64,7 +65,7 @@ function drawHint() {
         : isLiability(to)
           ? `It pays down ${to.name}. What you bought was already counted, so this is not spending.`
           : bucket && $input('#t-save').checked
-            ? 'It counts as money you set aside this month.'
+            ? `It counts as money you set aside this ${periodWord()}.`
             : 'It only moves. Nothing is counted as spent or saved.';
 }
 function drawRepeat() {

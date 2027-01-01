@@ -1,6 +1,7 @@
-import { roundToTotal, sumBy } from '../lib/numbers.ts';
+import { roundCents, roundToTotal, sumBy } from '../lib/numbers.ts';
 import { records } from '../state/records.ts';
 import { BUCKETS, perBucket } from './buckets.ts';
+import { periodsPerMonth } from './period.ts';
 import type { Bucket, Targets } from './types.ts';
 
 export const TARGETS_ID = 'targets';
@@ -12,7 +13,15 @@ export const getTargets = (): Targets => ({
 });
 export const isAmountTarget = (targets: Targets, bucket: Bucket) => targets[`m_${bucket}`] === 'amt';
 
-/** A target in dollars, given a month's take-home. */
+/** The targets for one budget: dollars are saved for a month, which can be more than one budget or part of one. */
+export function periodTargets(): Targets {
+  const targets = getTargets();
+  const amount = (b: Bucket) =>
+    isAmountTarget(targets, b) ? roundCents(targets[b] / periodsPerMonth()) : targets[b];
+  return { ...targets, ...perBucket(({ key }) => amount(key)) };
+}
+
+/** A target in dollars, given the take-home it is a share of. */
 export const targetAmount = (targets: Targets, bucket: Bucket, income: number) =>
   isAmountTarget(targets, bucket) ? targets[bucket] : (income * targets[bucket]) / 100;
 
@@ -24,9 +33,12 @@ export function convertTargets(targets: Targets, unit: 'pct' | 'amt', income: nu
   const isAmount = (b: Bucket) => isAmountTarget(targets, b);
   const { was, ...current } = targets;
   if (unit === 'amt') {
-    const amt = perBucket(({ key }) =>
-      isAmount(key) ? targets[key] : Math.round((income * targets[key]) / 100),
-    );
+    const exact = BUCKETS.map(({ key }) => (isAmount(key) ? targets[key] : (income * targets[key]) / 100));
+    const planned = sumBy(exact, (x) => x);
+    // rounding each on its own could plan a little more than there is
+    const isAll = Math.abs(planned - income) < 0.5;
+    const whole = isAll ? roundToTotal(exact, Math.floor(income)) : exact.map(Math.round);
+    const amt = perBucket(({ key }) => whole[BUCKETS.findIndex((b) => b.key === key)]!);
     const pct = perBucket(({ key }) =>
       isAmount(key) ? (income ? Math.round((targets[key] / income) * 100) : 0) : targets[key],
     );

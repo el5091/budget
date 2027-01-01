@@ -1,5 +1,5 @@
 /* Buckets against their targets. */
-import { dayOf, monthEnd, monthName, yearOf } from '../lib/dates.ts';
+import { daysBetween } from '../lib/dates.ts';
 import { calculate } from '../lib/arithmetic.ts';
 import { $, $$, $input, closest } from '../lib/dom.ts';
 import { moneyWhole } from '../lib/format.ts';
@@ -8,13 +8,15 @@ import { planningIncome } from '../model/balances.ts';
 import type { MonthStats } from '../model/balances.ts';
 import { BUCKETS, barPercent, chip } from '../model/buckets.ts';
 import type { BucketInfo } from '../model/buckets.ts';
+import { isCurrentViewed, periodWord, periodsPerMonth, viewedPeriod } from '../model/period.ts';
 import { monthPlan, planTotal } from '../model/plans.ts';
 import type { MonthPlan } from '../model/plans.ts';
-import { convertTargets, getTargets, isAmountTarget } from '../model/targets.ts';
+import { convertTargets, getTargets, isAmountTarget, periodTargets } from '../model/targets.ts';
 import type { Targets } from '../model/types.ts';
-import { clock, isThisMonth } from '../state/clock.ts';
+import { clock } from '../state/clock.ts';
 import { saveRecord } from '../state/records.ts';
 import { drawPaycheckPlans } from './paycheckPlans.ts';
+import { perPeriodNote, viewedName } from './period.ts';
 import { stepper } from './stepper.ts';
 import { toast } from './toast.ts';
 
@@ -29,16 +31,14 @@ const usualHtml = ({ key, name, color }: BucketInfo) =>
   `<div class="us">${chip(color, name)}<span class="pct">${stepper(`id="t-${key}" aria-label="${name} target"`, name)}<span class="mute" id="b-${key}-u">%</span></span></div>`;
 
 export function drawPlan(stats: MonthStats) {
-  const targets = getTargets();
-  $('#pv [data-s=month]').textContent = isThisMonth()
-    ? 'This month'
-    : `${monthName(clock.month)} ${yearOf(clock.month)}`;
+  const targets = periodTargets();
+  $('#pv [data-s=month]').textContent = viewedName();
   drawRing(stats);
   const month = monthPlan(stats.paychecks, targets);
   for (const bucket of BUCKETS) {
     const hasTarget = stats.net > 0 || isAmountTarget(targets, bucket.key);
     drawRow(bucket, stats.byBucket[bucket.key], hasTarget ? month.total[bucket.key] : null);
-    drawUsual(bucket, targets);
+    drawUsual(bucket, getTargets());
   }
   drawPaycheckPlans(stats, month);
   for (const button of $$('.seg button')) {
@@ -84,12 +84,14 @@ function drawUsual({ key }: BucketInfo, targets: Targets) {
 function usualNote(targets: Targets, { usesUsual }: MonthPlan) {
   const isAmount = BUCKETS.some((b) => isAmountTarget(targets, b.key));
   const what = isAmount
-    ? 'Dollars for the whole month, shared by its paychecks.'
+    ? `Dollars for a whole month, shared by its paychecks.${perPeriodNote()}`
     : 'How to split every paycheck that has no plan of its own.';
-  return usesUsual ? what : `${what} Each paycheck this month has its own, so this is for later ones.`;
+  return usesUsual
+    ? what
+    : `${what} Each paycheck this ${periodWord()} has its own, so this is for later ones.`;
 }
 
-/** `target` is null when it cannot be told yet: a share of a month without a paycheck. */
+/** `target` is null when it cannot be told yet: a share of a budget without a paycheck. */
 function drawRow({ key, accountType }: BucketInfo, spent: number, target: number | null) {
   const part = (name: string) => $(`#b-${key}-${name}`);
   part('a').textContent = moneyWhole(spent);
@@ -116,9 +118,9 @@ function drawRow({ key, accountType }: BucketInfo, spent: number, target: number
 }
 const savingNote = (left: number) =>
   left > 0
-    ? `${moneyWhole(left)} still to move this month`
+    ? `${moneyWhole(left)} still to move this ${periodWord()}`
     : `Target hit${left < 0 ? `, ${moneyWhole(-left)} extra` : ''}`;
-const daysLeft = () => (isThisMonth() ? dayOf(monthEnd(clock.month)) - dayOf(clock.today) + 1 : 1);
+const daysLeft = () => (isCurrentViewed() ? daysBetween(clock.today, viewedPeriod().to) + 1 : 1);
 
 function summary(targets: Targets, { net }: MonthStats, { total, usesUsual }: MonthPlan) {
   const planned = planTotal(total);
@@ -131,7 +133,7 @@ function summary(targets: Targets, { net }: MonthStats, { total, usesUsual }: Mo
   if (!net) {
     const text = allPercent
       ? 'Targets are shares of take-home — add a paycheck to see amounts.'
-      : `Flat targets: ${moneyWhole(planned)} a month. Percent targets fill in once a paycheck is logged.`;
+      : `Flat targets: ${moneyWhole(planned)} a ${periodWord()}. Percent targets fill in once a paycheck is logged.`;
     return { text, isProblem: false };
   }
   if (planned > net + 0.5) {
@@ -151,7 +153,7 @@ function setUnits(unit: 'pct' | 'amt') {
   if (BUCKETS.every((b) => isAmountTarget(targets, b.key) === (unit === 'amt'))) {
     return;
   }
-  const income = planningIncome();
+  const income = planningIncome() * periodsPerMonth(); // dollar targets are saved for a month
   if (unit === 'amt' && !income) {
     toast('Enter a dollar amount for each bucket');
   }

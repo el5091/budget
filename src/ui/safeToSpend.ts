@@ -4,7 +4,7 @@ import { $, $dialog, setHtml } from '../lib/dom.ts';
 import { money, moneyWhole } from '../lib/format.ts';
 import { safeToSpend } from '../model/safeToSpend.ts';
 import type { SafeToSpend } from '../model/safeToSpend.ts';
-import { isThisMonth } from '../state/clock.ts';
+import { isCurrentViewed, periodWord } from '../model/period.ts';
 import { records } from '../state/records.ts';
 import { openAddDialog } from './addDialog.ts';
 import { onLockScreen } from './lockScreen.ts';
@@ -39,7 +39,7 @@ function explanationHtml(safe: SafeToSpend) {
   const accounts = rowsHtml(
     [
       ['Checking and cash', at.have],
-      [safe.payday ? 'Bills before payday' : 'Bills this month', -at.bills],
+      [safe.payday ? 'Bills before payday' : `Bills this ${periodWord()}`, -at.bills],
       ['Owed on credit cards', -at.cards],
       ...optional([
         ['Set aside for goals', -at.goals],
@@ -52,14 +52,14 @@ function explanationHtml(safe: SafeToSpend) {
   const planned = plan
     ? rowsHtml(
         [
-          ['Needs and Wants this month', plan.planned],
+          [`Needs and Wants this ${periodWord()}`, plan.planned],
           ['Spent so far', -plan.spent],
           ['Bills still to come', -plan.bills],
         ],
         ['Left in your plan', plan.left],
         !isMoneyLower,
       )
-    : '<p class="mute">Your plan is not counted yet: it needs a paycheck this month, or targets in dollars.</p>';
+    : `<p class="mute">Your plan is not counted yet: it needs a paycheck this ${periodWord()}, or targets in dollars.</p>`;
   const lower = plan ? 'Safe to spend is the lower of these two. ' : '';
   return `<p class="mute">${lower}Savings and investments never count.</p>${accounts}${planned}`;
 }
@@ -73,7 +73,7 @@ function hintOf({ payday, until }: SafeToSpend) {
 }
 
 export function drawSafeToSpend() {
-  const safe = isThisMonth() ? safeToSpend() : null;
+  const safe = isCurrentViewed() ? safeToSpend() : null;
   $('#sts').hidden = !safe;
   $('.hero').classList.toggle('has-sts', !!safe);
   if (!safe) {

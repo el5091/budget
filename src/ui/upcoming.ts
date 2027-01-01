@@ -7,7 +7,8 @@ import { categoryInfo } from '../model/buckets.ts';
 import type { Account } from '../model/types.ts';
 import { comingUp, outlookFor, totalBills } from '../model/upcoming.ts';
 import type { BillTotal, Coming, Outlook } from '../model/upcoming.ts';
-import { clock, isThisMonth } from '../state/clock.ts';
+import { isCurrentViewed } from '../model/period.ts';
+import { clock } from '../state/clock.ts';
 import { records } from '../state/records.ts';
 import { refTo } from './entryRow.ts';
 
@@ -82,7 +83,7 @@ const hasRepeatingExpense = () => records.rec.some((r) => r.kind === 'exp' && r.
 
 export function drawUpcoming() {
   // It is about the days after today, so it would only confuse next to another month.
-  const isShown = isThisMonth() && records.acct.length > 0;
+  const isShown = isCurrentViewed() && records.acct.length > 0;
   $('#up').hidden = !isShown;
   const coming = isShown ? comingUp(records, clock.today, range.days) : [];
   $('#up-s').textContent =

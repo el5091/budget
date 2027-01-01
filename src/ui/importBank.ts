@@ -4,7 +4,7 @@ import { allWaiting } from '../app/repeating.ts';
 import { isPdf, readPdfStatement, stopReading } from '../app/pdfFile.ts';
 import type { PdfProblem } from '../app/pdfFile.ts';
 import { bucketFor, guessBankCategory, subcategoryGuesser } from '../app/sortWords.ts';
-import { monthOf, shortDate, yearOf } from '../lib/dates.ts';
+import { shortDate, yearOf } from '../lib/dates.ts';
 import {
   $,
   $button,
@@ -574,10 +574,7 @@ async function importChosen() {
     return; // locked meanwhile
   }
   $dialog('#im').close();
-  clock.month = chosen.reduce(
-    (last, { record }) => (monthOf(record.date) > last ? monthOf(record.date) : last),
-    '',
-  );
+  clock.viewed = chosen.reduce((last, { record }) => (record.date > last ? record.date : last), '');
   goTo('activity');
   toast(`Imported ${chosen.length} ${plural(chosen.length, one, many)}`, async () => {
     await saveRecords(kept.map((record) => ({ collection: 'acct' as const, record })));

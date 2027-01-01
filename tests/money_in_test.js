@@ -9,7 +9,7 @@ const { comingUp } = await import('../src/model/upcoming.ts');
 const { moneyIn, startsPlanned } = await import('../src/model/moneyIn.ts');
 const { readRecord, toStored } = await import('../src/model/validate.ts');
 clock.today = '2026-12-10';
-clock.month = '2026-12';
+clock.viewed = '2026-12-01';
 let failed = 0;
 let count = 0;
 const eq = (name, got, want) => {

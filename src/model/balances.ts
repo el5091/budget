@@ -8,6 +8,8 @@ import { marketChange } from './holdings.ts';
 import { isExtra, isPlanned } from './moneyIn.ts';
 import { newestFirst } from './order.ts';
 import { amountPaidTo, paidAccountIds } from './paychecks.ts';
+import { monthPeriod, periodOf, viewedPeriod, within } from './period.ts';
+import type { Period } from './period.ts';
 import { ownShare } from './sharedCosts.ts';
 import type { Account, Bucket, IsoDate, IsoMonth, Paycheck, PaycheckTemplate } from './types.ts';
 
@@ -60,13 +62,15 @@ export interface MonthStats {
   byBucket: Record<Bucket, number>;
   spent: number;
 }
-export function monthStats(month: IsoMonth): MonthStats {
-  const all = records.pay.filter((p) => monthOf(p.date) === month);
+/** What came in and went out in one budget. */
+export function periodStats(period: Period): MonthStats {
+  const isInside = within(period);
+  const all = records.pay.filter((p) => isInside(p.date));
   const paychecks = all.filter(isPlanned);
   const byBucket = perBucket(() => 0);
   let spent = 0;
   for (const expense of records.exp) {
-    if (monthOf(expense.date) === month && isBucket(expense.cat)) {
+    if (isInside(expense.date) && isBucket(expense.cat)) {
       const own = ownShare(expense);
       byBucket[expense.cat] += own;
       spent += own;
@@ -83,19 +87,22 @@ export function monthStats(month: IsoMonth): MonthStats {
     spent,
   };
 }
-export const viewedMonthStats = () => monthStats(clock.month);
-export const viewedMonthExpenses = () =>
-  newestFirst(records.exp.filter((e) => monthOf(e.date) === clock.month));
+export const monthStats = (month: IsoMonth) => periodStats(monthPeriod(month));
+export const viewedStats = () => periodStats(viewedPeriod());
+export function viewedExpenses() {
+  const isInside = within(viewedPeriod());
+  return newestFirst(records.exp.filter((e) => isInside(e.date)));
+}
 export const allExpenses = () => newestFirst(records.exp);
 
-/** Take-home to plan with: this month's, or the last month that had a paycheck. */
+/** Take-home to plan with: this budget's, or the last one that had a paycheck. */
 export function planningIncome() {
-  const month = viewedMonthStats();
+  const viewed = viewedStats();
   const pay = records.pay.filter((p) => !isExtra(p));
   const latest = pay.reduce((last, p) => (p.date > last ? p.date : last), '');
-  // a gift before the first paycheck says nothing about the month's income
-  const hasPay = month.paychecks.some((p) => !isExtra(p));
-  return hasPay || !latest ? month.net : monthStats(monthOf(latest)).net;
+  // a gift before the first paycheck says nothing about the income
+  const hasPay = viewed.paychecks.some((p) => !isExtra(p));
+  return hasPay || !latest ? viewed.net : periodStats(periodOf(latest)).net;
 }
 
 export interface TrendPoint extends MonthStats {
@@ -108,12 +115,13 @@ export function trend(months: number): TrendPoint[] {
   if (!dates.length && !records.acct.length) {
     return [];
   }
-  const firstEntry = dates[0] ? monthOf(dates[0]) : clock.month;
-  let month = addMonths(clock.month, 1 - months);
+  const lastMonth = monthOf(clock.viewed);
+  const firstEntry = dates[0] ? monthOf(dates[0]) : lastMonth;
+  let month = addMonths(lastMonth, 1 - months);
   month = firstEntry > month ? firstEntry : month;
-  month = month > clock.month ? clock.month : month;
+  month = month > lastMonth ? lastMonth : month;
   const points: TrendPoint[] = [];
-  for (; month <= clock.month; month = addMonths(month, 1)) {
+  for (; month <= lastMonth; month = addMonths(month, 1)) {
     const end = monthEnd(month);
     points.push({ month, netWorth: netWorth(end > clock.today ? clock.today : end), ...monthStats(month) });
   }

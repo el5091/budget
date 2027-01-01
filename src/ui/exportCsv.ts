@@ -1,6 +1,6 @@
 /* Saving entries as a spreadsheet file. Unlike a backup it is not encrypted, so the window says so. */
 import { writeCsv } from '../lib/csv.ts';
-import { monthName, yearOf } from '../lib/dates.ts';
+import { monthName, monthOf, yearOf } from '../lib/dates.ts';
 import { $, $button, $dialog, $select, optionHtml, setHtml } from '../lib/dom.ts';
 import { plural } from '../lib/format.ts';
 import { saveFile } from '../lib/saveFile.ts';
@@ -18,7 +18,7 @@ function drawCount() {
   $button('#ex-go').disabled = !count;
 }
 function open() {
-  const month = clock.month;
+  const month = monthOf(clock.viewed);
   setHtml(
     $('#ex-p'),
     optionHtml(month, `${monthName(month)} ${yearOf(month)}`) +

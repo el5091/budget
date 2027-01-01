@@ -18,6 +18,9 @@ export function addDays(date: IsoDate, days: number): IsoDate {
   d.setDate(d.getDate() + days);
   return toIsoDate(d);
 }
+/** Days from one date to another; below zero when the second is earlier. */
+export const daysBetween = (from: IsoDate, to: IsoDate) =>
+  Math.round((parseDate(to).getTime() - parseDate(from).getTime()) / DAY_MS);
 export const isIsoDate = (value: unknown): value is IsoDate =>
   typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) && toIsoDate(parseDate(value)) === value;
 

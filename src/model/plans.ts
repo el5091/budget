@@ -17,7 +17,7 @@ export interface MonthPlan {
   usesUsual: boolean;
 }
 /**
- * Percent targets take their share of each paycheck that has no plan. Dollar targets are for the whole month,
+ * Percent targets take their share of each paycheck that has no plan. Dollar targets are for the whole budget,
  * so those paychecks share what the planned ones leave over, by size.
  */
 export function monthPlan(paychecks: Paycheck[], targets: Targets): MonthPlan {

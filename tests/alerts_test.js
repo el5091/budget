@@ -4,7 +4,7 @@ const { records } = await import('../src/state/records.ts');
 const { clock } = await import('../src/state/clock.ts');
 const { alerts } = await import('../src/model/alerts.ts');
 clock.today = '2026-12-10';
-clock.month = '2026-12';
+clock.viewed = '2026-12-01';
 let failed = 0;
 let count = 0;
 const eq = (name, got, want) => {

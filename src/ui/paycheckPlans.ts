@@ -19,8 +19,9 @@ import {
   sharesOf,
   withPlan,
 } from '../model/plans.ts';
+import { periodOf, periodWord, within } from '../model/period.ts';
 import type { MonthPlan } from '../model/plans.ts';
-import { getTargets } from '../model/targets.ts';
+import { periodTargets } from '../model/targets.ts';
 import type { Bucket, Paycheck, Plan, SavedPlan } from '../model/types.ts';
 import { deleteRecord, findRecord, records, saveRecord } from '../state/records.ts';
 import { toast } from './toast.ts';
@@ -97,7 +98,7 @@ export function drawPaycheckPlans(stats: MonthStats, { plans }: MonthPlan) {
   setHtml(
     $('#pl-c'),
     ordered.map(cardHtml).join('') ||
-      '<p class="mute">Log a paycheck this month to give it its own plan.</p>',
+      `<p class="mute">Log a paycheck this ${periodWord()} to give it its own plan.</p>`,
   );
   $$('#pl-c .pp').forEach((card, i) => {
     const paycheck = ordered[i]!;
@@ -116,10 +117,9 @@ function cardOf(event: Event) {
   if (!card || !paycheck) {
     return null;
   }
-  const sameMonth = records.pay.filter(
-    (p) => isPlanned(p) && p.date.slice(0, 7) === paycheck.date.slice(0, 7),
-  );
-  const plan = monthPlan(sameMonth, getTargets()).plans[sameMonth.indexOf(paycheck)]!;
+  const isInside = within(periodOf(paycheck.date));
+  const together = records.pay.filter((p) => isPlanned(p) && isInside(p.date));
+  const plan = monthPlan(together, periodTargets()).plans[together.indexOf(paycheck)]!;
   return { card, paycheck, plan };
 }
 function setPlan(paycheck: Paycheck, plan: Plan | undefined, message: string) {

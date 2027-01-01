@@ -13,7 +13,7 @@ const eq = (name, got, want) => {
     console.log('FAIL', name, 'got', JSON.stringify(got), 'want', JSON.stringify(want));
   }
 };
-clock.month = '2026-12';
+clock.viewed = '2026-12-01';
 let id = 0;
 const exp = (date, desc, amt, cat, sub) => ({ id: `e${id++}`, date, desc, amt, cat, from: 'a', ...(sub ? { sub } : {}) });
 const pay = (src, gross, tax, ded, more) => ({ id: `p${id++}`, date: '2026-12-04', src, gross, tax, ded, net: gross - tax - ded, to: 'a', ...more });

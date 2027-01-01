@@ -276,3 +276,19 @@
     padding-bottom: calc(66px + env(safe-area-inset-bottom));
   }
 }
+/* payday to payday: two dates instead of a month, one above the other on a phone */
+@media (max-width: 520px) {
+  .mon b.pd {
+    display: grid;
+    min-width: 6ch !important;
+    font-size: 16px !important;
+    line-height: 1.1;
+  }
+}
+@media (max-width: 340px) {
+  .mon b.pd {
+    min-width: 0 !important;
+    font-size: 14px !important;
+    padding-inline: 2px !important;
+  }
+}

@@ -1,12 +1,12 @@
 /* Made-up entries for someone who is only looking around. */
 import { logRepeating } from '../app/repeating.ts';
 import { subcategoryGuesser } from '../app/sortWords.ts';
-import { addMonths, dayOf } from '../lib/dates.ts';
+import { addMonths, dayOf, monthOf } from '../lib/dates.ts';
 import { $button } from '../lib/dom.ts';
 import { newId } from '../lib/numbers.ts';
 import { withSubcategory } from '../model/subcategories.ts';
 import type { Account, AccountType, Category, Collection, RecordOf } from '../model/types.ts';
-import { clock, isThisMonth } from '../state/clock.ts';
+import { clock } from '../state/clock.ts';
 import { saveRecords } from '../state/records.ts';
 import { toast } from './toast.ts';
 
@@ -54,11 +54,12 @@ function buildSample() {
     entries.push({ collection, record });
     return record;
   };
-  const last = addMonths(clock.month, -1);
-  const lastDay = isThisMonth() ? dayOf(clock.today) : 28;
+  const current = monthOf(clock.today);
+  const last = addMonths(current, -1);
+  const lastDay = dayOf(clock.today);
   /** A day of a month, but never in the future. */
   const on = (month: string, day: number) =>
-    `${month}-${String(Math.min(day, month === clock.month ? lastDay : 28)).padStart(2, '0')}`;
+    `${month}-${String(Math.min(day, month === current ? lastDay : 28)).padStart(2, '0')}`;
 
   const ids = Object.fromEntries(
     Object.entries(ACCOUNTS).map(([key, [name, type, open]]) => {
@@ -68,7 +69,7 @@ function buildSample() {
   ) as Record<AccountKey, string>;
 
   const guess = subcategoryGuesser();
-  for (const month of [last, clock.month]) {
+  for (const month of [last, current]) {
     for (const [day, to] of [
       [1, ids.everyday],
       [15, ids.bills],
@@ -105,7 +106,7 @@ function buildSample() {
     active: true,
     t: { desc: 'Netflix', amt: 15.49, cat: 'wants', sub: 'Subscriptions', from: ids.card, to: '' },
   });
-  const next = addMonths(clock.month, 1);
+  const next = addMonths(current, 1);
   for (const [desc, amt, cat, day, from, to] of EXPENSES.filter(([name]) => BILLS.includes(name))) {
     add('rec', {
       kind: 'exp',
@@ -118,7 +119,7 @@ function buildSample() {
   }
   add('goal', { name: 'Emergency fund', amt: 10000, acct: ids.savings, rank: 1 });
   add('goal', { name: 'Summer trip', amt: 1800, acct: ids.savings, rank: 2 });
-  add('owed', { who: 'Marcus', amt: 60, date: on(clock.month, 5), note: 'Concert ticket', paid: false });
+  add('owed', { who: 'Marcus', amt: 60, date: on(current, 5), note: 'Concert ticket', paid: false });
   add('owed', { who: 'Jess', amt: 35, date: on(last, 20), note: 'Dinner split', paid: false });
   add('owed', {
     who: 'Sam',

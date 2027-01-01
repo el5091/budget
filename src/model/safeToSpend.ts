@@ -1,13 +1,14 @@
 /* What can be spent until the next paycheck without missing a bill, leaving a card unpaid or breaking the plan. */
-import { addDays, monthEnd, monthOf } from '../lib/dates.ts';
+import { addDays, daysBetween } from '../lib/dates.ts';
 import { roundCents, sumBy } from '../lib/numbers.ts';
 import { clock } from '../state/clock.ts';
 import { records } from '../state/records.ts';
-import { balanceToday, findAccount, monthStats } from './balances.ts';
+import { balanceToday, findAccount, periodStats } from './balances.ts';
 import { goalProgress } from './goals.ts';
 import { isExtra } from './moneyIn.ts';
+import { currentPeriod } from './period.ts';
 import { monthPlan } from './plans.ts';
-import { getTargets, isAmountTarget } from './targets.ts';
+import { isAmountTarget, periodTargets } from './targets.ts';
 import type { Account, IsoDate } from './types.ts';
 import { comingUp } from './upcoming.ts';
 import type { Coming } from './upcoming.ts';
@@ -26,14 +27,14 @@ const isSpendingId = (id: string) => isSpendingAccount(findAccount(id));
 export interface SafeToSpend {
   /** Never below zero. */
   amount: number;
-  /** The next payday, or null when none is known and the month's end is used. */
+  /** The next payday, or null when none is known and the end of this budget is used. */
   payday: IsoDate | null;
   /** The last day it has to last. */
   until: IsoDate;
   days: number;
   /** In checking and cash. `left` can be below zero. */
   money: { have: number; bills: number; cards: number; goals: number; later: number; left: number };
-  /** Needs and Wants together; null while the month has no plan to go by. */
+  /** Needs and Wants together; null while this budget has no plan to go by. */
   plan: { planned: number; spent: number; bills: number; left: number } | null;
 }
 
@@ -100,21 +101,21 @@ function neededLater(left: number, before: Coming[], after: Coming[]) {
   return Math.max(0, Math.min(left - lowest, left));
 }
 
-function planLeft(untilPayday: Coming[], restOfMonth: Coming[]): SafeToSpend['plan'] {
-  const targets = getTargets();
-  const stats = monthStats(monthOf(clock.today));
+function planLeft(untilPayday: Coming[], restOfPeriod: Coming[]): SafeToSpend['plan'] {
+  const targets = periodTargets();
+  const stats = periodStats(currentPeriod());
   const arrived = stats.paychecks.filter((p) => p.date <= clock.today);
   const isKnown = EVERYDAY.every((key) => isAmountTarget(targets, key)) || arrived.some((p) => !isExtra(p));
   if (!isKnown) {
     return null;
   }
-  const wholeMonth = monthPlan(stats.paychecks, targets).total;
+  const whole = monthPlan(stats.paychecks, targets).total;
   const soFar = monthPlan(arrived, targets).total;
-  const planned = sumBy(EVERYDAY, (key) => (isAmountTarget(targets, key) ? wholeMonth : soFar)[key]);
+  const planned = sumBy(EVERYDAY, (key) => (isAmountTarget(targets, key) ? whole : soFar)[key]);
   const spent = sumBy(EVERYDAY, (key) => stats.byBucket[key]);
-  // a dollar target is for the whole month; a share of the pay so far only has to last until the next one
+  // a dollar target is for the whole budget; a share of the pay so far only has to last until the next one
   const bills = sumBy(EVERYDAY, (key) =>
-    sumBy(isAmountTarget(targets, key) ? restOfMonth : untilPayday, (item) =>
+    sumBy(isAmountTarget(targets, key) ? restOfPeriod : untilPayday, (item) =>
       item.kind === key ? (item.amount ?? 0) : 0,
     ),
   );
@@ -129,15 +130,14 @@ export function safeToSpend(): SafeToSpend | null {
     return null;
   }
   const { today } = clock;
-  const endOfMonth = monthEnd(monthOf(today));
+  const period = currentPeriod();
   // a paycheck waiting for its amount is neither at hand nor the next payday
   const coming = comingUp(records, today, LOOK_AHEAD_DAYS).filter((c) => !(c.kind === 'pay' && c.due));
   const payday = findPayday(coming);
-  const until = payday ? addDays(payday, -1) : endOfMonth;
+  const until = payday ? addDays(payday, -1) : period.to;
   const before = coming.filter((item) => item.date <= until);
-  const startOfMonth = `${monthOf(today)}-01`;
-  const restOfMonth = coming.filter(
-    (item) => (item.due ?? item.date) >= startOfMonth && item.date <= endOfMonth && !isSpentAlready(item),
+  const restOfPeriod = coming.filter(
+    (item) => (item.due ?? item.date) >= period.from && item.date <= period.to && !isSpentAlready(item),
   );
 
   const have = roundCents(sumBy(accounts, balanceToday));
@@ -151,21 +151,17 @@ export function safeToSpend(): SafeToSpend | null {
   const later = payday ? roundCents(neededLater(untilThen, before, after)) : 0;
   const left = roundCents(untilThen - later);
   const plan = planLeft(
-    restOfMonth.filter((item) => item.date <= until),
-    restOfMonth,
+    restOfPeriod.filter((item) => item.date <= until),
+    restOfPeriod,
   );
-  let days = 1;
-  while (addDays(today, days) <= until) {
-    days++;
-  }
   return {
     amount: Math.max(0, Math.min(left, plan?.left ?? left)),
     payday,
     until,
-    days,
+    days: daysBetween(today, until) + 1,
     money: { have, bills, cards, goals, later, left },
     plan,
   };
 }
-/** Entries logged with a date ahead are already in the month's spending. */
+/** Entries logged with a date ahead are already counted as spent. */
 const isSpentAlready = (item: Coming) => item.ref.collection === 'exp';

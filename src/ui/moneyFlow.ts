@@ -5,9 +5,9 @@ import { moneyWhole } from '../lib/format.ts';
 import { splitForFlow } from '../model/flowSplit.ts';
 import { SPLIT_BUCKETS, breakdown, categoryColor } from '../model/subcategories.ts';
 import type { SplitBucket } from '../model/subcategories.ts';
-import { clock } from '../state/clock.ts';
+import { periodWord, viewedPeriod } from '../model/period.ts';
 import { sumBy } from '../lib/numbers.ts';
-import { viewedMonthStats } from '../model/balances.ts';
+import { viewedStats } from '../model/balances.ts';
 import type { MonthStats } from '../model/balances.ts';
 import { BUCKETS, categoryInfo, perBucket } from '../model/buckets.ts';
 import { explainFlow, landedIn, moneyInName } from '../model/flowExplain.ts';
@@ -65,7 +65,7 @@ function withoutNegatives(stats: MonthStats): MonthStats {
 function categoryNodes(spent: number, isNarrow: boolean) {
   const nodesOf = (bucket: SplitBucket): FlowNode[] => {
     const { name } = categoryInfo(bucket);
-    const parts = splitForFlow(breakdown(records.exp, bucket, clock.month), {
+    const parts = splitForFlow(breakdown(records.exp, bucket, viewedPeriod()), {
       most: isNarrow ? 4 : 5,
       smallest: spent * 0.03,
       other: `Other ${name}`,
@@ -146,7 +146,7 @@ function buildFlow(stats: MonthStats, categories: Map<string, FlowNode[]>, isNar
 
 /** Which accounts the month's take-home was paid into; nothing to say when it is only one. */
 function drawLanded() {
-  const parts = landedIn(viewedMonthStats()).map(
+  const parts = landedIn(viewedStats()).map(
     (a) => `<span>${esc(a.name)} <b>${moneyWhole(a.amount)}</b></span>`,
   );
   setHtml($('#skb'), parts.length > 1 ? `<span>Take-home went to</span>${parts.join('')}` : '');
@@ -157,13 +157,13 @@ export function drawMoneyFlow() {
   const note = $('#ske');
   const width = Math.max(280, svg.clientWidth || 600);
   const isNarrow = width < NARROW;
-  const month = withoutNegatives(viewedMonthStats());
+  const month = withoutNegatives(viewedStats());
   const isEmpty = !month.gross && !month.spent;
   note.hidden = !isEmpty;
   note.textContent = !isEmpty
     ? ''
     : isLoaded()
-      ? 'Log a paycheck or expense to see where this month’s money goes.'
+      ? `Log a paycheck or expense to see where this ${periodWord()}’s money goes.`
       : 'Loading…';
 
   drawLanded();

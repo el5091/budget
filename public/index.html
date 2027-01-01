@@ -94,7 +94,7 @@
                 ><button type="button" id="yrc-x">Not now</button>
               </div>
             </div>
-            <div id="wkc" hidden>
+            <div id="wkc" class="ofr" hidden>
               <div>
                 <h2>Weekly check-in</h2>
                 <p class="mute" id="wkc-n"></p>
@@ -102,6 +102,16 @@
               <div class="row">
                 <button type="button" class="pri" data-week>Look at your week</button
                 ><button type="button" id="wkc-x">Not this week</button>
+              </div>
+            </div>
+            <div id="prc" class="ofr" hidden>
+              <div>
+                <h2>Budget by paycheck?</h2>
+                <p class="mute" id="prc-n"></p>
+              </div>
+              <div class="row">
+                <button type="button" class="pri" id="prc-y">Use my paydays</button
+                ><button type="button" id="prc-x">Keep months</button>
               </div>
             </div>
             <div id="al-l" role="group" aria-label="Alerts" hidden></div>
@@ -133,7 +143,7 @@
                 <p class="mute" id="k-nwp"></p>
                 <div class="kg">
                   <div>
-                    <p>Take-home this month</p>
+                    <p>Take-home <span data-tp>this month</span></p>
                     <p class="num" id="k-net">$0</p>
                   </div>
                   <div>
@@ -155,7 +165,7 @@
                 <svg
                   id="sk"
                   role="group"
-                  aria-label="Money flow this month from gross pay through taxes into buckets and categories"
+                  aria-label="Money flow from gross pay through taxes into buckets and categories"
                 ></svg>
                 <div id="skc" hidden></div>
                 <figcaption id="skb"></figcaption>
@@ -330,7 +340,17 @@
               </div>
               <p class="mute" id="pl-u"></p>
               <div id="usual"></div>
-              <h3>Paychecks this month</h3>
+              <div class="prs">
+                <label
+                  >Each budget runs<select id="pr-by">
+                    <option value="month">By calendar month</option>
+                    <option value="pay">From payday to payday</option>
+                  </select></label
+                >
+                <label id="pr-rw" hidden>Starting with<select id="pr-r"></select></label>
+                <p class="mute" id="pr-n"></p>
+              </div>
+              <h3>Paychecks <span data-tp>this month</span></h3>
               <div id="pl-c"></div>
               <div id="pl-sw" hidden>
                 <h3>Saved plans</h3>

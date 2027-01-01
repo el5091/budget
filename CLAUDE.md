@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (2862 checks, see Testing)
+- [x] App complete and tested (2962 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off (it must be on before inviting anyone, README step 9), and new sign-ups are off (checked Dec 22, 2026). People join by invitation (README step 9); sign-ups stay off, and `inviteOnly` in `config.js` hides the form.
@@ -117,6 +117,12 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
   - The list is `cfg/categories`, saved only once changed. Before Dec 26, 2026 each bucket had its own in `cfg/cats`, which is still read (`joinOld`) but never written. `key` ties a built-in one to its keywords, so guesses survive renaming.
   - `subcategoryGuesser`: your last choice for the same shop, then keywords, then the bank's own label. Make one per batch.
   - Plan shows where each bucket went (`breakdown`) against the average of up to three earlier months, in the same category colors as the flow chart.
+- **Budget periods** (`src/model/period.ts`, `src/ui/period.ts`, `cfg/period`): one budget is a calendar month, or the days from one payday to the next. Only the grouping changes, never an entry.
+  - Ask `viewedPeriod()`, `currentPeriod()` or `periodOf(date)`, and `within(period)` for what is inside. Don't group by `monthOf` for anything about the plan, buckets or the flow chart. Trends, Year in review and exports stay by month on purpose.
+  - Every day is in exactly one period. A scheduled payday moves to the day its check really came (by the rule's record id, or one logged by hand within 3 days). Without a schedule, each logged check starts one, and the last stays open (`isOpen`).
+  - Which paycheck: the chosen repeating one, else the one that brings in most. Nothing saved means months, and Overview offers the switch once (`#prc`).
+  - Dollar targets are saved for a month. Use `periodTargets()` for what one budget gets, and `getTargets()` only to edit them.
+  - Say `this ${periodWord()}` in text, and `<span data-tp>` in the page.
 - **Savings goals** (`src/model/goals.ts`): a goal counts real money in one account, never a debt; it is not a pot of its own.
   - Goals in the same account fill in `rank` order, so no dollar counts twice.
   - Money there for other things is `keep` on the account, not on a goal, so changing one goal never moves another.
@@ -282,6 +288,7 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
 - `categories_test.py` (58): choosing, sorting the past, the breakdown, your list, bank import, repeating entries.
 - `goals_test.js` (32): filling in order, money kept for other things, pace and dates.
 - `share_test.js` (18) / `split_expense_test.py` (55): parts to the cent and what counts as spent; splitting while logging and afterwards, editing, undo, lock, sizes.
+- `period_test.js` (45) / `period_test.py` (55): every pay schedule without gaps or overlaps, early and late checks, two jobs, no schedule; the offer, switching, moving around and undo.
 - `export_test.js` (19) / `export_test.py` (46): the rows and safe cells; saving the file, the warning, locking, and IOU reminders.
 - `goals_test.py` (44): adding, order, dates, correcting, a deleted account.
 - `device_unlock_test.py` (45): Face ID with Chromium's pretend authenticator: setup, unlocking, tampering, and everything that must end it.

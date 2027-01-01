@@ -1,7 +1,7 @@
 /* Starts the app: connects each part to the page, then signs in or asks to. */
 import { refreshPrices } from './app/prices.ts';
 import { startApp } from './app/start.ts';
-import { addMonths, toIsoDate } from './lib/dates.ts';
+import { toIsoDate } from './lib/dates.ts';
 import { $ } from './lib/dom.ts';
 import { limitTextLength } from './lib/forms.ts';
 import { clock } from './state/clock.ts';
@@ -38,6 +38,7 @@ import { initPasswordStrength } from './ui/passwordStrength.ts';
 import { initPasswordToggle } from './ui/passwordToggle.ts';
 import { initPaycheckPlans } from './ui/paycheckPlans.ts';
 import { initPaydayCard } from './ui/paydayCard.ts';
+import { initPeriod } from './ui/period.ts';
 import { initPicker } from './ui/picker.ts';
 import { initPlan } from './ui/plan.ts';
 import { initRecovery } from './ui/recovery.ts';
@@ -90,6 +91,7 @@ initSplitExpense();
 initPaydayCard();
 initBillCard();
 initPlan();
+initPeriod(render);
 initPaycheckPlans();
 initBreakdown();
 initGoals();
@@ -121,13 +123,6 @@ initSortWords();
 initSubcategorySettings();
 initClearData();
 initSampleData();
-
-function moveMonth(count: number) {
-  clock.month = addMonths(clock.month, count);
-  render();
-}
-$('#prev').addEventListener('click', () => moveMonth(-1));
-$('#next').addEventListener('click', () => moveMonth(1));
 
 const redrawCharts = new ResizeObserver(() => {
   drawMoneyFlow();

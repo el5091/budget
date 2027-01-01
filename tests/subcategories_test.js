@@ -1,5 +1,6 @@
 // Unit tests for categories: your list, tying one to a bucket, guesses, the month's breakdown, renaming.
 const { records } = await import('../src/state/records.ts');
+const { monthPeriod } = await import('../src/model/period.ts');
 const { addCategory, breakdown, categoryColor, removeCategory, renameCategory, subcategories, subcategoriesIn, subcategoryName, tieCategory, OLD_SUBCATEGORIES_ID } = await import('../src/model/subcategories.ts');
 const { bucketFor, guessCategory, guessSubcategory, subcategoryGuesser } = await import('../src/app/sortWords.ts');
 const { readRecord } = await import('../src/model/validate.ts');
@@ -50,19 +51,19 @@ records.exp = [
   exp('2026-12-05', 'a', 250, 'needs', 'Groceries'), exp('2026-12-06', 'a', 200.1, 'needs', 'Groceries'), exp('2026-12-07', 'c', 900, 'needs', 'Housing'),
   exp('2026-12-08', 'd', 1000, 'needs'), exp('2026-12-09', 'e', 40, 'wants', 'Fun'), exp('2026-12-09', 'f', 40, 'xfer'),
 ];
-eq('biggest first, no category last', breakdown(records.exp, 'needs', '2026-12'), [
+eq('biggest first, no category last', breakdown(records.exp, 'needs', monthPeriod('2026-12')), [
   { name: 'Housing', amount: 900, usual: 0 }, { name: 'Groceries', amount: 450.1, usual: 400 }, { name: '', amount: 1000, usual: null },
 ]);
-eq('first month has nothing to compare with', breakdown(records.exp, 'needs', '2026-10'), [{ name: 'Groceries', amount: 300, usual: null }]);
-eq('only the last three months count', breakdown([exp('2026-01-01', 'a', 9000, 'needs', 'Groceries'), exp('2026-12-01', 'a', 1, 'needs', 'Groceries')], 'needs', '2026-12')[0].usual, 0);
-eq('nothing spent', breakdown(records.exp, 'wants', '2026-11'), []);
+eq('first month has nothing to compare with', breakdown(records.exp, 'needs', monthPeriod('2026-10')), [{ name: 'Groceries', amount: 300, usual: null }]);
+eq('only the last three months count', breakdown([exp('2026-01-01', 'a', 9000, 'needs', 'Groceries'), exp('2026-12-01', 'a', 1, 'needs', 'Groceries')], 'needs', monthPeriod('2026-12'))[0].usual, 0);
+eq('nothing spent', breakdown(records.exp, 'wants', monthPeriod('2026-11')), []);
 
 // your own list: only the list changes, never the entries, so other devices' edits cannot be undone by it
 const use = (change) => { if (change.list) records.cfg = [change.list]; return change.done ?? change.problem; };
 const names = () => subcategories().map((c) => c.name);
 const e = records.exp[0];
 eq('rename', use(renameCategory('Groceries', 'Food')), 'Renamed to Food');
-eq('past entries follow', [subcategoryName(e), e.sub, breakdown(records.exp, 'needs', '2026-12')[1].name], ['Food', 'Groceries', 'Food']);
+eq('past entries follow', [subcategoryName(e), e.sub, breakdown(records.exp, 'needs', monthPeriod('2026-12'))[1].name], ['Food', 'Groceries', 'Food']);
 eq('guesses follow', [guessSubcategory('Aldi', 'needs'), guessSubcategory('a', 'needs')], ['Food', 'Food']);
 eq('again', [use(renameCategory('Food', 'Eating')), subcategoryName(e), subcategoryName({ cat: 'needs', sub: 'Food' })], ['Renamed to Eating', 'Eating', 'Eating']);
 eq('and back', [use(renameCategory('Eating', 'Groceries')), subcategoryName(e), subcategoryName({ cat: 'needs', sub: 'Eating' })], ['Renamed to Groceries', 'Groceries', 'Groceries']);

@@ -1,6 +1,6 @@
 /* The year in review: a year added up from what was logged. Only days up to today count, and the year starts at
    its first entry, so someone who began in October is not told about nine silent months. */
-import { addDays, addMonths, DAY_MS, monthEnd, monthOf, parseDate, yearOf } from '../lib/dates.ts';
+import { addDays, addMonths, daysBetween, monthEnd, monthOf, parseDate, yearOf } from '../lib/dates.ts';
 import { groupBy, roundCents, sumBy } from '../lib/numbers.ts';
 import { clock } from '../state/clock.ts';
 import { records } from '../state/records.ts';
@@ -33,8 +33,6 @@ const inYear = (year: string) => (record: { date: IsoDate }) =>
 const isLiving = (e: Expense) => e.cat === 'needs' || e.cat === 'wants';
 const isBill = (e: Expense) => !!e.rec || BILLS.includes(findSubcategory(subcategoryName(e))?.key ?? '');
 const total = (expenses: Expense[]) => roundCents(sumBy(expenses, ownShare));
-const daysBetween = (from: IsoDate, to: IsoDate) =>
-  Math.round((parseDate(to).getTime() - parseDate(from).getTime()) / DAY_MS);
 
 const entriesOf = (year: string) => [...records.exp, ...records.pay].filter(inYear(year));
 

@@ -1,22 +1,23 @@
 /* What deserves a warning before it happens: an account about to run short, or a bucket about to run out. */
-import { dayOf, monthEnd, monthOf } from '../lib/dates.ts';
+import { daysBetween } from '../lib/dates.ts';
 import { roundCents, sumBy } from '../lib/numbers.ts';
 import { clock } from '../state/clock.ts';
 import { records } from '../state/records.ts';
-import { assetAccounts, balanceToday, monthStats } from './balances.ts';
+import { assetAccounts, balanceToday, periodStats } from './balances.ts';
 import { isExtra } from './moneyIn.ts';
+import { currentPeriod, within } from './period.ts';
+import type { Period } from './period.ts';
 import { monthPlan, planFor, sharesOf, withPlan } from './plans.ts';
-import { getTargets, isAmountTarget } from './targets.ts';
-import type { IsoDate, IsoMonth, Paycheck } from './types.ts';
+import { isAmountTarget, periodTargets } from './targets.ts';
+import type { IsoDate, Paycheck } from './types.ts';
 import { comingUp, outlookFor } from './upcoming.ts';
 import type { Coming } from './upcoming.ts';
 
 const SHORT_WITHIN_DAYS = 14;
 /** Wants is nearly used up when less than this share of it is left. */
 const NEARLY_USED = 0.2;
-/** With fewer days than this to go, nearly used up is just the end of the month. */
+/** With fewer days than this to go, nearly used up is just the end of it. */
 const FEWEST_DAYS = 3;
-const LONGEST_MONTH = 31;
 /** Less than this is rounding, not overspending. */
 const NOTICEABLE = 1;
 
@@ -42,14 +43,15 @@ function shortAccounts(coming: Coming[]): Alert[] {
   });
 }
 
-/** Paychecks that repeat and are still to come this month, and whether the size of each is known. */
-function paychecksAhead(coming: Coming[], month: IsoMonth) {
+/** Paychecks that repeat and are still to come in this budget, and whether the size of each is known. */
+function paychecksAhead(coming: Coming[], period: Period) {
+  const isInside = within(period);
   const ahead: Paycheck[] = [];
   let isKnown = true;
   for (const { kind, ref, amount, date, due, extra } of coming) {
     const rule = records.rec.find((r) => r.id === ref.id);
-    if (kind !== 'pay' || rule?.kind !== 'pay' || monthOf(due ?? date) !== month) {
-      continue; // one dated ahead is already among the month's paychecks
+    if (kind !== 'pay' || rule?.kind !== 'pay' || !isInside(due ?? date)) {
+      continue; // one dated ahead is already among its paychecks
     }
     if (extra === 'kept' || (extra && amount === null)) {
       continue;
@@ -63,16 +65,16 @@ function paychecksAhead(coming: Coming[], month: IsoMonth) {
   return { ahead, isKnown };
 }
 
-function bucketAlerts(coming: Coming[]): Alert[] {
-  const month = monthOf(clock.today);
-  const targets = getTargets();
-  const stats = monthStats(month);
-  const { ahead, isKnown } = paychecksAhead(coming, month);
+function bucketAlerts(coming: Coming[], period: Period): Alert[] {
+  const isInside = within(period);
+  const targets = periodTargets();
+  const stats = periodStats(period);
+  const { ahead, isKnown } = paychecksAhead(coming, period);
   const paychecks = [...stats.paychecks, ...ahead];
   const hasPay = paychecks.some((p) => !isExtra(p));
   const { total } = monthPlan(paychecks, targets);
-  const lastDay = dayOf(monthEnd(month));
-  const days = lastDay - dayOf(clock.today) + 1;
+  const length = daysBetween(period.from, period.to) + 1;
+  const days = daysBetween(clock.today, period.to) + 1;
 
   return (['needs', 'wants'] as const).flatMap((bucket): Alert[] => {
     const planned = total[bucket];
@@ -81,8 +83,7 @@ function bucketAlerts(coming: Coming[]): Alert[] {
     }
     const spent = stats.byBucket[bucket];
     const toCome = coming.filter(
-      (item) =>
-        item.kind === bucket && item.ref.collection === 'rec' && monthOf(item.due ?? item.date) === month,
+      (item) => item.kind === bucket && item.ref.collection === 'rec' && isInside(item.due ?? item.date),
     );
     const bills = sumBy(toCome, (item) => item.amount ?? 0);
     const guess = ifGuess(toCome.some((item) => item.estimated));
@@ -94,7 +95,7 @@ function bucketAlerts(coming: Coming[]): Alert[] {
         : [{ kind: 'over', bucket, by: -left, later: true, ...guess }];
     }
     const share = left / planned;
-    const isNear = share < NEARLY_USED && share < days / lastDay && days >= FEWEST_DAYS;
+    const isNear = share < NEARLY_USED && share < days / length && days >= FEWEST_DAYS;
     return bucket === 'wants' && isNear
       ? [{ kind: 'near', bucket, left: Math.max(0, left), days, ...guess }]
       : [];
@@ -103,9 +104,13 @@ function bucketAlerts(coming: Coming[]): Alert[] {
 
 /** Most pressing first. */
 export function alerts(): Alert[] {
-  const endOfMonth = monthEnd(monthOf(clock.today));
+  const period = currentPeriod();
+  const daysLeft = daysBetween(clock.today, period.to);
   return [
     ...shortAccounts(comingUp(records, clock.today, SHORT_WITHIN_DAYS)),
-    ...bucketAlerts(comingUp(records, clock.today, LONGEST_MONTH).filter((item) => item.date <= endOfMonth)),
+    ...bucketAlerts(
+      comingUp(records, clock.today, daysLeft + 1).filter((item) => item.date <= period.to),
+      period,
+    ),
   ];
 }

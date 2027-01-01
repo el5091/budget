@@ -5,7 +5,7 @@ import { money, moneyWhole, plural } from '../lib/format.ts';
 import { alerts } from '../model/alerts.ts';
 import type { Alert } from '../model/alerts.ts';
 import { categoryInfo } from '../model/buckets.ts';
-import { isThisMonth } from '../state/clock.ts';
+import { isCurrentViewed, periodWord } from '../model/period.ts';
 import { goTo, showPart } from './router.ts';
 
 export function alertText(alert: Alert) {
@@ -17,15 +17,15 @@ export function alertText(alert: Alert) {
   if (alert.kind === 'over') {
     const by = moneyWhole(alert.by);
     return alert.later
-      ? `${name} will go ${about}${by} over plan once this month’s bills are paid.`
-      : `${name} is ${by} over plan this month.`;
+      ? `${name} will go ${about}${by} over plan once this ${periodWord()}’s bills are paid.`
+      : `${name} is ${by} over plan this ${periodWord()}.`;
   }
   const left = moneyWhole(Math.floor(alert.left));
   return `${about ? `About ${left}` : left} left in ${name} for ${alert.days} more ${plural(alert.days, 'day')}.`;
 }
 
 export function drawAlerts() {
-  const list = isThisMonth() ? alerts() : [];
+  const list = isCurrentViewed() ? alerts() : [];
   $('#al-l').hidden = !list.length;
   setHtml(
     $('#al-l'),

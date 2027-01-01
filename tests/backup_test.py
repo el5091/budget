@@ -58,6 +58,7 @@ EVERYTHING = {
         {'id': 'o3', 'who': 'No date', 'amt': 5, 'date': '', 'note': '', 'paid': False},
     ],
     'cfg': [
+        {'id': 'period', 'by': 'pay', 'rule': 'any'},
         {'id': 'targets', 'needs': 45, 'wants': 25, 'savings': 20, 'invest': 10, 'm_needs': 'pct', 'm_wants': 'pct', 'm_savings': 'pct', 'm_invest': 'pct', 'was': {'pct': PLAN, 'amt': PLAN}},
         {'id': 'words', 'words': {'needs': ['costco', 'h mart'], 'wants': ['steam']}},
         {'id': 'categories', 'list': [
