@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (2962 checks, see Testing)
+- [x] App complete and tested (3139 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off (it must be on before inviting anyone, README step 9), and new sign-ups are off (checked Dec 22, 2026). People join by invitation (README step 9); sign-ups stay off, and `inviteOnly` in `config.js` hides the form.
@@ -117,7 +117,8 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
   - The list is `cfg/categories`, saved only once changed. Before Dec 26, 2026 each bucket had its own in `cfg/cats`, which is still read (`joinOld`) but never written. `key` ties a built-in one to its keywords, so guesses survive renaming.
   - `subcategoryGuesser`: your last choice for the same shop, then keywords, then the bank's own label. Make one per batch.
   - Plan shows where each bucket went (`breakdown`) against the average of up to three earlier months, in the same category colors as the flow chart.
-- **Budget periods** (`src/model/period.ts`, `src/ui/period.ts`, `cfg/period`): one budget is a calendar month, or the days from one payday to the next. Only the grouping changes, never an entry.
+- **Budget periods** (`src/model/period.ts`, `src/ui/period.ts`, `cfg/period`): one budget is a calendar month, or the days from one payday to the next. Only the grouping changes, never an entry. Pay logged one by one has no schedule: `every` says how often it comes. With one check and no answer, never guess the next budget (`isNextKnown`).
+- **Setting aside** (`model/setAside.ts`, `ui/setAside.ts`, `spread` on a repeating expense): with budgets by payday, a bill counts in equal parts in each budget that starts in the time before it is due. Derived only: entries, balances and calendar months (`monthStats`) keep the bill where it was paid. What a budget counts as spent comes from `budgetExpenses()`, never straight from `records.exp`.
   - Ask `viewedPeriod()`, `currentPeriod()` or `periodOf(date)`, and `within(period)` for what is inside. Don't group by `monthOf` for anything about the plan, buckets or the flow chart. Trends, Year in review and exports stay by month on purpose.
   - Every day is in exactly one period. A scheduled payday moves to the day its check really came (by the rule's record id, or one logged by hand within 3 days). Without a schedule, each logged check starts one, and the last stays open (`isOpen`).
   - Which paycheck: the chosen repeating one, else the one that brings in most. Nothing saved means months, and Overview offers the switch once (`#prc`).
@@ -225,6 +226,9 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
   - Setting it up takes the passphrase, because the unlocked key cannot be read back out. The passphrase always keeps working.
 - **Export** (`exportRows.ts`, `exportCsv.ts`): a CSV of a month, a year or everything. Not encrypted, and the window says so. Money in, money out and moved are separate columns, so each adds up. Text a spreadsheet would run as a formula gets a `'` in front (`writeCsv`): descriptions can come from a bank file.
 - **Split expenses** (`model/sharedCosts.ts`, `ui/peopleSplit.ts`): the expense keeps the full amount, which is what the card was charged and what a bank file shows. Each person's part is an IOU with `exp` pointing at it. `ownShare(expense)` is what counts as spent: use it, not `amt`, wherever spending is added up; use `amt` for balances and matching bank lines. Deleting an IOU makes its part yours again.
+- **Split repeating bills** (`share` on a repeating expense, `iousOfBill`): each bill makes its IOUs when it is logged, with ids made from the bill's own (`<entry id>_<n>`, no names), so two devices cannot double them. Save a repeating bill with its IOUs in one `saveRecords`. Budgets count `ownPartOf`; accounts and Coming up show all that leaves.
+- **Dividends by hand** (`model/dividends.ts`, `ui/dividends.ts`): a `trade` with the key `hand`. `withoutAddedByHand` keeps a broker's file from adding the same one (same stock and amount, within 5 days). The cash is a separate money-in entry with the id `dv<trade id>`, deleted with it.
+- **Reports and guide** (`ui/report.ts`, `public/guide.html`): the app never sends a report. It may add only the version, browser and screen, never anything from the budget. The guide names buttons as the app does; `help_test.py` checks that, so change both together.
 - **IOU reminder** (`iouReminder.ts`): writes a message to copy or share. The app never sends anything.
 - **Backups:** making one waits until every entry is open (`allOpened`); before that it would be empty. Entries that cannot be read are left out, and the window says so. `{app:'budget-tracker-backup', v:1, vault:{...}, data: sealed(records, 'backup')}`. They open with the passphrase that was active when the backup was made, or that day's recovery key (`recovery`, optional).
 - **The server sees:** email, record counts, list names, timestamps. Never amounts, names or passphrases.
@@ -288,7 +292,11 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
 - `categories_test.py` (58): choosing, sorting the past, the breakdown, your list, bank import, repeating entries.
 - `goals_test.js` (32): filling in order, money kept for other things, pace and dates.
 - `share_test.js` (18) / `split_expense_test.py` (55): parts to the cent and what counts as spent; splitting while logging and afterwards, editing, undo, lock, sizes.
-- `period_test.js` (45) / `period_test.py` (55): every pay schedule without gaps or overlaps, early and late checks, two jobs, no schedule; the offer, switching, moving around and undo.
+- `period_test.js` (53) / `period_test.py` (69): every pay schedule without gaps or overlaps, early and late checks, two jobs, no schedule; the offer, switching, moving around and undo.
+- `set_aside_test.js` (36) / `set_aside_test.py` (26): parts for every pay and bill rhythm add up to what was paid; the list on Plan, undo, sizes.
+- `split_bills_test.py` (31): IOUs from repeating bills, those that vary, matching, editing, undo, lock.
+- `dividends_test.py` (37): adding, deleting, the cash, and the same one in a broker's file.
+- `help_test.py` (25): the report, what it must not hold, and the guide.
 - `export_test.js` (19) / `export_test.py` (46): the rows and safe cells; saving the file, the warning, locking, and IOU reminders.
 - `goals_test.py` (44): adding, order, dates, correcting, a deleted account.
 - `device_unlock_test.py` (45): Face ID with Chromium's pretend authenticator: setup, unlocking, tampering, and everything that must end it.

@@ -53,7 +53,8 @@ def steps(t):
     tap('#e-go', 800)
     check('an amount not known yet is fine', len(rules()), 2)
     t.view('overview')
-    check('coming up shows all that leaves', 'about $1,000.00' in text('#up-s') or '$1,000.00' in text('#up-s'))
+    page.click('#up-r [data-days="30"]')
+    check('coming up shows all that leaves', [r for r in t.texts('#up-l .rc') if 'Rent' in r and '$1,000.00' in r] != [])
 
     # the month turns, the bills come
     t.visit('2027-01-02')
