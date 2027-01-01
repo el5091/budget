@@ -10,6 +10,7 @@ import { newestFirst } from './order.ts';
 import { amountPaidTo, paidAccountIds } from './paychecks.ts';
 import { monthPeriod, periodOf, viewedPeriod, within } from './period.ts';
 import type { Period } from './period.ts';
+import { budgetExpenses } from './setAside.ts';
 import { ownShare } from './sharedCosts.ts';
 import type { Account, Bucket, IsoDate, IsoMonth, Paycheck, PaycheckTemplate } from './types.ts';
 
@@ -63,13 +64,13 @@ export interface MonthStats {
   spent: number;
 }
 /** What came in and went out in one budget. */
-export function periodStats(period: Period): MonthStats {
+export function periodStats(period: Period, expenses = budgetExpenses(period.from, period.to)): MonthStats {
   const isInside = within(period);
   const all = records.pay.filter((p) => isInside(p.date));
   const paychecks = all.filter(isPlanned);
   const byBucket = perBucket(() => 0);
   let spent = 0;
-  for (const expense of records.exp) {
+  for (const expense of expenses) {
     if (isInside(expense.date) && isBucket(expense.cat)) {
       const own = ownShare(expense);
       byBucket[expense.cat] += own;
@@ -87,7 +88,8 @@ export function periodStats(period: Period): MonthStats {
     spent,
   };
 }
-export const monthStats = (month: IsoMonth) => periodStats(monthPeriod(month));
+/** A calendar month as it was, with every bill where it was paid. */
+export const monthStats = (month: IsoMonth) => periodStats(monthPeriod(month), records.exp);
 export const viewedStats = () => periodStats(viewedPeriod());
 export function viewedExpenses() {
   const isInside = within(viewedPeriod());

@@ -8,6 +8,7 @@ import { goalProgress } from './goals.ts';
 import { isExtra } from './moneyIn.ts';
 import { currentPeriod } from './period.ts';
 import { monthPlan } from './plans.ts';
+import { heldFor, isSetAside } from './setAside.ts';
 import { isAmountTarget, periodTargets } from './targets.ts';
 import type { Account, IsoDate } from './types.ts';
 import { comingUp } from './upcoming.ts';
@@ -33,7 +34,17 @@ export interface SafeToSpend {
   until: IsoDate;
   days: number;
   /** In checking and cash. `left` can be below zero. */
-  money: { have: number; bills: number; cards: number; goals: number; later: number; left: number };
+  money: {
+    have: number;
+    bills: number;
+    cards: number;
+    goals: number;
+    /** Set aside so far for bills after payday. */
+    aside: number;
+    /** What else has to stay for them. */
+    later: number;
+    left: number;
+  };
   /** Needs and Wants together; null while this budget has no plan to go by. */
   plan: { planned: number; spent: number; bills: number; left: number } | null;
 }
@@ -137,7 +148,7 @@ export function safeToSpend(): SafeToSpend | null {
   const until = payday ? addDays(payday, -1) : period.to;
   const before = coming.filter((item) => item.date <= until);
   const restOfPeriod = coming.filter(
-    (item) => (item.due ?? item.date) >= period.from && item.date <= period.to && !isSpentAlready(item),
+    (item) => (item.due ?? item.date) >= period.from && item.date <= period.to && !isCounted(item),
   );
 
   const have = roundCents(sumBy(accounts, balanceToday));
@@ -148,8 +159,10 @@ export function safeToSpend(): SafeToSpend | null {
   );
   const untilThen = roundCents(have - bills - cards - goals);
   const after = coming.filter((item) => item.date > until);
-  const later = payday ? roundCents(neededLater(untilThen, before, after)) : 0;
-  const left = roundCents(untilThen - later);
+  const aside = roundCents(sumBy(after, (item) => (takes(item) ? heldFor(item.ref.id, item.date) : 0)));
+  const needed = payday ? neededLater(untilThen, before, after) : 0;
+  const later = roundCents(Math.max(0, needed - aside));
+  const left = roundCents(untilThen - aside - later);
   const plan = planLeft(
     restOfPeriod.filter((item) => item.date <= until),
     restOfPeriod,
@@ -159,9 +172,9 @@ export function safeToSpend(): SafeToSpend | null {
     payday,
     until,
     days: daysBetween(today, until) + 1,
-    money: { have, bills, cards, goals, later, left },
+    money: { have, bills, cards, goals, aside, later, left },
     plan,
   };
 }
-/** Entries logged with a date ahead are already counted as spent. */
-const isSpentAlready = (item: Coming) => item.ref.collection === 'exp';
+/** Entries logged with a date ahead are already counted as spent, and so are the parts of a bill set aside for. */
+const isCounted = ({ ref }: Coming) => ref.collection === 'exp' || isSetAside(ref.id);

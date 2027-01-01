@@ -210,3 +210,32 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+#sa {
+  margin-top: 36px;
+}
+#sa-l {
+  margin-top: 8px;
+}
+.sas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.sas p {
+  overflow-wrap: anywhere;
+}
+.sas small {
+  display: block;
+  color: var(--mute);
+  font-size: 14px;
+}
+.sas button {
+  flex: none;
+}
+.sas button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+}

@@ -105,6 +105,8 @@ export interface RepeatingPaycheck extends RepeatingBase {
 export interface RepeatingExpense extends RepeatingBase {
   kind: 'exp';
   t: ExpenseTemplate;
+  /** With budgets by payday: part of it counts in each budget that leads up to it, not all in the one it is paid in. */
+  spread?: boolean;
 }
 export type Repeating = RepeatingPaycheck | RepeatingExpense;
 

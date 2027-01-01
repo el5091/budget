@@ -3,6 +3,7 @@ import { shortDate } from '../lib/dates.ts';
 import { $, $dialog, setHtml } from '../lib/dom.ts';
 import { money, moneyWhole } from '../lib/format.ts';
 import { safeToSpend } from '../model/safeToSpend.ts';
+import { bigBills } from '../model/setAside.ts';
 import type { SafeToSpend } from '../model/safeToSpend.ts';
 import { isCurrentViewed, periodWord } from '../model/period.ts';
 import { records } from '../state/records.ts';
@@ -28,6 +29,8 @@ function noteOf(safe: SafeToSpend) {
     : `Nothing to spare ${untilText(safe)}`;
 }
 
+const hasSetAside = () => bigBills().some((b) => b.isOn);
+
 type Row = [label: string, amount: number];
 const rowsHtml = (rows: Row[], [label, total]: Row, isLower: boolean) =>
   `<dl${isLower ? ' class="low"' : ''}>${rows.map(([name, n]) => `<div><dt>${name}</dt><dd>${money(n)}</dd></div>`).join('')}<div class="tot"><dt>${label}</dt><dd>${money(total)}</dd></div></dl>`;
@@ -43,6 +46,7 @@ function explanationHtml(safe: SafeToSpend) {
       ['Owed on credit cards', -at.cards],
       ...optional([
         ['Set aside for goals', -at.goals],
+        ['Set aside for bills after payday', -at.aside],
         ['Kept for bills after payday', -at.later],
       ]),
     ],
@@ -53,7 +57,7 @@ function explanationHtml(safe: SafeToSpend) {
     ? rowsHtml(
         [
           [`Needs and Wants this ${periodWord()}`, plan.planned],
-          ['Spent so far', -plan.spent],
+          [hasSetAside() ? 'Spent or set aside so far' : 'Spent so far', -plan.spent],
           ['Bills still to come', -plan.bills],
         ],
         ['Left in your plan', plan.left],

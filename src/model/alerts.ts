@@ -8,6 +8,7 @@ import { isExtra } from './moneyIn.ts';
 import { currentPeriod, within } from './period.ts';
 import type { Period } from './period.ts';
 import { monthPlan, planFor, sharesOf, withPlan } from './plans.ts';
+import { isSetAside } from './setAside.ts';
 import { isAmountTarget, periodTargets } from './targets.ts';
 import type { IsoDate, Paycheck } from './types.ts';
 import { comingUp, outlookFor } from './upcoming.ts';
@@ -83,7 +84,11 @@ function bucketAlerts(coming: Coming[], period: Period): Alert[] {
     }
     const spent = stats.byBucket[bucket];
     const toCome = coming.filter(
-      (item) => item.kind === bucket && item.ref.collection === 'rec' && isInside(item.due ?? item.date),
+      (item) =>
+        item.kind === bucket &&
+        item.ref.collection === 'rec' &&
+        !isSetAside(item.ref.id) &&
+        isInside(item.due ?? item.date),
     );
     const bills = sumBy(toCome, (item) => item.amount ?? 0);
     const guess = ifGuess(toCome.some((item) => item.estimated));
