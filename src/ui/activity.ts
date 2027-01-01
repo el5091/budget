@@ -17,6 +17,7 @@ import { newestFirst } from '../model/order.ts';
 import { subcategoryName } from '../model/subcategories.ts';
 import type { Expense, Paycheck } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
+import { othersShare, ownShare } from '../model/sharedCosts.ts';
 import { records } from '../state/records.ts';
 import { onLockScreen } from './lockScreen.ts';
 import { goTo, showPart } from './router.ts';
@@ -33,8 +34,9 @@ let subFilter: string | null = null;
 function expenseRow(expense: Expense, showsYear: boolean) {
   const ref = refTo('exp', expense);
   const sub = subcategoryName(expense);
+  const isShared = othersShare(expense) > 0;
   const accounts = [accountName(expense.from), expense.to ? `→ ${accountName(expense.to)}` : ''];
-  return `<tr data-ed="${ref}">${dateCell(expense, showsYear)}<td class="a"><b>${esc(expense.desc)}</b>${isRefund(expense) ? ' <span class="sbn">Refund</span>' : ''}</td><td class="m">${categoryChip(expense.cat)}${sub ? ` <span class="sbn">${esc(sub)}</span>` : ''}</td><td class="m mute">${esc(accounts.filter(Boolean).join(' '))}</td><td class="r b"><b${isRefund(expense) ? ' class="up"' : ''}>${spentMoney(expense.amt)}</b></td>${deleteCell(ref)}</tr>`;
+  return `<tr data-ed="${ref}">${dateCell(expense, showsYear)}<td class="a"><b>${esc(expense.desc)}</b>${isRefund(expense) ? ' <span class="sbn">Refund</span>' : ''}${isShared ? `<small class="mute shr">Your share ${money(ownShare(expense))}</small>` : ''}</td><td class="m">${categoryChip(expense.cat)}${sub ? ` <span class="sbn">${esc(sub)}</span>` : ''}</td><td class="m mute">${esc(accounts.filter(Boolean).join(' '))}</td><td class="r b"><b${isRefund(expense) ? ' class="up"' : ''}>${spentMoney(expense.amt)}</b></td>${deleteCell(ref)}</tr>`;
 }
 /** Every word has to be in the description, category, account or amount. */
 function matcher(search: string) {
@@ -66,7 +68,7 @@ export function drawExpenses() {
   $('#x-sub').hidden = subFilter === null;
   $('#x-sub').textContent = `${subFilter || 'No category'} ×`;
   setHtml($('#xt'), shown.map((e) => expenseRow(e, !!search)).join('') || emptyRow(6, nothing));
-  const total = money(sumBy(found, (e) => e.amt));
+  const total = money(sumBy(found, ownShare));
   const what = search ? 'found' : plural(found.length, 'entry', 'entries');
   $('#x-tot').textContent = found.length ? `${found.length} ${what} · ${total} ·` : '';
   const names = [...new Set(records.exp.map((e) => e.desc))].slice(-MAX_REMEMBERED);

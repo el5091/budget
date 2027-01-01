@@ -3,6 +3,7 @@ import { monthName, monthOf, yearOf } from '../lib/dates.ts';
 import { $, setHtml } from '../lib/dom.ts';
 import { money, moneyWhole, spentMoney } from '../lib/format.ts';
 import { isRefund } from '../model/balances.ts';
+import { othersShare, ownShare } from '../model/sharedCosts.ts';
 import type { MonthStats } from '../model/balances.ts';
 import { BUCKETS, barPercent, categoryInfo, chip } from '../model/buckets.ts';
 import { isExtra, nameOfPay } from '../model/moneyIn.ts';
@@ -58,7 +59,7 @@ export function drawOverview(stats: MonthStats) {
     ref: refTo('exp', e),
     date: e.date,
     name: e.desc,
-    kind: `${isRefund(e) ? 'Refund · ' : ''}${subcategoryName(e) || categoryInfo(e.cat).name}`,
+    kind: `${isRefund(e) ? 'Refund · ' : ''}${subcategoryName(e) || categoryInfo(e.cat).name}${othersShare(e) ? ` · your share ${money(ownShare(e))}` : ''}`,
     amount: spentMoney(e.amt),
   }));
   const recent = newestFirst([...paychecks, ...expenses]).slice(0, RECENT);

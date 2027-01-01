@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (2789 checks, see Testing)
+- [x] App complete and tested (2862 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off (it must be on before inviting anyone, README step 9), and new sign-ups are off (checked Dec 22, 2026). People join by invitation (README step 9); sign-ups stay off, and `inviteOnly` in `config.js` hides the form.
@@ -218,6 +218,7 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
   - The passkey holds a random user id (a fixed one would replace the passkey of the person's other phone) and no email.
   - Setting it up takes the passphrase, because the unlocked key cannot be read back out. The passphrase always keeps working.
 - **Export** (`exportRows.ts`, `exportCsv.ts`): a CSV of a month, a year or everything. Not encrypted, and the window says so. Money in, money out and moved are separate columns, so each adds up. Text a spreadsheet would run as a formula gets a `'` in front (`writeCsv`): descriptions can come from a bank file.
+- **Split expenses** (`model/sharedCosts.ts`, `ui/peopleSplit.ts`): the expense keeps the full amount, which is what the card was charged and what a bank file shows. Each person's part is an IOU with `exp` pointing at it. `ownShare(expense)` is what counts as spent: use it, not `amt`, wherever spending is added up; use `amt` for balances and matching bank lines. Deleting an IOU makes its part yours again.
 - **IOU reminder** (`iouReminder.ts`): writes a message to copy or share. The app never sends anything.
 - **Backups:** making one waits until every entry is open (`allOpened`); before that it would be empty. Entries that cannot be read are left out, and the window says so. `{app:'budget-tracker-backup', v:1, vault:{...}, data: sealed(records, 'backup')}`. They open with the passphrase that was active when the backup was made, or that day's recovery key (`recovery`, optional).
 - **The server sees:** email, record counts, list names, timestamps. Never amounts, names or passphrases.
@@ -280,6 +281,7 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
 - `new_category_test.py` (71): making a category where you pick one, tying one to a bucket and an account, refunds in a bank file.
 - `categories_test.py` (58): choosing, sorting the past, the breakdown, your list, bank import, repeating entries.
 - `goals_test.js` (32): filling in order, money kept for other things, pace and dates.
+- `share_test.js` (18) / `split_expense_test.py` (55): parts to the cent and what counts as spent; splitting while logging and afterwards, editing, undo, lock, sizes.
 - `export_test.js` (19) / `export_test.py` (46): the rows and safe cells; saving the file, the warning, locking, and IOU reminders.
 - `goals_test.py` (44): adding, order, dates, correcting, a deleted account.
 - `device_unlock_test.py` (45): Face ID with Chromium's pretend authenticator: setup, unlocking, tampering, and everything that must end it.

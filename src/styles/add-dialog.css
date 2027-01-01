@@ -134,3 +134,42 @@
 #e-qs:empty {
   display: none;
 }
+/* who shares an expense */
+.shp:not([hidden]) {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.shp [data-rows] {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  max-width: 460px;
+}
+.ppr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(84px, 120px) 44px;
+  gap: 8px;
+  align-items: center;
+}
+.ppr input {
+  width: 100%;
+  min-width: 0;
+}
+.ppr .x {
+  width: 44px;
+  min-height: 44px;
+}
+.shr {
+  display: block;
+  font-size: 13px;
+}
+@media (max-width: 360px) {
+  .ppr {
+    grid-template-columns: minmax(0, 1fr) 76px 44px;
+    gap: 6px;
+  }
+  .ppr input {
+    padding-inline: 10px;
+  }
+}

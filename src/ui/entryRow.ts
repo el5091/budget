@@ -1,6 +1,7 @@
 /* Pieces of the entry tables. data-ed opens the edit window and data-del deletes; see rowActions.ts. */
 import { esc } from '../lib/dom.ts';
 import { shortDate, yearOf } from '../lib/dates.ts';
+import { partsOf } from '../model/sharedCosts.ts';
 import type { Collection, Saved } from '../model/types.ts';
 import { deleteRecord, saveRecord } from '../state/records.ts';
 import { toast } from './toast.ts';
@@ -17,6 +18,9 @@ export const emptyRow = (columns: number, text: string) =>
 export function deleteWithUndo(collection: Collection, id: string) {
   const old = deleteRecord(collection, id);
   if (old) {
-    toast('Deleted', () => saveRecord(collection, old));
+    const keepsIous = collection === 'exp' && partsOf(id).some((o) => !o.paid);
+    toast(keepsIous ? 'Deleted. What others owe you for it stays.' : 'Deleted', () =>
+      saveRecord(collection, old),
+    );
   }
 }

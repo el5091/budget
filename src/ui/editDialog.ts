@@ -2,7 +2,7 @@
    kind of entry has, and how what was typed turns back into an entry. */
 import { saveQuotes, typedQuote } from '../app/prices.ts';
 import { bucketFor, guessSubcategory } from '../app/sortWords.ts';
-import { addDays, dayOf } from '../lib/dates.ts';
+import { addDays, dayOf, shortDate } from '../lib/dates.ts';
 import { $, $button, $dialog, $input, $select, accountOptions, confirmTwice, esc } from '../lib/dom.ts';
 import { numberOf } from '../lib/forms.ts';
 import { formatShares, money } from '../lib/format.ts';
@@ -31,6 +31,7 @@ import { planFor, sharesOf, withPlan } from '../model/plans.ts';
 import { fillPaycheck, splitAmounts, withSplit } from '../model/paychecks.ts';
 import { subcategoriesIn, subcategoryName, withSubcategory } from '../model/subcategories.ts';
 import { frequencyOptions, nextDate } from '../model/schedule.ts';
+import { canShare, othersShare, shareText } from '../model/sharedCosts.ts';
 import type {
   Account,
   Category,
@@ -53,6 +54,7 @@ import { deleteWithUndo } from './entryRow.ts';
 import { onLockScreen } from './lockScreen.ts';
 import { SplitEditor } from './splitEditor.ts';
 import { fillSubcategorySelect } from './subcategorySelect.ts';
+import { openSplit } from './splitExpense.ts';
 import { toast } from './toast.ts';
 
 type Control =
@@ -210,9 +212,15 @@ const expense: Editor<Expense> = {
   note: (e) =>
     isRefund(e) && bucketInfo(e.cat)?.accountType
       ? notARefund('untick it and pick the bucket Transfer')
-      : loggedByRule(e),
+      : othersShare(e)
+        ? `${shareText(e)} To change it, edit the IOU under Owed to me.`
+        : loggedByRule(e),
   read(old) {
     const fields = readExpenseFields();
+    const others = othersShare(old);
+    if (others && (checked('back') || fields.amt < others)) {
+      return { error: `Others owe you ${money(others)} of this. Change those IOUs first.` };
+    }
     const refund = checked('back') ? { amt: -fields.amt, to: '' } : {};
     return fields.desc && fields.amt > 0
       ? replaceSubcategory({ ...old, date: text('date'), ...fields, ...refund })
@@ -256,6 +264,10 @@ const extraMoney: Editor<Paycheck> = {
 
 const iou: Editor<Iou> = {
   title: () => 'Edit IOU',
+  note(o) {
+    const whole = findRecord('exp', o.exp);
+    return whole ? `Part of ${whole.desc}, ${money(whole.amt)} on ${shortDate(whole.date)}.` : '';
+  },
   fields: ['who', 'amt', 'date', 'note', 'paid', 'paidDate', 'to'],
   values: (o) => ({ ...o }),
   read({ paidDate: _old, ...old }) {
@@ -523,6 +535,8 @@ function show(collection: Collection, entry: RecordOf<Collection>, isNew: boolea
   editing = { collection, entry, isNew };
   $('#ed-d').hidden = isNew;
   $('#ed-mv').hidden = !(collection === 'exp' && canBeMoneyIn(entry as Expense));
+  const isShareable = collection === 'exp' && !isNew && canShare(entry as Expense);
+  $('#ed-sp').hidden = !isShareable || othersShare(entry as Expense) > 0;
   const values = editor.values(entry);
   resetDelete();
   $('#ed-t').textContent = editor.title(entry);
@@ -537,6 +551,7 @@ function show(collection: Collection, entry: RecordOf<Collection>, isNew: boolea
 }
 const close = () => $dialog('#ed').close();
 
+/** Returns what was saved. */
 function save() {
   if (!editing) {
     return;
@@ -560,6 +575,14 @@ function save() {
       await saveRecords([{ collection, record: entry }, ...before]);
     }
   });
+  return result;
+}
+/** Saves what was changed first, so the split is of the amount on screen. */
+function splitWithOthers() {
+  const saved = save();
+  if (saved) {
+    openSplit(saved as Expense);
+  }
 }
 
 /** Before there was "Money in", a refund was the only way to log interest or a gift. */
@@ -586,6 +609,7 @@ function makeMoneyIn() {
 
 export function initEditDialog() {
   $('#ed-mv').addEventListener('click', makeMoneyIn);
+  $('#ed-sp').addEventListener('click', splitWithOthers);
   $('#ed-c').addEventListener('click', close);
   $('#ed-s').addEventListener('click', save);
   const ask = () =>

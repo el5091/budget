@@ -8,6 +8,7 @@ import { marketChange } from './holdings.ts';
 import { isExtra, isPlanned } from './moneyIn.ts';
 import { newestFirst } from './order.ts';
 import { amountPaidTo, paidAccountIds } from './paychecks.ts';
+import { ownShare } from './sharedCosts.ts';
 import type { Account, Bucket, IsoDate, IsoMonth, Paycheck, PaycheckTemplate } from './types.ts';
 
 export const findAccount = (id: string | undefined) => records.acct.find((a) => a.id === id);
@@ -66,8 +67,9 @@ export function monthStats(month: IsoMonth): MonthStats {
   let spent = 0;
   for (const expense of records.exp) {
     if (monthOf(expense.date) === month && isBucket(expense.cat)) {
-      byBucket[expense.cat] += expense.amt;
-      spent += expense.amt;
+      const own = ownShare(expense);
+      byBucket[expense.cat] += own;
+      spent += own;
     }
   }
   return {

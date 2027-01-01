@@ -39,6 +39,9 @@ export function drawIous() {
     ? `${open.length} open${old.length ? ` · ${old.length} older than ${OLD_AFTER_DAYS} days` : ''} · tap one to edit`
     : 'Nobody owes you anything.';
 
+  const names = [...new Set(records.owed.map((o) => o.who))];
+  $('#o-hist').innerHTML = names.map((name) => `<option value="${esc(name)}">`).join('');
+
   // redrawing must not undo an account someone just picked
   const picked = $$<HTMLSelectElement>('#ot select')
     .filter((s) => !s.selectedOptions[0]?.defaultSelected)

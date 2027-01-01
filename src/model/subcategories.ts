@@ -5,6 +5,7 @@
 import { addMonths, monthOf } from '../lib/dates.ts';
 import { groupBy, roundCents, sumBy } from '../lib/numbers.ts';
 import { records } from '../state/records.ts';
+import { ownShare } from './sharedCosts.ts';
 import type { Expense, IsoMonth, OldSubcategories, Subcategories, Subcategory } from './types.ts';
 
 export const SUBCATEGORIES_ID = 'categories';
@@ -114,7 +115,7 @@ export function breakdown(expenses: Expense[], bucket: SplitBucket, month: IsoMo
   for (let m = from; m < month; m = addMonths(m, 1)) {
     months++;
   }
-  const totalOf = (list: Expense[]) => roundCents(sumBy(list, (e) => e.amt));
+  const totalOf = (list: Expense[]) => roundCents(sumBy(list, ownShare));
   return groupBy(
     inBucket.filter((e) => monthOf(e.date) === month),
     subcategoryName,

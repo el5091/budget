@@ -3,6 +3,7 @@ import { addDays, parseDate } from '../lib/dates.ts';
 import { groupBy, roundCents, sumBy } from '../lib/numbers.ts';
 import { clock } from '../state/clock.ts';
 import { records } from '../state/records.ts';
+import { ownShare } from './sharedCosts.ts';
 import { categoryInfo } from './buckets.ts';
 import { subcategoryName } from './subcategories.ts';
 import type { Expense, IsoDate } from './types.ts';
@@ -35,7 +36,7 @@ const inWeek =
   ({ from, to }: Week) =>
   (e: Expense) =>
     e.date >= from && e.date <= to;
-const total = (expenses: Expense[]) => roundCents(sumBy(expenses, (e) => e.amt));
+const total = (expenses: Expense[]) => roundCents(sumBy(expenses, ownShare));
 
 function usualWeek({ from }: Week): number | null {
   const first = records.exp.reduce((least, e) => (e.date < least ? e.date : least), from);

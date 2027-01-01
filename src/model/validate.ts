@@ -109,6 +109,7 @@ const READERS: Record<Collection, (value: unknown) => Fields> = {
     date: (value) => optionalDate(value) ?? '',
     paidDate: optionalDate,
     to: optionalText,
+    exp: optionalText,
   }),
   cfg: shape({
     name: optionalText,

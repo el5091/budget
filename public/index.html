@@ -798,6 +798,10 @@
         <label class="ck full"
           ><input type="checkbox" id="e-back" />This is a refund: the money came back</label
         >
+        <label class="ck full" id="e-shw" hidden
+          ><input type="checkbox" id="e-sh" />Split it: others owe me their part</label
+        >
+        <div class="full" id="e-ppl" hidden></div>
         <p class="hint" id="e-nr" role="status"></p>
         <p class="hint" id="e-hint"></p>
         <div class="acts">
@@ -805,6 +809,7 @@
           ><button type="button" class="sg" data-import>Import from bank</button>
         </div>
         <datalist id="e-hist"></datalist>
+        <datalist id="o-hist"></datalist>
       </form>
       <form class="frm" id="f-pay" autocomplete="off">
         <button type="button" class="sg full" id="p-last">Fill in from my last paycheck</button
@@ -877,7 +882,14 @@
         <div class="acts"><button class="pri" type="submit">Move money</button></div>
       </form>
       <form class="frm" id="f-owed" autocomplete="off">
-        <label>Who owes you<input id="o-who" placeholder="Name" /></label>
+        <label
+          >Who owes you<input
+            id="o-who"
+            data-list="o-hist"
+            role="combobox"
+            aria-autocomplete="list"
+            placeholder="Name"
+        /></label>
         <label>Amount<input id="o-amt" data-num="2" inputmode="decimal" placeholder="0.00" /></label>
         <label>Since<input type="date" id="o-date" /></label>
         <label class="wide">For<input id="o-note" placeholder="Concert tickets, dinner split…" /></label>
@@ -1025,7 +1037,8 @@
         <p class="err" role="alert" id="ed-e"></p>
         <div class="row">
           <button class="pri" id="ed-s">Save</button><button id="ed-c">Cancel</button
-          ><button id="ed-mv" hidden>Make it money in</button><button id="ed-d" class="dang">Delete</button>
+          ><button id="ed-mv" hidden>Make it money in</button
+          ><button id="ed-sp" hidden>Split with others</button><button id="ed-d" class="dang">Delete</button>
         </div>
       </div>
     </dialog>
@@ -1255,6 +1268,21 @@
         <p class="err" role="alert" id="bk-e"></p>
         <div class="row"><button class="pri" id="bk-r">Restore</button><button id="bk-c">Close</button></div>
       </div>
+    </dialog>
+    <dialog id="sx" aria-labelledby="sx-t">
+      <form class="dg" id="sx-f" autocomplete="off">
+        <h2 id="sx-t">Split with others</h2>
+        <p class="mute" id="sx-n"></p>
+        <div id="sx-p"></div>
+        <p class="mute" style="font-size: 14px">
+          Leave an amount empty to split equally. Each part goes under Owed to me, and only your share counts
+          as spent.
+        </p>
+        <p class="err" role="alert" id="sx-e"></p>
+        <div class="row">
+          <button class="pri">Split it</button><button type="button" id="sx-x">Cancel</button>
+        </div>
+      </form>
     </dialog>
     <dialog id="wl">
       <form class="dg" id="wl-f" autocomplete="off">

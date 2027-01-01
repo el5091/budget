@@ -2,6 +2,7 @@
 import { moneyWhole } from '../lib/format.ts';
 import { groupBy, sumBy } from '../lib/numbers.ts';
 import { records } from '../state/records.ts';
+import { ownShare } from './sharedCosts.ts';
 import { viewedMonthExpenses } from './balances.ts';
 import type { MonthStats } from './balances.ts';
 import { bucketInfo } from './buckets.ts';
@@ -65,10 +66,10 @@ function expensesOf(bucket: string, sub: string | null): Pick<Explanation, 'rows
     (e) => e.cat === bucket && (sub === null || subcategoryName(e) === sub),
   );
   const biggest = all
-    .filter((e) => e.amt > 0)
-    .sort((a, b) => b.amt - a.amt)
+    .filter((e) => ownShare(e) > 0)
+    .sort((a, b) => ownShare(b) - ownShare(a))
     .slice(0, BIGGEST)
-    .map((e: Expense) => ({ name: e.desc || 'No description', amount: e.amt }));
+    .map((e: Expense) => ({ name: e.desc || 'No description', amount: ownShare(e) }));
   const refunded = sumBy(all, (e) => Math.min(0, e.amt));
   return {
     rows: refunded ? [...biggest, { name: 'Refunded', amount: refunded }] : biggest,

@@ -78,6 +78,8 @@ export interface Iou extends Saved {
   paid: boolean;
   paidDate?: IsoDate;
   to?: string;
+  /** The expense this is someone's part of. */
+  exp?: string;
 }
 
 export type PaycheckTemplate = Omit<Paycheck, 'id' | 'date' | 'rec'>;

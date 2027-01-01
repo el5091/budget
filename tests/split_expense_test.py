@@ -1,0 +1,151 @@
+"""Splitting an expense while logging it and afterwards: the IOUs, your share everywhere, undo, lock, sizes."""
+import json
+import sys
+import urllib.request
+
+from playwright.sync_api import sync_playwright
+
+from harness import API, Suite, serve
+
+
+def steps(t):
+    page, check, tap, text = t.page, t.check, t.tap, t.text
+    row = lambda desc: page.evaluate("d=>[...document.querySelectorAll('#xt tr')].find(r=>r.querySelector('td.a b')?.textContent===d)?.textContent.replace(/\\s+/g,' ').trim()", desc)
+    ious = lambda: page.evaluate("[...document.querySelectorAll('#ot tr')].map(r=>[...r.cells].slice(0,3).map(c=>c.textContent))")
+
+    def form():
+        tap('#nv-add', 80)
+        tap('.tabs button[data-t=exp]', 80)
+
+    def log(desc, amount, bucket='wants'):
+        form()
+        page.fill('#e-desc', desc)
+        page.fill('#e-amt', amount)
+        page.select_option('#e-cat', bucket)
+
+    t.visit('2026-12-21')
+    t.sign_up('ann@example.com')
+    t.add_account('Chase', 'checking', '1000')
+    t.add_account('Card', 'credit', '0')
+
+    log('Dinner', '80')
+    page.select_option('#e-from', label='Card')
+    check('offered, closed', [page.is_visible('#e-sh'), page.is_visible('#e-ppl')], [True, False])
+    page.check('#e-sh')
+    check('one row, half each', [page.locator('#e-ppl .ppr').count(), page.get_attribute('#e-ppl-a0', 'placeholder'), text('#e-ppl [role=status]')], [1, '40.00', 'Your share: $40.00'])
+    page.click('#e-go')
+    check('needs a name', text('#add-e'), 'Say who you split it with.')
+    page.fill('#e-ppl-w0', 'Sam')
+    page.click('#e-ppl [data-more]')
+    page.keyboard.type('Jess <b>')
+    check('three ways', [page.get_attribute('#e-ppl-a1', 'placeholder'), text('#e-ppl [role=status]')], ['26.66', 'Your share: $26.68'])
+    page.fill('#e-ppl-a0', '10+20')
+    check('a sum works; the rest is shared', [page.get_attribute('#e-ppl-a1', 'placeholder'), text('#e-ppl [role=status]')], ['25.00', 'Your share: $25.00'])
+    page.fill('#e-ppl-a0', '90')
+    page.click('#e-go')
+    check('not more than it cost', text('#add-e'), 'Their parts add up to more than $80.00.')
+    page.fill('#e-ppl-a0', '30')
+    t.fits('#add,#e-ppl,.ppr,.ppr>*', 'share-form')
+    if t.shots:
+        page.set_viewport_size({'width': 390, 'height': 844})
+        page.locator('#e-go').scroll_into_view_if_needed()
+        page.screenshot(path=f'{t.shots}/rows.png')
+        page.set_viewport_size({'width': 1280, 'height': 900})
+    for other in ('savings', 'xfer'):
+        page.select_option('#e-cat', other)
+        check(f'not for {other}', page.is_visible('#e-sh'), False)
+    page.select_option('#e-cat', 'wants')
+    page.check('#e-back')
+    check('not for a refund', [page.is_visible('#e-sh'), page.is_visible('#e-ppl')], [False, False])
+    page.uncheck('#e-back')
+    page.select_option('#e-rep', 'monthly')
+    check('not when it repeats', page.is_visible('#e-sh'), False)
+    page.select_option('#e-rep', '')
+    page.click('#e-go')
+    page.wait_for_timeout(600)
+    check('says what happened', text('#toast').startswith('2 people owe you $55.00 · your share is $25.00'))
+    check('both IOUs', ious(), [['Sam', 'Dinner', '$30.00'], ['Jess <b>', 'Dinner', '$25.00']])
+    t.view('activity')
+    check('the row keeps the whole amount', ['$80.00' in row('Dinner'), 'Your share $25.00' in row('Dinner')], [True, True])
+    check('the total is what you spent', '$25.00' in text('#x-tot'))
+    t.view('overview')
+    check('spent', text('#k-sp'), '$25')
+    check('recent', 'your share $25.00' in text('#ov-r'))
+    card = lambda name: page.evaluate("n=>[...document.querySelectorAll('.card')].find(c=>c.querySelector('b').textContent===n).querySelector('.num').textContent", name)
+    check('the card was charged all of it', card('Card'), '$80.00')
+    form()
+    check('the form starts clean', [page.is_checked('#e-sh'), page.input_value('#e-ppl-w0')], [False, ''])
+    tap('#add-x')
+
+    # one logged before
+    log('Concert', '60')
+    page.click('#e-go')
+    page.wait_for_timeout(500)
+    t.view('activity')
+    edit = lambda desc: (page.evaluate("d=>[...document.querySelectorAll('#xt tr')].find(r=>r.querySelector('td.a b')?.textContent===d).querySelector('td.a').click()", desc), page.wait_for_timeout(250))
+    edit('Concert')
+    page.fill('#ed-amt', '90')
+    page.click('#ed-sp')
+    page.wait_for_timeout(300)
+    check('splits what is on screen', text('#sx-n'), 'Concert · $90.00')
+    page.click('#sx-p [data-who]')
+    page.keyboard.type('Sa')
+    page.wait_for_timeout(300)
+    check('suggests who you know', 'Sam' in text('#dd'))
+    page.keyboard.press('ArrowDown')
+    page.keyboard.press('Enter')
+    check('takes it', page.input_value('#sx-p [data-who]'), 'Sam')
+    page.keyboard.press('Escape') if page.is_visible('#dd') else None
+    t.fits('#sx .dg,#sx .ppr,#sx .ppr>*,#sx button', 'share-window')
+    page.click('#sx-f .pri')
+    page.wait_for_timeout(500)
+    check('split', ['Your share $45.00' in row('Concert'), len(ious())], [True, 3])
+    tap('#undo', 600)
+    check('undone', ['Your share' in row('Concert'), len(ious())], [False, 2])
+
+    # changing it later
+    edit('Dinner')
+    check('explains', text('#ed-n').startswith('Split: Sam $30.00, Jess <b> $25.00. Your share is $25.00.'))
+    check('not split twice', page.is_visible('#ed-sp'), False)
+    page.fill('#ed-amt', '50')
+    page.click('#ed-s')
+    check('not less than they owe', 'Others owe you $55.00' in text('#ed-e'))
+    page.fill('#ed-amt', '100')
+    page.click('#ed-s')
+    page.wait_for_timeout(500)
+    check('the rest is yours', 'Your share $45.00' in row('Dinner'))
+    t.view('accounts')
+    page.evaluate("[...document.querySelectorAll('#ot tr')][0].querySelector('td.a').click()")
+    page.wait_for_timeout(250)
+    check('the IOU knows its expense', text('#ed-n'), 'Part of Dinner, $100.00 on Dec 21.')
+    page.fill('#ed-amt', '20')
+    page.click('#ed-s')
+    page.wait_for_timeout(500)
+    check('a smaller part is more for you', 'Your share $55.00' in row('Dinner'))
+    page.evaluate("document.querySelectorAll('#ot [data-rep]')[0].click()")
+    page.wait_for_timeout(500)
+    check('paid back stays their part', ['Your share $55.00' in row('Dinner'), card('Chase')], [True, '$1,020.00'])
+    t.view('activity')
+    page.evaluate("[...document.querySelectorAll('#xt tr')].find(r=>r.querySelector('td.a b').textContent==='Dinner').querySelector('[data-del]').click()")
+    page.wait_for_timeout(400)
+    check('deleting it says the IOUs stay', [text('#toast').startswith('Deleted. What others owe you for it stays.'), len(ious())], [True, 2])
+    tap('#undo', 500)
+    t.visit('2026-12-21')
+    t.view('activity')
+    check('kept after a reload', 'Your share $55.00' in row('Dinner'))
+    dump = json.dumps(json.loads(urllib.request.urlopen(urllib.request.Request(API + '/dump', data=b'{}')).read()))
+    check('names are not readable', 'Jess' in dump, False)
+    edit('Concert')
+    page.click('#ed-sp')
+    page.wait_for_timeout(300)
+    page.fill('#sx-p [data-who]', 'Secret')
+    form_values = "[...document.querySelectorAll('#sx input,#e-ppl input')].map(i=>i.value).join('')+document.querySelector('#sx-n').textContent+document.querySelector('#o-hist').textContent+document.querySelectorAll('#o-hist option').length"
+    page.evaluate("document.querySelector('#lockb').click()")
+    page.wait_for_timeout(400)
+    check('locking empties it', page.evaluate(form_values), '0')
+
+
+serve()
+with sync_playwright() as pw:
+    browser = pw.chromium.launch()
+    Suite(browser.new_context(viewport={'width': 1280, 'height': 900}), sys.argv[1] if len(sys.argv) > 1 else None).run(steps)

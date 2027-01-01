@@ -4,6 +4,7 @@ import { addDays, addMonths, DAY_MS, monthEnd, monthOf, parseDate, yearOf } from
 import { groupBy, roundCents, sumBy } from '../lib/numbers.ts';
 import { clock } from '../state/clock.ts';
 import { records } from '../state/records.ts';
+import { ownShare } from './sharedCosts.ts';
 import { netWorth } from './balances.ts';
 import { isSameShop, shopKey } from './bankMatch.ts';
 import { categoryInfo } from './buckets.ts';
@@ -31,7 +32,7 @@ const inYear = (year: string) => (record: { date: IsoDate }) =>
   yearOf(record.date) === year && record.date <= clock.today;
 const isLiving = (e: Expense) => e.cat === 'needs' || e.cat === 'wants';
 const isBill = (e: Expense) => !!e.rec || BILLS.includes(findSubcategory(subcategoryName(e))?.key ?? '');
-const total = (expenses: Expense[]) => roundCents(sumBy(expenses, (e) => e.amt));
+const total = (expenses: Expense[]) => roundCents(sumBy(expenses, ownShare));
 const daysBetween = (from: IsoDate, to: IsoDate) =>
   Math.round((parseDate(to).getTime() - parseDate(from).getTime()) / DAY_MS);
 
@@ -122,7 +123,7 @@ function favoriteShop(purchases: Expense[]): YearReview['shop'] {
   // the shortest spelling has no store number in it
   const [name = ''] = top.list.map((e) => e.desc.trim()).sort((a, b) => a.length - b.length);
   const latest = top.list
-    .map((e) => ({ date: e.date, amount: e.amt }))
+    .map((e) => ({ date: e.date, amount: ownShare(e) }))
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, LATEST_VISITS);
   return { name, visits: top.list.length, amount: total(top.list), latest };
@@ -196,7 +197,7 @@ export function reviewYear(year: string): YearReview | null {
     const end = monthEnd(month);
     return roundCents(netWorth(end < to ? end : to));
   });
-  const biggest = largest(purchases, (e) => e.amt);
+  const biggest = largest(purchases, ownShare);
   return {
     year,
     since,
@@ -241,9 +242,9 @@ export function reviewYear(year: string): YearReview | null {
     shop: favoriteShop(purchases),
     biggest: biggest && {
       name: biggest.desc,
-      amount: biggest.amt,
+      amount: ownShare(biggest),
       date: biggest.date,
-      percent: Math.round((biggest.amt / total(purchases)) * 100),
+      percent: Math.round((ownShare(biggest) / total(purchases)) * 100),
     },
     quiet: quietDays(purchases, since, to),
     saved,

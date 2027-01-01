@@ -5,7 +5,7 @@ import { addDays, longDate } from '../lib/dates.ts';
 import { $, $input, $select, esc, setHtml } from '../lib/dom.ts';
 import { clearInputs, numberOf, onSubmit, textOf } from '../lib/forms.ts';
 import { money, moneyWhole, nextDateNote } from '../lib/format.ts';
-import { newId } from '../lib/numbers.ts';
+import { newId, sumBy } from '../lib/numbers.ts';
 import { detailedTypeOptions, isOwedType, readDetailedType } from '../model/accountTypes.ts';
 import { assetAccounts, defaultAccountId, isRefund, liabilityAccounts } from '../model/balances.ts';
 import { BUCKETS, bucketInfo, categoryInfo, categoryOptions, notARefund } from '../model/buckets.ts';
@@ -13,16 +13,18 @@ import { isExtra } from '../model/moneyIn.ts';
 import { fillPaycheck, splitAmounts, withSplit } from '../model/paychecks.ts';
 import type { PayAmounts } from '../model/paychecks.ts';
 import { readQuickEntry } from '../model/quickEntry.ts';
+import { canShare, iousFor, shareOut } from '../model/sharedCosts.ts';
 import { FREQUENCIES, frequencyOptions } from '../model/schedule.ts';
 import { findSubcategory, isSplitBucket, subcategoriesIn, withSubcategory } from '../model/subcategories.ts';
 import { getTargets, isAmountTarget } from '../model/targets.ts';
 import type { Category, ExpenseTemplate, Frequency, IsoDate, PaycheckTemplate } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
-import { records, saveRecord } from '../state/records.ts';
+import { records, saveRecord, saveRecords } from '../state/records.ts';
 import { fillAccountSelect, keepChoice } from './accounts.ts';
 import { closeAddDialog, showAddError } from './addDialog.ts';
 import { onLockScreen } from './lockScreen.ts';
 import { fillPlanSelect, pickedPlan } from './paycheckPlans.ts';
+import { PeopleSplit } from './peopleSplit.ts';
 import { SplitEditor } from './splitEditor.ts';
 import { fillSubcategorySelect } from './subcategorySelect.ts';
 import { toast } from './toast.ts';
@@ -113,6 +115,19 @@ function onSubcategoryChosen() {
 
 /** A bill that varies is asked about each time, so its amount is optional. */
 const isAskedEachTime = () => !$('#e-rx').hidden && $input('#e-vary').checked;
+const people = new PeopleSplit('#e-ppl', () => numberOf('#e-amt'));
+/** Only a single purchase can be shared, not a refund, a transfer or something that repeats. */
+function drawSharing() {
+  const isPossible =
+    !isRefundTicked() &&
+    !$select('#e-rep').value &&
+    canShare({ cat: $select('#e-cat').value as Category, amt: 1 });
+  $('#e-shw').hidden = !isPossible;
+  $('#e-ppl').hidden = !isShared();
+  people.drawNote();
+}
+const isShared = () => !$('#e-shw').hidden && $input('#e-sh').checked;
+
 function drawRepeat() {
   $('#e-rx').hidden = isRefundTicked() || !$select('#e-rep').value;
   $('#e-aml').textContent = isAskedEachTime() ? 'Amount (optional)' : 'Amount';
@@ -251,6 +266,7 @@ function drawLine() {
     $select('#e-sub').value || categoryInfo($select('#e-cat').value).name,
     from,
   ];
+  drawSharing();
   const name = textOf('#e-desc');
   $('#e-qs').innerHTML = textOf('#e-quick')
     ? `<b>${esc(name || 'What was it for?')}</b> ${esc(parts.filter(Boolean).join(' · '))}`
@@ -283,7 +299,8 @@ function resetExpenseForm({ keepsDate }: { keepsDate: boolean }) {
   byHand.clear();
   hasChosenBucket = hasChosenSubcategory = isCategoryAccount = false;
   destinationFor = '';
-  $input('#e-back').checked = $input('#e-vary').checked = false;
+  $input('#e-back').checked = $input('#e-vary').checked = $input('#e-sh').checked = false;
+  people.reset();
   drawRefund();
   drawSubcategory();
   drawLine();
@@ -304,6 +321,11 @@ async function addExpense() {
   if (!template.desc || !(size > 0 || (vary && size === 0))) {
     return showAddError(vary ? 'Add a description' : 'Add a description and an amount');
   }
+  const shared = isShared() ? people.read() : [];
+  const problem = isShared() ? people.problem() : '';
+  if (problem) {
+    return showAddError(problem);
+  }
   const date = $input('#e-date').value || clock.today;
   const repeats = isBack ? '' : ($select('#e-rep').value as Frequency | '');
   closeAddDialog();
@@ -313,7 +335,17 @@ async function addExpense() {
     const next = await addRepeating(repeats, date, { kind: 'exp', t: template, ...(vary ? { vary } : {}) });
     toast(`${template.desc} ${repeatNote(repeats, next)}`);
   } else {
-    void saveRecord('exp', { id: newId(), date, ...template });
+    const expense = { id: newId(), date, ...template };
+    void saveRecords([
+      { collection: 'exp', record: expense },
+      ...iousFor(expense, shared, newId).map((record) => ({ collection: 'owed' as const, record })),
+    ]);
+    if (shared.length) {
+      const { parts, own } = shareOut(size, shared);
+      const whom = shared.length === 1 ? `${shared[0]!.who} owes` : `${shared.length} people owe`;
+      toast(`${whom} you ${money(sumBy(parts, (x) => x))} · your share is ${money(own)}`);
+      return;
+    }
     const { name } = categoryInfo(template.cat);
     toast(isBack ? `${money(size)} back, taken off ${name}` : `Added ${money(size)} to ${name}`);
   }
@@ -489,6 +521,8 @@ export function initAddForms() {
     drawSubcategory();
   });
   $('#e-sub').addEventListener('change', onSubcategoryChosen);
+  people.init();
+  people.reset();
   $('#e-back').addEventListener('change', drawRefund);
   $('#e-quick').addEventListener('input', readLine);
   $('#e-desc').addEventListener('input', sortByDescription);
