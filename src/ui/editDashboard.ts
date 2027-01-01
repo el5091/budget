@@ -12,6 +12,7 @@ import {
   arrange,
   changeCard,
   isChanged,
+  isFull,
   isOnDash,
   isStandard,
   keyOf,
@@ -32,8 +33,9 @@ import { onLockScreen } from './lockScreen.ts';
 import { goTo, showCurrentView } from './router.ts';
 import { toast } from './toast.ts';
 
-/** The card whose options are open, and the one picked up with the keyboard. */
+/** The card whose options are open, what the draft started from, and the card picked up with the keyboard. */
 let openOptions = '';
+let started: DashCard[] = [];
 let picked: { key: string; before: DashCard[] } | null = null;
 
 const keysShown = (cards: DashCard[]) => shownCards(cards).map(keyOf);
@@ -166,7 +168,10 @@ function change(cards: DashCard[], focus?: { key: string; selector: string }) {
 export function startEditing() {
   goTo('overview');
   showCurrentView();
-  setDraft(savedCards());
+  if (!draftCards()) {
+    started = savedCards();
+    setDraft(started);
+  }
   drawOverviewCards();
   scrollTo(0, 0);
   $('#de-h h2').focus({ preventScroll: true });
@@ -195,7 +200,7 @@ function save(cards: DashCard[], message: string) {
 }
 function finish() {
   const cards = draftCards()!;
-  const mustSave = isChanged(cards);
+  const mustSave = isChanged(cards, started);
   stopEditing();
   if (mustSave) {
     save(cards, 'Dashboard saved');
@@ -214,6 +219,7 @@ function cancel() {
 function act(action: string, key: string) {
   const cards = draftCards()!;
   const button = { key, selector: `[data-e=${action}]` };
+  picked = null;
   switch (action) {
     case 'up':
     case 'down':
@@ -283,16 +289,16 @@ function onKey(event: KeyboardEvent) {
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
     if (!event.repeat) {
-      if (picked) {
-        drop(true);
-      } else {
+      const isPicked = picked?.key === key;
+      drop(true);
+      if (!isPicked) {
         pickUp(key);
       }
     }
-  } else if (picked && event.key === 'Escape') {
+  } else if (picked?.key === key && event.key === 'Escape') {
     event.preventDefault();
     drop(false);
-  } else if (picked && step) {
+  } else if (picked?.key === key && step) {
     event.preventDefault();
     change(stepCard(draftCards()!, key, step), { key, selector: '.dh' });
     sayPlace(key);
@@ -371,13 +377,13 @@ function endDrag(isKept: boolean) {
   }
 }
 function startDrag(event: PointerEvent) {
-  const handle = closest(event, '.dh');
-  const element = handle?.closest<HTMLElement>('.dc');
-  if (!handle || !element || event.button !== 0 || drag) {
+  const element = closest(event, '.dh')?.closest<HTMLElement>('.dc');
+  if (!element || event.button !== 0 || drag) {
     return;
   }
   drop(true);
-  handle.setPointerCapture(event.pointerId);
+  // only now: letting go of a card draws its handle again
+  element.querySelector('.dh')!.setPointerCapture(event.pointerId);
   const { clientX: x, clientY: y, pointerId } = event;
   drag = { key: element.dataset.dc!, element, pointerId, from: { x, y: y + scrollY }, at: { x, y } };
   element.classList.add('dragged');
@@ -388,8 +394,7 @@ function startDrag(event: PointerEvent) {
 
 function openAdd() {
   const cards = draftCards()!;
-  const isFull = keysShown(cards).length >= MAX_CARDS;
-  $('#da-l').innerHTML = isFull
+  $('#da-l').innerHTML = isFull(cards)
     ? `<p class="mute">${MAX_CARDS} cards is the most. Hide or remove one first.</p>`
     : offeredCards(cards)
         .map(
@@ -467,7 +472,9 @@ export function initEditDashboard() {
   });
   $('#de-off').addEventListener('click', (event) => {
     const key = closest(event, '[data-show]')?.dataset.show;
-    if (key) {
+    if (key && isFull(draftCards()!)) {
+      toast(`${MAX_CARDS} cards is the most. Hide or remove one first.`);
+    } else if (key) {
       const shown = changeCard(draftCards()!, key, ({ off: _, ...card }) => card);
       change(shown, { key, selector: '.dh' });
       say(`${nameByKey(key)} shown`);
@@ -500,18 +507,19 @@ export function initEditDashboard() {
   });
   dash.addEventListener('keydown', onKey);
   dash.addEventListener('pointerdown', startDrag);
-  dash.addEventListener('pointermove', (event) => {
+  // on the document: a redraw during a drag can take the handle, and the events it was getting, away
+  document.addEventListener('pointermove', (event) => {
     if (drag?.pointerId === event.pointerId) {
       drag.at = { x: event.clientX, y: event.clientY };
       followPointer();
     }
   });
-  dash.addEventListener('pointerup', (event) => {
+  document.addEventListener('pointerup', (event) => {
     if (drag?.pointerId === event.pointerId) {
       endDrag(true);
     }
   });
-  dash.addEventListener('pointercancel', () => endDrag(false));
+  document.addEventListener('pointercancel', () => endDrag(false));
 
   onLockScreen(() => {
     if (draftCards()) {

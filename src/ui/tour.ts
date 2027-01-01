@@ -40,7 +40,7 @@ const STEPS: Step[] = [
 ];
 /** Instead of the first step, for someone who took net worth off their dashboard. */
 const OWN_DASHBOARD: Step = {
-  target: '#dash > .dc:not([hidden])',
+  target: '#dash > .dc:not([hidden]),#de-go',
   title: 'Your dashboard',
   text: 'The cards you chose. They move on their own as you log things. Edit them at the end of this page.',
 };

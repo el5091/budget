@@ -132,13 +132,35 @@ def steps(t):
         tap('#da-l button', 30)
     check('20 is the most', [page.evaluate("document.querySelectorAll('#dash > .dc:not([hidden])').length"), '20 cards is the most' in t.text('#da-l')], [20, True])
     tap('#da-x')
+    tap('#de-off [data-show]')
+    check('also when showing a hidden one', [page.evaluate("document.querySelectorAll('#dash > .dc:not([hidden])').length"), '20 cards is the most' in t.text('#toast'), page.is_visible('[data-dc=attention]')], [20, True, True])
+    tap('#de-ok')
+
+    # all hidden
+    page.evaluate("document.querySelector('#lo-dr').click()")
+    page.wait_for_timeout(300)
+    tap('#de-go')
+    for key in ('numbers', 'flow', 'upcoming', 'buckets', 'latest'):
+        tap(f'[data-dc={key}] > .dce [data-e=options]', 50)
+        tap(f'[data-dc={key}] > .dce [data-e=hide]', 50)
+    tap('#de-ok')
+    page.evaluate("document.querySelector('#chk-tour').click()")
+    page.wait_for_timeout(300)
+    check('the tour still has a place to start', t.text('#tour-h'), 'Your dashboard')
+    tap('#tour-x')
+    page.evaluate("document.querySelector('#undo').click()")
+    page.wait_for_timeout(300)
+    t.view('overview')
+    tap('#de-go')
+    tap('#de-st')
+    tap('[data-start=debt]')
     tap('#de-ok')
 
     # nothing readable stays behind the lock
     tap('#lockb')
     check('locked: no card and no name is left', [page.locator('#dash > .mini').count(), [w for w in ('Checking', 'savings', 'Groceries', 'Goal', '9,260') if w in t.text('#dash')]], [0, []])
     t.unlock()
-    check('back after unlocking', page.locator('#dash > .mini').count() > 5)
+    check('back after unlocking', page.locator('#dash > .mini').count() > 2)
 
 
 with sync_playwright() as p:

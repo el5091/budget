@@ -71,6 +71,28 @@ def steps(t):
     page.keyboard.press('Enter')
     check('dropped', [order()[-2:], t.text('#de-s')], [['latest', 'buckets'], 'Buckets dropped, place 6 of 6'])
 
+    # picked up, then something else
+    page.focus(button('buckets', 'grab'))
+    page.keyboard.press('Enter')
+    page.focus(button('flow', 'grab'))
+    now = order()
+    page.keyboard.press('ArrowDown')
+    check('arrows only move what was picked up', order(), now)
+    page.keyboard.press('Enter')
+    check('enter on another picks that one up', [page.get_attribute(button(k, 'grab'), 'aria-pressed') for k in ('flow', 'buckets')], ['true', 'false'])
+    page.evaluate("document.querySelector('[data-dc=flow]').scrollIntoView({block:'center'})")
+    box = page.locator(button('flow', 'grab')).bounding_box()
+    page.mouse.move(box['x'] + 9, box['y'] + 9)
+    page.mouse.down()
+    check('the mouse takes over from the keyboard', [page.locator('.dragged').count(), page.locator('.picked').count()], [1, 0])
+    page.mouse.up()
+    check('let go in place', [order(), page.locator('.dragged').count()], [now, 0])
+
+    # away and back
+    t.view('me')
+    tap('#lo-de')
+    check('an unfinished draft is kept', order(), now)
+
     # mouse, on a screen tall enough to see both ends
     page.set_viewport_size({'width': 1280, 'height': 1600})
     drag('latest', 'numbers', (0.2, 0.5))
@@ -178,6 +200,15 @@ def steps(t):
     other.tap('#undo', 1500)
     check('undo brings back what was there', [order(), order(other.page)], [mine, mine])
     check('no errors there', other.errors, [])
+
+    # nothing changed here, but elsewhere
+    tap('#de-go')
+    other.tap('#de-go')
+    other.tap('[data-dc=latest] > .dce [data-e=up]')
+    other.tap('#de-ok', 1500)
+    tap('#de-ok', 1500)
+    check('done without a change leaves the newer layout alone', [order(), order(other.page) != mine], [order(other.page), True])
+    mine = order()
 
     # locking halfway
     tap('#de-go')

@@ -317,10 +317,14 @@ button.more {
 }
 @media (max-width: 359px) {
   .dcb {
-    gap: 4px;
+    flex-wrap: wrap;
   }
-  .dcb button {
-    width: 40px;
+  .dcb b {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .dcb .dh {
+    margin-right: auto;
   }
 }
 .dcn {
@@ -351,7 +355,7 @@ button.more {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 36px;
+  min-height: 44px;
   font-size: 15px;
   color: var(--ink);
 }

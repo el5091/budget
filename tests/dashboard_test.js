@@ -27,8 +27,12 @@ eq('impossible widths', d.repair([{ c: 'flow', w: 1 }, { c: 'numbers', w: 99 }, 
 const future = [{ c: 'moon', of: 'x', shine: 3 }, ...d.standardCards()];
 eq('a card from a newer version is kept but not shown', [d.repair(future)[0], keys(d.shownCards(d.repair(future)))], [{ c: 'moon', of: 'x', shine: 3 }, STANDARD]);
 eq('names from Object are not kinds', [d.kindOf({ c: 'constructor' }), d.kindOf({ c: '__proto__' })], [undefined, undefined]);
+eq('one of each standard card, whatever it says it is about', keys(d.repair([{ c: 'flow', of: 'x' }, { c: 'flow' }])).match(/flow\S*/g), ['flow']);
 eq('numbers to show', [d.partsShown({ c: 'numbers' }).length, d.partsShown({ c: 'numbers', show: ['safe', 'x'] }), d.partsShown({ c: 'numbers', show: [] }).length], [6, ['safe'], 6]);
 eq('never more than 20', d.shownCards(Array.from({ length: 50 }, (_, i) => ({ c: 'goal', of: String(i) }))).length, 20);
+
+const many = [...Array.from({ length: 24 }, (_, i) => ({ c: 'goal', of: String(i) })), { c: 'attention' }];
+eq('too many cards never push the warnings off', [d.shownCards(many).length, d.shownCards(many).at(-1).c, d.isFull(many), d.isFull(many.slice(6))], [20, 'attention', true, false]);
 
 // reading the record
 const read = (cards) => readRecord('cfg', { id: 'dash', cards })?.cards;

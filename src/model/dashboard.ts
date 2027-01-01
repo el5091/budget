@@ -74,6 +74,10 @@ const nearest = (width: unknown, { widths, w }: Kind) =>
 export function repair(saved: DashCard[]): DashCard[] {
   const seen = new Set<string>();
   const cards = saved
+    .map((card) => {
+      const { of: _, ...plain } = card;
+      return kindOf(card)?.isStandard ? plain : card; // there is only one of each
+    })
     .filter((card) => !seen.has(keyOf(card)) && seen.add(keyOf(card)))
     .map((card): DashCard => {
       const kind = kindOf(card);
@@ -98,15 +102,21 @@ export const savedCards = () => {
   return cards ? repair(cards) : standardCards();
 };
 export const isOnDash = (card: DashCard) => !!kindOf(card) && !card.off;
-/** The cards to show, in order. */
-export const shownCards = (cards: DashCard[]) => cards.filter(isOnDash).slice(0, MAX_CARDS);
+/** The cards to show, in order. When there are too many, warnings are not what gives way. */
+export function shownCards(cards: DashCard[]) {
+  const shown = cards.filter(isOnDash);
+  const canGo = shown.filter((card) => !kindOf(card)!.staysShown);
+  const spare = new Set(canGo.slice(MAX_CARDS - (shown.length - canGo.length)));
+  return shown.filter((card) => !spare.has(card));
+}
+export const isFull = (cards: DashCard[]) => cards.filter(isOnDash).length >= MAX_CARDS;
 
 const isSameList = (a: DashCard[], b: DashCard[]) => {
   const plain = ({ c, of, w, off, show }: DashCard) => [c, of, w, !!off, show && [...show].sort()];
   return JSON.stringify(a.map(plain)) === JSON.stringify(b.map(plain));
 };
 export const isStandard = (cards: DashCard[]) => isSameList(cards, standardCards());
-export const isChanged = (cards: DashCard[]) => !isSameList(cards, savedCards());
+export const isChanged = (cards: DashCard[], from = savedCards()) => !isSameList(cards, from);
 
 /* Changing a list. Each gives a new one. */
 
