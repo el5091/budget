@@ -1312,6 +1312,24 @@
         </div>
       </form>
     </dialog>
+    <dialog id="dv" aria-labelledby="dv-t">
+      <form class="dg" id="dv-f" autocomplete="off">
+        <h2 id="dv-t"></h2>
+        <label>Amount<input id="dv-m" data-num="2" inputmode="decimal" placeholder="0.00" /></label>
+        <label>Day it was paid<input type="date" id="dv-d" /></label>
+        <label id="dv-aw">Account<select id="dv-a"></select></label>
+        <label class="ck" id="dv-cw"
+          ><input type="checkbox" id="dv-c" checked /><span id="dv-ct"></span
+        ></label>
+        <p class="mute" id="dv-cn" style="font-size: 14px">
+          Untick it if it bought more shares, or if the balance already includes it.
+        </p>
+        <p class="err" role="alert" id="dv-e"></p>
+        <div class="row">
+          <button class="pri">Add dividend</button><button type="button" id="dv-x">Cancel</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="wl">
       <form class="dg" id="wl-f" autocomplete="off">
         <h2 id="wl-t"></h2>

@@ -124,11 +124,13 @@
   cursor: pointer;
   min-height: 32px;
 }
-#bi .ck:not([hidden]) {
+#bi .ck:not([hidden]),
+#dv .ck:not([hidden]) {
   display: flex;
   gap: 10px;
   align-items: start;
 }
-#bi .ck input {
+#bi .ck input,
+#dv .ck input {
   flex: none;
 }

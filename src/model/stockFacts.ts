@@ -3,7 +3,6 @@ import { addDays, shortDate, yearOf } from '../lib/dates.ts';
 import { money } from '../lib/format.ts';
 import { groupBy, roundShares, sumBy } from '../lib/numbers.ts';
 import { clock } from '../state/clock.ts';
-import { records } from '../state/records.ts';
 import { SP500_FUNDS, amountHeld, isCrypto, isFund, shownSymbol } from './assets.ts';
 import { holdingValue, previousPrice, quoteFor } from './holdings.ts';
 import { longTermFrom, lotsOf, undatedShares } from './lots.ts';
@@ -17,13 +16,6 @@ const dayWithYear = (day: IsoDate) =>
   yearOf(day) === yearOf(clock.today) ? shortDate(day) : `${shortDate(day)}, ${yearOf(day)}`;
 const listNames = (names: string[]) =>
   names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join('');
-
-/** Dividends of one stock, or of all; since a day if given. */
-export const dividends = (symbol?: string, since = '') =>
-  sumBy(
-    records.trade.filter((t) => t.k === 'div' && t.d >= since && (!symbol || t.sym === symbol)),
-    (t) => t.amt ?? 0,
-  );
 
 /** The next shares that will have been held for more than a year. */
 function nextLongTerm(owned: Holding[]) {
