@@ -732,6 +732,20 @@
                 </div>
                 <button id="me-tour">Show me around</button>
               </div>
+              <div class="set">
+                <div>
+                  <b>Guide</b>
+                  <p class="mute">How everything works, on one page.</p>
+                </div>
+                <button id="me-gd">Open guide</button>
+              </div>
+              <div class="set">
+                <div>
+                  <b>Something wrong?</b>
+                  <p class="mute">You see the whole report before it goes anywhere.</p>
+                </div>
+                <button id="me-rp">Report a problem</button>
+              </div>
               <p class="mute" id="me-legal" data-accounts>
                 <a href="privacy.html" target="_blank" rel="noopener">Privacy and terms</a>
               </p>
@@ -1311,6 +1325,31 @@
           <button class="pri">Split it</button><button type="button" id="sx-x">Cancel</button>
         </div>
       </form>
+    </dialog>
+    <dialog id="rp" aria-labelledby="rp-t">
+      <div class="dg">
+        <h2 id="rp-t">Report a problem</h2>
+        <label
+          >What went wrong?<textarea
+            id="rp-m"
+            maxlength="3000"
+            placeholder="What you did, what you expected, and what happened instead"
+          ></textarea>
+        </label>
+        <p class="mute" style="font-size: 14px">
+          Leave out names, amounts and passwords. Only this is added, nothing from your budget:
+        </p>
+        <p class="rpi" id="rp-i"></p>
+        <p class="mute" style="font-size: 14px">
+          Copy it and send it to the person who invited you, or post it on GitHub. That needs a GitHub
+          account, and everyone can read it there.
+        </p>
+        <p class="err" role="alert" id="rp-e"></p>
+        <div class="row">
+          <button class="pri" id="rp-cp">Copy</button><button id="rp-gh">Post on GitHub</button
+          ><button id="rp-x">Cancel</button>
+        </div>
+      </div>
     </dialog>
     <dialog id="dv" aria-labelledby="dv-t">
       <form class="dg" id="dv-f" autocomplete="off">

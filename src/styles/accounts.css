@@ -179,3 +179,11 @@ tr[data-ed] {
 tr[data-ed]:hover td {
   background: color-mix(in srgb, var(--soft) 60%, transparent);
 }
+.rpi {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--soft);
+  font-size: 13px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
