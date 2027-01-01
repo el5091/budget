@@ -32,6 +32,7 @@ import { initImportBank } from './ui/importBank.ts';
 import { initImportBroker } from './ui/importBroker.ts';
 import { drawInvestments, initInvestments } from './ui/investments.ts';
 import { initLockScreen } from './ui/lockScreen.ts';
+import { initLook } from './ui/look.ts';
 import { initFlowCard } from './ui/flowCard.ts';
 import { drawMoneyFlow } from './ui/moneyFlow.ts';
 import { initPasswordStrength } from './ui/passwordStrength.ts';
@@ -121,6 +122,7 @@ initActivity();
 initFlowCard();
 initSortWords();
 initSubcategorySettings();
+initLook();
 initClearData();
 initSampleData();
 

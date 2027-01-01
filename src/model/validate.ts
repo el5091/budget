@@ -44,6 +44,13 @@ const listOf = (read: (value: unknown) => unknown) => (value: unknown) =>
 const mapOf = (read: (value: unknown) => unknown) => (value: unknown) =>
   Object.fromEntries(Object.entries(object(value)).map(([key, item]) => [key, read(item)]));
 
+/** For how things look, where a strange value is better left out than a reason to hide the whole entry. */
+const textIfAny = (value: unknown) => (typeof value === 'string' ? value : undefined);
+const textsIfAny = (value: unknown) =>
+  isObject(value)
+    ? Object.fromEntries(Object.entries(value).filter(([, item]) => typeof item === 'string'))
+    : undefined;
+
 type Shape = Record<string, (value: unknown) => unknown>;
 /** Reads the listed fields and keeps the others as they are, in case a newer version added them. */
 function shape(fields: Shape) {
@@ -115,6 +122,10 @@ const READERS: Record<Collection, (value: unknown) => Fields> = {
     name: optionalText,
     by: optionalText,
     rule: optionalText,
+    theme: textIfAny,
+    start: textIfAny,
+    main: textIfAny,
+    colors: textsIfAny,
     needs: optionalNumber,
     wants: optionalNumber,
     savings: optionalNumber,

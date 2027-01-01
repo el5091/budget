@@ -112,7 +112,7 @@
   display: none;
 }
 .hint b {
-  color: var(--v);
+  color: var(--main);
 }
 .acts {
   display: flex;

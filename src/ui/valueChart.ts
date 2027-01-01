@@ -102,6 +102,6 @@ export function sparkline(values: number[]) {
   const points = values.map(
     (v, i) => `${(i / (values.length - 1)) * 80},${22 - ((v - low) / (high - low || 1)) * 20}`,
   );
-  const color = values.at(-1)! >= values[0]! ? 'var(--ok)' : 'var(--v)';
+  const color = values.at(-1)! >= values[0]! ? 'var(--ok)' : 'var(--bad)';
   return `<svg class="spk" viewBox="0 0 80 24" aria-hidden="true"><polyline points="${points.join(' ')}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
 }

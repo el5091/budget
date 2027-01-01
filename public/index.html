@@ -18,6 +18,7 @@
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <link rel="icon" type="image/png" href="icons/icon-192.png" />
     <title>Budget tracker</title>
+    <script src="look.js"></script>
     <link rel="stylesheet" href="app.css" />
   </head>
   <body>
@@ -48,8 +49,8 @@
         <a href="#/overview" data-go="overview"
           ><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" /></svg
-          ><span>Overview</span></a
-        >
+          ><span>Overview</span><i id="nv-at" hidden><span class="vh"></span></i
+        ></a>
         <a href="#/activity" data-go="activity"
           ><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" /></svg
@@ -611,6 +612,54 @@
                   <p class="mute">Signs your devices in. It does not open your budget.</p>
                 </div>
                 <button id="me-pw">Change password</button>
+              </div>
+            </div>
+            <div>
+              <h3>Look</h3>
+              <div class="set">
+                <div>
+                  <b>Light or dark</b>
+                  <p class="mute">Automatic follows each device.</p>
+                </div>
+                <div class="rng" id="lo-th" role="group" aria-label="Light or dark">
+                  <button data-th="" aria-pressed="true">Automatic</button
+                  ><button data-th="light" aria-pressed="false">Light</button
+                  ><button data-th="dark" aria-pressed="false">Dark</button>
+                </div>
+              </div>
+              <div class="set">
+                <div>
+                  <b>Open the app on</b>
+                  <p class="mute">A dot on Overview tells you when something there needs an answer.</p>
+                </div>
+                <select id="lo-st" aria-label="Open the app on"></select>
+              </div>
+              <div class="set sw">
+                <div>
+                  <b>Colors</b>
+                  <p class="mute">
+                    Tap one to change it everywhere. Warnings and debts always stay vermilion.
+                  </p>
+                </div>
+                <div class="lo" id="lo-b"></div>
+                <details id="lo-cd">
+                  <summary>Colors of categories</summary>
+                  <div class="lo" id="lo-c"></div>
+                </details>
+              </div>
+              <div class="set">
+                <div>
+                  <b>Easier to tell apart</b>
+                  <p class="mute">Bucket colors checked for people who see red and green alike.</p>
+                </div>
+                <button id="lo-cb">Use these</button>
+              </div>
+              <div class="set" id="lo-rw" hidden>
+                <div>
+                  <b>Standard colors</b>
+                  <p class="mute">Puts every color back to how it was.</p>
+                </div>
+                <button id="lo-r">Reset colors</button>
               </div>
             </div>
             <div>
@@ -1303,6 +1352,25 @@
           <button class="pri">Split it</button><button type="button" id="sx-x">Cancel</button>
         </div>
       </form>
+    </dialog>
+    <dialog id="lc" aria-labelledby="lc-t">
+      <div class="dg">
+        <h2 id="lc-t"></h2>
+        <div class="lcs" id="lc-l" role="group" aria-labelledby="lc-t"></div>
+        <details id="lc-o">
+          <summary>My own color</summary>
+          <form class="dg" id="lc-f" autocomplete="off">
+            <label>Color<input type="range" id="lc-h" min="0" max="359" /></label>
+            <label>Strength<input type="range" id="lc-s" min="0" max="100" /></label>
+            <label>Or a code<input id="lc-c" maxlength="7" placeholder="#3a7bd5" spellcheck="false" /></label>
+            <div class="lcp" id="lc-p" aria-hidden="true"><span>Light</span><span>Dark</span></div>
+            <p class="mute" id="lc-n" role="status"></p>
+            <p class="err" role="alert" id="lc-e"></p>
+            <button class="pri">Use this color</button>
+          </form>
+        </details>
+        <button type="button" id="lc-x">Close</button>
+      </div>
     </dialog>
     <dialog id="wl">
       <form class="dg" id="wl-f" autocomplete="off">

@@ -46,11 +46,18 @@
   --mute: light-dark(#686462, #a39a95);
   --line: light-dark(#e7e3e0, #2e2521);
   --soft: light-dark(#f4f2f0, #1d1613);
-  --v: #ff4a1c;
-  --vt: light-dark(#ffb39c, #9a3a22);
+  /* the app's own color: buttons, focus and the like. Chosen in My account (look.ts), with the text that reads on it */
+  --main: #ff4a1c;
+  --on-main: #fff;
+  --on-main-soft: #ffe1d8;
+  /* warnings and overspending, and what you owe. These never change with the look */
+  --bad: #ff4a1c;
+  --debt: #ff4a1c;
+  --cash: light-dark(#ffb39c, #9a3a22);
   --g: light-dark(#a9a6a4, #6f6660);
   /* one color per kind of money, the same in every chart */
   --needs: light-dark(#2f6fde, #6a9df5);
+  --wants: #ff4a1c;
   --savings: light-dark(#17936a, #43c08f);
   --invest: light-dark(#8450d6, #ab8af0);
   --net: light-dark(#0b8ea3, #3dbdcc);
@@ -126,7 +133,7 @@ p {
   color: var(--mute);
 }
 .neg {
-  color: var(--v);
+  color: var(--bad);
 }
 .band {
   padding-block: clamp(26px, 4vw, 56px);
@@ -167,8 +174,8 @@ button:hover {
   filter: brightness(0.96);
 }
 button.pri {
-  background: var(--v);
-  color: #fff;
+  background: var(--main);
+  color: var(--on-main);
 }
 button.x {
   min-height: 36px;
@@ -199,7 +206,7 @@ select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.5-4.5' fill='none' stroke='%23918782' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
 }
 input[aria-invalid] {
-  border-color: var(--v);
+  border-color: var(--bad);
 }
 input[list]::-webkit-calendar-picker-indicator {
   display: none !important;
@@ -290,7 +297,7 @@ input[type='checkbox']:checked::before {
 input:-webkit-autofill,
 input:-webkit-autofill:focus {
   -webkit-text-fill-color: var(--ink);
-  caret-color: var(--v);
+  caret-color: var(--main);
   box-shadow: inset 0 0 0 60px var(--bg);
 }
 #lock input:-webkit-autofill,
@@ -300,14 +307,14 @@ input:-webkit-autofill:focus {
 }
 input,
 textarea {
-  caret-color: var(--v);
+  caret-color: var(--main);
 }
 textarea {
   resize: none;
 }
 ::selection {
-  background: var(--v);
-  color: #fff;
+  background: var(--main);
+  color: var(--on-main);
 }
 * {
   scrollbar-width: thin;
@@ -340,11 +347,11 @@ textarea {
   font-size: 14px;
 }
 .fil input:focus-visible ~ .fb {
-  outline: 3px solid var(--v);
+  outline: 3px solid var(--main);
   outline-offset: 2px;
 }
 .ask {
-  border: 2px solid var(--v);
+  border: 2px solid var(--main);
   border-radius: 16px;
   padding: 20px;
   margin-bottom: 28px;
@@ -410,7 +417,7 @@ textarea {
   color: var(--mute);
 }
 #add .spr p.neg {
-  color: var(--v);
+  color: var(--bad);
 }
 .spp {
   display: grid;
@@ -522,7 +529,7 @@ textarea {
 #bad {
   margin-top: 20px !important;
   padding: 14px 16px;
-  border: 2px solid var(--v);
+  border: 2px solid var(--bad);
   border-radius: 12px;
   font-size: 15px;
 }
@@ -618,7 +625,7 @@ textarea {
   color: var(--mute);
 }
 .cg .now {
-  box-shadow: inset 0 0 0 2px var(--v);
+  box-shadow: inset 0 0 0 2px var(--main);
 }
 .cg .at,
 .cg button:hover {
@@ -747,7 +754,7 @@ textarea {
   outline-offset: -3px;
 }
 :focus-visible {
-  outline: 3px solid var(--v);
+  outline: 3px solid var(--main);
   outline-offset: 2px;
 }
 [hidden] {

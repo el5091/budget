@@ -414,7 +414,7 @@
   fill: var(--ok);
 }
 .stocks .sink {
-  fill: var(--v);
+  fill: var(--bad);
 }
 .stocks .cutline {
   stroke: var(--dkl);

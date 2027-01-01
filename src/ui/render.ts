@@ -21,6 +21,7 @@ import { drawDeviceUnlock } from './deviceUnlock.ts';
 import { drawGoals } from './goals.ts';
 import { drawInvestments } from './investments.ts';
 import { drawIous } from './iouList.ts';
+import { drawLook } from './look.ts';
 import { drawMoneyFlow } from './moneyFlow.ts';
 import { drawOverview, drawSummary } from './overview.ts';
 import { drawPaydayCard } from './paydayCard.ts';
@@ -52,6 +53,7 @@ export function render() {
     followNewDay();
   }
   const stats = viewedStats();
+  drawLook();
   drawUnreadableNotice();
   drawPeriod();
   drawSummary(stats);

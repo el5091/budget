@@ -25,8 +25,8 @@
   display: none;
 }
 .alloc.debt div {
-  background: repeating-linear-gradient(135deg, var(--v) 0 5px, transparent 5px 9px);
-  border: 1.5px solid var(--v);
+  background: repeating-linear-gradient(135deg, var(--debt) 0 5px, transparent 5px 9px);
+  border: 1.5px solid var(--debt);
   box-shadow: none;
 }
 .bcap {
@@ -117,7 +117,7 @@ dialog .row {
 }
 .dang {
   margin-left: auto;
-  color: var(--v);
+  color: var(--bad);
 }
 .edf {
   display: grid;
@@ -135,7 +135,7 @@ dialog .row {
 .edf .ck input {
   width: 22px;
   min-height: 22px;
-  accent-color: var(--v);
+  accent-color: var(--main);
 }
 .edf .full {
   grid-column: 1/-1;
@@ -162,7 +162,7 @@ dialog textarea {
   font-size: 16px;
 }
 dialog .err {
-  color: var(--v);
+  color: var(--bad);
   font-size: 14px;
 }
 dialog .err:empty {

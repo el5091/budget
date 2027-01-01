@@ -14,6 +14,7 @@ import { drawRecovery } from '../ui/recovery.ts';
 import { resumePassword } from '../ui/signIn.ts';
 import { showSyncStatus } from '../ui/syncStatus.ts';
 import { LAST_USER, WAS_SIGNED_OUT, endSession, isLeaving } from './account.ts';
+import { applyQuickLook, readLookCopy } from './look.ts';
 import { readRecoveryRecord } from './recovery.ts';
 import { onKeyRecordChange } from './vault.ts';
 
@@ -101,6 +102,7 @@ export function setUser(user: User) {
 export async function openAccount(user: User) {
   removeLocal(WAS_SIGNED_OUT);
   setUser(user);
+  applyQuickLook(readLookCopy(user.uid));
   showLockScreen('wait', 'Opening your budget…');
 
   const store = await openSyncStore(session.remote!, user.uid, showSyncStatus);

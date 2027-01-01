@@ -274,6 +274,16 @@ export interface PeriodSettings extends Saved {
   rule?: string;
 }
 
+/** How the app looks. What is missing is standard; a name this version does not know is kept and not used. */
+export interface LookSettings extends Saved {
+  theme?: string;
+  /** The tab the app opens on. */
+  start?: string;
+  /** Names from palette.ts, or a color of your own like #1a2b3c. */
+  main?: string;
+  colors?: Record<string, string>;
+}
+
 /** Your categories, once changed from the ones everyone starts with. */
 export interface Subcategories extends Saved {
   list: Subcategory[];
@@ -288,11 +298,12 @@ export interface Records {
   pay: Paycheck[];
   exp: Expense[];
   owed: Iou[];
-  /** Settings, told apart by id: targets, setup progress, check-in, budget period, sort words, categories, saved plans. */
+  /** Settings, told apart by id: targets, setup progress, check-in, budget period, look, sort words, categories, saved plans. */
   cfg: (
     | Saved
     | CheckIn
     | PeriodSettings
+    | LookSettings
     | YearReviewSeen
     | InvestSettings
     | Watchlist

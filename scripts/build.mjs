@@ -29,7 +29,7 @@ const fileFor = (entry) =>
 cpSync('node_modules/pdfjs-dist/LICENSE', `${OUT}/pdf-license.txt`);
 
 await build({
-  entryPoints: { app: 'src/main.ts' },
+  entryPoints: { app: 'src/main.ts', look: 'src/look.ts' },
   define: {
     PDF_READER: JSON.stringify(fileFor('src/pdf/reader.ts')),
     PDF_WORKER: JSON.stringify(fileFor('src/pdf/worker.ts')),

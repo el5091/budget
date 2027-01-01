@@ -19,7 +19,7 @@ export interface BucketInfo extends CategoryInfo {
 /** Every bucket, in display order. A new one goes here and in the Bucket type. */
 export const BUCKETS: BucketInfo[] = [
   { key: 'needs', name: 'Needs', color: 'var(--needs)', startPercent: 50 },
-  { key: 'wants', name: 'Wants', color: 'var(--v)', startPercent: 30 },
+  { key: 'wants', name: 'Wants', color: 'var(--wants)', startPercent: 30 },
   { key: 'savings', name: 'Savings', color: 'var(--savings)', startPercent: 10, accountType: 'savings' },
   { key: 'invest', name: 'Investments', color: 'var(--invest)', startPercent: 10, accountType: 'invest' },
 ];

@@ -15,7 +15,7 @@
   text-align: left;
   white-space: normal;
   background: var(--soft);
-  box-shadow: inset 4px 0 0 var(--v);
+  box-shadow: inset 4px 0 0 var(--bad);
 }
 #al-l button > span:first-child {
   overflow-wrap: anywhere;

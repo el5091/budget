@@ -1,7 +1,12 @@
 /* One tab at a time. The address (#/plan) remembers which, so Back works. */
+import { LAST_USER } from '../app/account.ts';
+import { readLookCopy } from '../app/look.ts';
+import { readLocalJson } from '../lib/deviceStorage.ts';
 import { $, $$ } from '../lib/dom.ts';
-import { drawInvestments } from './investments.ts';
+import { isStartPage } from '../model/look.ts';
 import { openStock } from '../state/screen.ts';
+import type { User } from '../sync/remote.ts';
+import { drawInvestments } from './investments.ts';
 import { drawStock } from './stockPage.ts';
 
 const HOME = 'overview';
@@ -50,9 +55,35 @@ export function showCurrentView() {
     drawStock();
   }
   scrollTo(0, 0);
+  viewListeners.forEach((listener) => listener());
 }
 
+/** Where the app opens, unless the address already says. It replaces the address, so Back does not end up there. */
+function startAt(view: string | undefined) {
+  if (isStartPage(view) && view !== HOME) {
+    history.replaceState(null, '', `#/${view}`);
+    return true;
+  }
+  return false;
+}
+const isAnywhere = () => location.hash.length < 2;
+/** On a new device the choice is only known once the budget is open. Too late after the first tap. */
+let waitsForStart = false;
+export function startPageKnown(view: string | undefined) {
+  if (waitsForStart && isAnywhere() && !document.querySelector('dialog[open]') && startAt(view)) {
+    showCurrentView();
+  }
+  waitsForStart = false;
+}
+
+const viewListeners: (() => void)[] = [];
+/** Runs after another tab was opened. */
+export const onViewChange = (listener: () => void) => viewListeners.push(listener);
+
 export function initRouter() {
+  if (isAnywhere()) {
+    waitsForStart = !startAt(readLookCopy(readLocalJson<User>(LAST_USER)?.uid).start);
+  }
   addEventListener('hashchange', showCurrentView);
   for (const button of $$('.parts button')) {
     button.addEventListener('click', () => showPart(button.dataset.s!));

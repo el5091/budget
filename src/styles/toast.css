@@ -31,7 +31,7 @@
   }
 }
 #toast button {
-  background: var(--v);
-  color: #fff;
+  background: var(--main);
+  color: var(--on-main);
   min-height: 36px;
 }

@@ -5,6 +5,8 @@
 import { addDays } from '../lib/dates.ts';
 import { groupBy, roundCents, sumBy } from '../lib/numbers.ts';
 import { records } from '../state/records.ts';
+import { chosenColor } from './look.ts';
+import { cssOf, toneOf } from './palette.ts';
 import { periodOf, periodsPerMonth, within } from './period.ts';
 import type { Period } from './period.ts';
 import { ownShare } from './sharedCosts.ts';
@@ -35,6 +37,9 @@ const STARTING: { name: string; key: string; home: SplitBucket }[] = [
   { name: 'Travel', key: 'travel', home: 'wants' },
   { name: 'Gifts', key: 'gifts', home: 'wants' },
 ];
+export const isBuiltInCategory = ({ key }: Subcategory) => STARTING.some((s) => s.key === key);
+/** What a built-in one is called now, whether or not it is still in your list. */
+export const builtInCategory = (key: string) => everyOne().find((s) => s.key === key);
 export const homeOf = (key: string) => STARTING.find((s) => s.key === key)?.home;
 const startingIn = (bucket: SplitBucket): Subcategory[] =>
   STARTING.filter((s) => s.home === bucket).map(({ name, key }) => ({ name, key }));
@@ -88,12 +93,17 @@ const COLORS_TO_SHARE = [
 /** Its color in a chart: by its place in the list and not by size, so that it is the same every month. */
 export function categoryColor(name: string) {
   const list = everyOne();
-  const isBuiltIn = (s: Subcategory) => STARTING.some(({ key }) => key === s.key);
   const found = findNamed(list, name);
-  const own = list.filter((s) => !isBuiltIn(s));
+  const own = list.filter((s) => !isBuiltInCategory(s));
   const place = found ? Math.max(0, own.indexOf(found)) : own.length;
-  const key = found && isBuiltIn(found) ? found.key : COLORS_TO_SHARE[place % COLORS_TO_SHARE.length];
-  return `var(--cat-${key})`;
+  const isOwn = !found || !isBuiltInCategory(found);
+  const key = isOwn ? COLORS_TO_SHARE[place % COLORS_TO_SHARE.length]! : found.key!;
+  const names = found && isOwn ? [found.name, ...(found.was ?? [])] : [];
+  const chosen =
+    names.map((own) => chosenColor(`own:${own}`)).find((color) => color !== undefined) ??
+    chosenColor(`cat:${key}`);
+  const tone = toneOf(chosen);
+  return tone ? cssOf(tone) : `var(--cat-${key})`;
 }
 
 /** A category to spread into an expense, left out when there is none. */

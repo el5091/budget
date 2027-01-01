@@ -27,7 +27,7 @@ body.locked {
 #lock .rule {
   height: 6px;
   width: 64px;
-  background: var(--v);
+  background: var(--main);
   border-radius: 3px;
 }
 #lock p {
@@ -89,7 +89,7 @@ body.locked {
   background: color-mix(in srgb, currentColor 18%, transparent);
 }
 .st[data-l='1'] i:first-child {
-  background: var(--v);
+  background: var(--bad);
 }
 .st[data-l='2'] i:nth-child(-n + 2),
 .st[data-l='3'] i:nth-child(-n + 3),
@@ -131,7 +131,7 @@ body.locked {
 #lock .ck input {
   width: 22px;
   min-height: 22px;
-  accent-color: var(--v);
+  accent-color: var(--main);
 }
 #lock #lk-err,
 #lock .lkerr {
