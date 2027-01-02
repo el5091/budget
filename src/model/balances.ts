@@ -7,19 +7,17 @@ import { isBucket, perBucket } from './buckets.ts';
 import { marketChange } from './holdings.ts';
 import { isExtra, isPlanned } from './moneyIn.ts';
 import { newestFirst } from './order.ts';
-import { amountPaidTo, paidAccountIds } from './paychecks.ts';
+import { amountPaidTo } from './paychecks.ts';
 import { monthPeriod, periodOf, viewedPeriod, within } from './period.ts';
 import type { Period } from './period.ts';
 import { budgetExpenses } from './setAside.ts';
 import { ownShare } from './sharedCosts.ts';
-import type { Account, Bucket, IsoDate, IsoMonth, Paycheck, PaycheckTemplate } from './types.ts';
+import type { Account, Bucket, IsoDate, IsoMonth, Paycheck } from './types.ts';
 
 export const findAccount = (id: string | undefined) => records.acct.find((a) => a.id === id);
 export const accountName = (id: string | undefined) => findAccount(id)?.name ?? '';
 export const assetAccounts = () => records.acct.filter((a) => !isLiability(a));
 export const liabilityAccounts = () => records.acct.filter(isLiability);
-export const paycheckAccountNames = (paycheck: PaycheckTemplate) =>
-  paidAccountIds(paycheck).map(accountName).filter(Boolean).join(' + ');
 
 export const isRefund = (expense: { amt: number }) => expense.amt < 0;
 

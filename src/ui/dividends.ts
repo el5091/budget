@@ -1,6 +1,6 @@
 /* Dividends on a stock's page, and the window that adds one by hand. */
 import { shortDate, yearOf } from '../lib/dates.ts';
-import { $, $dialog, $input, $select, closest, esc, setHtml } from '../lib/dom.ts';
+import { $, $dialog, $input, $select, accountOptions, closest, esc, setHtml } from '../lib/dom.ts';
 import { clearInputs, numberOf, onSubmit } from '../lib/forms.ts';
 import { money } from '../lib/format.ts';
 import { newId, roundCents, sumBy } from '../lib/numbers.ts';
@@ -58,11 +58,7 @@ function open() {
   $('#dv-e').textContent = '';
   clearInputs('#dv-m');
   $input('#dv-d').value = clock.today;
-  setHtml(
-    $('#dv-a'),
-    [...accounts].map((a) => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('') ||
-      '<option value="">Not tracked</option>',
-  );
+  setHtml($('#dv-a'), accountOptions([...accounts]) || '<option value="">Not tracked</option>');
   $('#dv-aw').hidden = accounts.size < 2;
   $input('#dv-c').checked = true;
   drawCash();

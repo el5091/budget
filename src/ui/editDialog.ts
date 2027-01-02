@@ -3,7 +3,17 @@
 import { saveQuotes, typedQuote } from '../app/prices.ts';
 import { bucketFor, guessSubcategory } from '../app/sortWords.ts';
 import { addDays, dayOf, shortDate } from '../lib/dates.ts';
-import { $, $button, $dialog, $input, $select, accountOptions, confirmTwice, esc } from '../lib/dom.ts';
+import {
+  $,
+  $button,
+  $dialog,
+  $input,
+  $select,
+  accountOptions,
+  confirmTwice,
+  esc,
+  setHtml,
+} from '../lib/dom.ts';
 import { numberOf } from '../lib/forms.ts';
 import { formatShares, money } from '../lib/format.ts';
 import { PRECISE_DIGITS, numberBox, settleAll } from '../lib/numberBox.ts';
@@ -52,6 +62,7 @@ import { clock } from '../state/clock.ts';
 import { deleteRecord, findRecord, records, saveRecord, saveRecords } from '../state/records.ts';
 import type { Entry } from '../state/records.ts';
 import { deleteWithUndo } from './entryRow.ts';
+import { pickIcon, pickerFace } from './iconPicker.ts';
 import { onLockScreen } from './lockScreen.ts';
 import { PeopleSplit } from './peopleSplit.ts';
 import { SplitEditor } from './splitEditor.ts';
@@ -71,6 +82,7 @@ type Control =
   | 'account'
   | 'asset' // an account that is not a debt
   | 'accountType'
+  | 'icon'
   | 'frequency'
   | 'split'
   | 'people';
@@ -102,6 +114,7 @@ const FIELDS = {
   paidDate: { label: 'Paid back on', control: 'date' },
   name: { label: 'Name', control: 'text', wide: true },
   type: { label: 'Type', control: 'accountType' },
+  icon: { label: 'Icon', control: 'icon' },
   bal: { label: 'Balance right now', control: 'money' },
   freq: { label: 'Repeats', control: 'frequency' },
   next: { label: 'Next date', control: 'date' },
@@ -305,7 +318,7 @@ const iou: Editor<Iou> = {
 
 const account: Editor<Account> = {
   title: () => 'Edit account',
-  fields: ['name', 'type', 'bal'],
+  fields: ['name', 'type', 'bal', 'icon'],
   values: (a) => ({ ...a, type: detailedType(a), bal: roundCents(balanceToday(a)) }),
   note(a) {
     const withAhead = roundCents(balanceOf(a));
@@ -327,10 +340,23 @@ const account: Editor<Account> = {
     };
     type.addEventListener('change', update);
     update();
+    const face = $button(idOf('icon'));
+    face.addEventListener('click', () =>
+      pickIcon(text('name'), face.value, (icon) => {
+        face.value = icon;
+        setHtml(face, pickerFace(icon));
+      }),
+    );
   },
   read(old) {
-    const { plan: _plan, ...rest } = old;
-    const changed = { ...rest, name: text('name') || old.name, ...readDetailedType(text('type')) };
+    const { plan: _plan, icon: _icon, ...rest } = old;
+    const icon = text('icon');
+    const changed = {
+      ...rest,
+      ...(icon ? { icon } : {}),
+      name: text('name') || old.name,
+      ...readDetailedType(text('type')),
+    };
     // the opening balance that makes today's balance come out as typed
     return { ...changed, open: roundCents(amount('bal') - balanceToday({ ...changed, open: 0 })) };
   },
@@ -524,6 +550,8 @@ function controlHtml(id: string, control: Control, value: string) {
       return `<input id="${id}" type="date" value="${esc(value)}" data-optional>`;
     case 'accountType':
       return select(detailedTypeOptions(value));
+    case 'icon':
+      return `<button type="button" class="icb" id="${id}" value="${esc(value)}" aria-label="Choose an icon">${pickerFace(value)}</button>`;
     case 'frequency':
       return select(frequencyOptions(value));
     case 'money':

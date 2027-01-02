@@ -5,6 +5,9 @@
 import { addDays } from '../lib/dates.ts';
 import { groupBy, roundCents, sumBy } from '../lib/numbers.ts';
 import { records } from '../state/records.ts';
+import { suggestedCategoryIcon } from './icons.ts';
+import { chosenColor } from './look.ts';
+import { cssOf, toneOf } from './palette.ts';
 import { periodOf, periodsPerMonth, within } from './period.ts';
 import type { Period } from './period.ts';
 import { ownShare } from './sharedCosts.ts';
@@ -35,6 +38,9 @@ const STARTING: { name: string; key: string; home: SplitBucket }[] = [
   { name: 'Travel', key: 'travel', home: 'wants' },
   { name: 'Gifts', key: 'gifts', home: 'wants' },
 ];
+export const isBuiltInCategory = ({ key }: Subcategory) => STARTING.some((s) => s.key === key);
+/** What a built-in one is called now, whether or not it is still in your list. */
+export const builtInCategory = (key: string) => everyOne().find((s) => s.key === key);
 export const homeOf = (key: string) => STARTING.find((s) => s.key === key)?.home;
 const startingIn = (bucket: SplitBucket): Subcategory[] =>
   STARTING.filter((s) => s.home === bucket).map(({ name, key }) => ({ name, key }));
@@ -79,6 +85,21 @@ const findNamed = (list: Subcategory[], name: string) =>
 /** What an entry's category is called today; empty when it has none. */
 export const subcategoryName = ({ sub }: { sub?: string }) =>
   sub ? (findNamed(everyOne(), sub)?.name ?? sub) : '';
+export const categoryIcon = (name: string) => (name ? findNamed(everyOne(), name)?.icon : undefined);
+
+/** How settings point at a category: the app's own by their key, yours by name. */
+export const categoryRef = (category: Subcategory): `cat:${string}` | `own:${string}` =>
+  isBuiltInCategory(category) ? `cat:${category.key!}` : `own:${category.name}`;
+/** The category meant, whatever it is called by now; nothing once it is removed. */
+export function categoryByRef(ref: string) {
+  const name = ref.slice(4);
+  return ref.startsWith('cat:')
+    ? subcategories().find((s) => s.key === name && isBuiltInCategory(s))
+    : findNamed(
+        subcategories().filter((s) => !isBuiltInCategory(s)),
+        name,
+      );
+}
 
 /** Which built-in colors your own categories take, starting with the ones least often in a chart. */
 const COLORS_TO_SHARE = [
@@ -88,12 +109,17 @@ const COLORS_TO_SHARE = [
 /** Its color in a chart: by its place in the list and not by size, so that it is the same every month. */
 export function categoryColor(name: string) {
   const list = everyOne();
-  const isBuiltIn = (s: Subcategory) => STARTING.some(({ key }) => key === s.key);
   const found = findNamed(list, name);
-  const own = list.filter((s) => !isBuiltIn(s));
+  const own = list.filter((s) => !isBuiltInCategory(s));
   const place = found ? Math.max(0, own.indexOf(found)) : own.length;
-  const key = found && isBuiltIn(found) ? found.key : COLORS_TO_SHARE[place % COLORS_TO_SHARE.length];
-  return `var(--cat-${key})`;
+  const isOwn = !found || !isBuiltInCategory(found);
+  const key = isOwn ? COLORS_TO_SHARE[place % COLORS_TO_SHARE.length]! : found.key!;
+  const names = found && isOwn ? [found.name, ...(found.was ?? [])] : [];
+  const chosen =
+    names.map((own) => chosenColor(`own:${own}`)).find((color) => color !== undefined) ??
+    chosenColor(`cat:${key}`);
+  const tone = toneOf(chosen);
+  return tone ? cssOf(tone) : `var(--cat-${key})`;
 }
 
 /** A category to spread into an expense, left out when there is none. */
@@ -164,8 +190,11 @@ export function removeCategory(name: string): ListChange {
   const list = everyOne().map((s): Subcategory => (s.name === name ? { ...s, gone: true } : s));
   return { list: withList(list), done: `${name} removed. Past expenses keep it` };
 }
-/** Ties a category to a bucket or an account, or with '' unties it. Past expenses stay as they are. */
-export function tieCategory(name: string, tie: { only: SplitBucket | '' } | { from: string }): ListChange {
+/** Ties a category to a bucket or an account or gives it an icon, or with '' undoes that. Past expenses stay as they are. */
+export function tieCategory(
+  name: string,
+  tie: { only: SplitBucket | '' } | { from: string } | { icon: string },
+): ListChange {
   const change = Object.fromEntries(Object.entries(tie).map(([key, value]) => [key, value || undefined]));
   return { list: withList(everyOne().map((s) => (s.name === name ? { ...s, ...change } : s))) };
 }
@@ -184,12 +213,30 @@ export function renameCategory(from: string, to: string): ListChange {
   const isMerge = !!twin && !twin.gone;
   const kept = isMerge ? twin : old;
   const name = isMerge ? twin.name : to;
+  const icon = kept.icon ?? old.icon;
   const was = [...new Set([...(twin?.was ?? []), ...(old.was ?? []), old.name])].filter((n) => n !== name);
   const next = list
     .filter((s) => s === kept || (s !== old && s !== twin))
-    .map((s) => (s === kept ? { ...s, name, was } : s));
+    .map((s) => (s === kept ? { ...s, name, was, ...(icon ? { icon } : {}) } : s));
   return {
     list: withList(next),
     done: isMerge ? `${from} merged into ${name}` : `Renamed to ${name}`,
   };
+}
+
+export const hasCategoryIcons = () => subcategories().some((s) => s.icon);
+/** Gives the app's own categories their icon where they have none; nothing when all have one. */
+export function suggestIcons(): Subcategories | undefined {
+  const open = (s: Subcategory) => (s.icon || s.gone ? undefined : suggestedCategoryIcon(s.key));
+  return everyOne().some(open)
+    ? withList(
+        everyOne().map((s) => {
+          const icon = open(s);
+          return icon ? { ...s, icon } : s;
+        }),
+      )
+    : undefined;
+}
+export function withoutIcons(): Subcategories | undefined {
+  return everyOne().some((s) => s.icon) ? withList(everyOne().map(({ icon: _icon, ...s }) => s)) : undefined;
 }

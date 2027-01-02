@@ -7,6 +7,7 @@ import type { Alert } from '../model/alerts.ts';
 import { categoryInfo } from '../model/buckets.ts';
 import { isCurrentViewed, periodWord } from '../model/period.ts';
 import { goTo, showPart } from './router.ts';
+import { showUpcoming } from './upcoming.ts';
 
 export function alertText(alert: Alert) {
   const about = alert.isGuess ? 'about ' : '';
@@ -42,7 +43,7 @@ export function initAlerts() {
   $('#al-l').addEventListener('click', (event) => {
     const button = closest(event, '[data-al]');
     if (button?.dataset.al === 'short') {
-      $('#up').scrollIntoView({ block: 'start' });
+      showUpcoming();
     } else if (button) {
       showPart('month');
       goTo('plan');

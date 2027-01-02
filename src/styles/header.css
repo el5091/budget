@@ -119,7 +119,7 @@
   background: var(--ok);
 }
 #sync.err i {
-  background: var(--v);
+  background: var(--bad);
 }
 #meb {
   flex: none;
@@ -222,8 +222,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  background: var(--v);
-  color: #fff;
+  background: var(--main);
+  color: var(--on-main);
 }
 @media (max-width: 760px) {
   #nv {

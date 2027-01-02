@@ -24,7 +24,7 @@ QUOTE = {'p': 191.25, 'pc': 189.5, 't': 1798600000}
 # Every kind of entry, with every field the app can save and the awkward values they can hold.
 EVERYTHING = {
     'acct': [
-        {'id': 'chk', 'name': 'Checking 🏦', 'type': 'checking', 'open': 2400.55, 'keep': 500},
+        {'id': 'chk', 'name': 'Checking 🏦', 'type': 'checking', 'open': 2400.55, 'keep': 500, 'icon': '🏦'},
         {'id': 'sav', 'name': 'Savings', 'type': 'savings', 'open': 8200},
         {'id': 'inv', 'name': 'Brokerage', 'type': 'invest', 'open': 14500, 'plan': 'roth'},
         {'id': 'cash', 'name': 'Кошелёк', 'type': 'cash', 'open': 0},
@@ -39,6 +39,7 @@ EVERYTHING = {
         {'id': 'p4', 'date': '2026-12-21', 'src': 'Gift', 'gross': 100, 'tax': 0, 'net': 100, 'to': 'cash', 'extra': 'plan', 'plan': PLAN},
         {'id': 'rp-20261201', 'date': '2026-12-01', **CHECK, 'rec': 'rp'},
         {'id': 'p6', 'date': '2027-01-15', **CHECK},
+        {'id': 'dvt3', 'date': '2026-11-13', 'src': 'AAPL dividend', 'gross': 2.75, 'tax': 0, 'net': 2.75, 'to': 'inv', 'extra': 'kept'},
     ],
     'exp': [
         {'id': 'e1', 'date': '2026-12-04', 'desc': 'Groceries', 'amt': 164.2, 'cat': 'needs', 'sub': 'Groceries', 'from': 'card', 'to': ''},
@@ -55,20 +56,23 @@ EVERYTHING = {
     'owed': [
         {'id': 'o1', 'who': 'Marcus', 'amt': 60, 'date': '2026-10-05', 'note': 'Line one\nline two', 'paid': False},
         {'id': 'o2', 'who': 'Sam', 'amt': 200, 'date': '2026-11-02', 'note': '', 'paid': True, 'paidDate': '2026-11-18', 'to': 'chk'},
+        {'id': 're-20261203_1', 'who': 'Jess', 'amt': 7.74, 'date': '2026-12-03', 'note': 'Netflix', 'paid': False, 'exp': 're-20261203'},
         {'id': 'o3', 'who': 'No date', 'amt': 5, 'date': '', 'note': '', 'paid': False},
     ],
     'cfg': [
-        {'id': 'period', 'by': 'pay', 'rule': 'any'},
+        {'id': 'period', 'by': 'pay', 'rule': 'any', 'every': 'biweekly'},
         {'id': 'targets', 'needs': 45, 'wants': 25, 'savings': 20, 'invest': 10, 'm_needs': 'pct', 'm_wants': 'pct', 'm_savings': 'pct', 'm_invest': 'pct', 'was': {'pct': PLAN, 'amt': PLAN}},
         {'id': 'words', 'words': {'needs': ['costco', 'h mart'], 'wants': ['steam']}},
         {'id': 'categories', 'list': [
             {'name': 'Groceries', 'key': 'groceries', 'only': 'wants', 'from': 'card'},
             {'name': 'Fun money', 'key': 'fun', 'was': ['Entertainment', 'Fun']},
             {'name': 'Travel', 'key': 'travel', 'gone': True},
-            {'name': 'Shopping', 'key': 'shopping'},
-            {'name': 'Pets 🐈'},
+            {'name': 'Shopping', 'key': 'shopping', 'icon': '🛍️'},
+            {'name': 'Pets 🐈', 'icon': '👨‍👩‍👧‍👦'},
         ]},
         {'id': 'cats', 'cats': {'wants': [{'name': 'From before'}]}},
+        {'id': 'look', 'theme': 'dark', 'start': 'plan', 'main': 'teal', 'colors': {'needs': 'green', 'savings': 'blue', 'cat:groceries': '#a1b2c3', 'own:Pets 🐈': 'rose', 'later': 'x'}},
+        {'id': 'dash', 'cards': [{'c': 'numbers', 'w': 6, 'show': ['safe', 'worth']}, {'c': 'goal', 'of': 'g1', 'w': 2}, {'c': 'account', 'of': 'chk'}, {'c': 'category', 'of': 'own:Pets 🐈', 'w': 3}, {'c': 'latest', 'off': True}, {'c': 'from-a-newer-app', 'shape': 'round'}, {'c': 'attention', 'w': 6}]},
         {'id': 'checkin', 'done': '2026-12-27'},
         {'id': 'year', 'seen': '2025'},
         {'id': 'invest', 'sort': 'gain', 'up': True},
@@ -99,6 +103,7 @@ EVERYTHING = {
     'trade': [
         {'id': 't1', 'acct': 'inv', 'sym': 'AAPL', 'd': '2026-06-01', 'k': 'buy', 'sh': 1.5, 'amt': 300, 'key': 'a|b'},
         {'id': 't2', 'acct': 'inv', 'sym': 'AAPL', 'd': '2026-08-14', 'k': 'div', 'sh': 0, 'amt': 2.6, 'key': 'c'},
+        {'id': 't3', 'acct': 'inv', 'sym': 'AAPL', 'd': '2026-11-13', 'k': 'div', 'sh': 0, 'amt': 2.75, 'key': 'hand'},
     ],
     'goal': [
         {'id': 'g1', 'name': 'Emergency fund', 'amt': 10000, 'acct': 'sav', 'rank': 1, 'by': '2027-06-01'},

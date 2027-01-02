@@ -1,15 +1,15 @@
 #owed {
-  background: var(--v);
-  color: #fff;
+  background: var(--main);
+  color: var(--on-main);
 }
 #owed .mute {
-  color: #ffe1d8;
+  color: var(--on-main-soft);
 }
 #owed td {
-  border-color: #ffffff40;
+  border-color: color-mix(in srgb, var(--on-main) 25%, transparent);
 }
 #owed th {
-  color: #ffe1d8;
+  color: var(--on-main-soft);
 }
 #owed button {
   background: #fff;
@@ -19,7 +19,7 @@
 }
 #owed button.x {
   background: none;
-  color: #fff;
+  color: var(--on-main);
 }
 .ow {
   display: grid;
@@ -40,10 +40,10 @@ tr.paid td {
   opacity: 0.6;
 }
 #owed .lst .m {
-  color: #ffe1d8;
+  color: var(--on-main-soft);
 }
 #owed .lst tr {
-  border-color: #ffffff40;
+  border-color: color-mix(in srgb, var(--on-main) 25%, transparent);
 }
 #owed select {
   min-height: 36px;

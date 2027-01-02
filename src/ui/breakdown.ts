@@ -10,14 +10,14 @@ import type { Slice, SplitBucket } from '../model/subcategories.ts';
 import type { Expense } from '../model/types.ts';
 import { records, saveRecords } from '../state/records.ts';
 import { showExpenses } from './activity.ts';
+import { categoryLabel } from './icons.ts';
 import { toast } from './toast.ts';
 
 function sliceHtml(bucket: SplitBucket, slice: Slice, longest: number) {
   const { name, amount, usual } = slice;
   const compare =
     usual === null ? '' : usual >= 0.5 ? `usually ${moneyWhole(usual)}` : `new this ${periodWord()}`;
-  const label = name || 'No category';
-  return `<button type="button" class="bds" data-sl="${bucket}" data-name="${esc(name)}"><span class="slt"><span>${esc(label)}${compare ? `<small>${compare}</small>` : ''}</span><b class="num">${moneyWhole(amount)}</b></span><span class="trk"><span class="f" style="width:${(Math.max(0, amount) / longest) * 100}%;background:${name ? categoryColor(name) : 'var(--g)'}"></span></span></button>`;
+  return `<button type="button" class="bds" data-sl="${bucket}" data-name="${esc(name)}"><span class="slt"><span>${name ? categoryLabel(name) : 'No category'}${compare ? `<small>${compare}</small>` : ''}</span><b class="num">${moneyWhole(amount)}</b></span><span class="trk"><span class="f" style="width:${(Math.max(0, amount) / longest) * 100}%;background:${name ? categoryColor(name) : 'var(--g)'}"></span></span></button>`;
 }
 function bucketHtml(bucket: SplitBucket) {
   const slices = viewedBreakdown(bucket);

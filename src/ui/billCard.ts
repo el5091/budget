@@ -122,7 +122,8 @@ async function answer(
   }
   await saved;
   if (isTyping) {
-    ($('#blc').hidden ? $('#sts') : $('#blc h2')).focus();
+    const next = $('#blc').hidden ? $('#sts') : $('#blc h2');
+    (next.getClientRects().length ? next : $('#de-go')).focus();
   }
   toast(message, () => {
     if (bill) {

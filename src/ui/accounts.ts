@@ -15,6 +15,7 @@ import { sharesValue } from '../model/holdings.ts';
 import type { Account } from '../model/types.ts';
 import { isByPay, isCurrentViewed, viewedPeriod, within } from '../model/period.ts';
 import { clock } from '../state/clock.ts';
+import { accountLabel } from './icons.ts';
 import { viewedName } from './period.ts';
 import { records } from '../state/records.ts';
 
@@ -70,7 +71,7 @@ function drawBars(accounts: AccountWithBalance[]) {
 }
 
 /** What moved in the budget on screen. Money that helps is green: coming in, or paying off a debt. */
-function monthHtml(account: Account) {
+export function monthHtml(account: Account) {
   const { in: received, out, back } = accountFlow(account.id, within(viewedPeriod()));
   const owed = isLiability(account);
   const moves = [
@@ -82,13 +83,13 @@ function monthHtml(account: Account) {
   return `<div class="cm"><span>${isByPay() || isCurrentViewed() ? viewedName() : monthName(clock.viewed)}</span><span>${moves.join('') || 'No change'}</span></div>`;
 }
 function cardHtml(account: AccountWithBalance) {
-  const { id, type, name, balance } = account;
+  const { id, type, balance } = account;
   const owed = isLiability(account);
   const isBad = owed ? balance > 0 : balance < 0;
   const shares = sharesValue(id);
   return `<div class="card">
     <div class="row"><span class="chip">${accountSwatch(type)}${planName(account) || accountType(type).name}</span><button data-ed="acct:${esc(id)}">Edit</button></div>
-    <b>${esc(name)}</b>${owed ? '<span class="mute" style="font-size:13px;margin-bottom:-6px">Owed</span>' : ''}
+    <b>${accountLabel(account)}</b>${owed ? '<span class="mute" style="font-size:13px;margin-bottom:-6px">Owed</span>' : ''}
     <p class="num${isBad ? ' neg' : ''}">${money(balance)}</p>
     ${shares > 0 ? `<p class="mute" style="font-size:14px">Shares ${moneyWhole(shares)} · Cash ${moneyWhole(balance - shares)}</p>` : ''}
     ${monthHtml(account)}

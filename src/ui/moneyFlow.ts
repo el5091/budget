@@ -3,7 +3,7 @@
 import { $, esc, setHtml } from '../lib/dom.ts';
 import { moneyWhole } from '../lib/format.ts';
 import { splitForFlow } from '../model/flowSplit.ts';
-import { SPLIT_BUCKETS, categoryColor } from '../model/subcategories.ts';
+import { SPLIT_BUCKETS, categoryColor, categoryIcon } from '../model/subcategories.ts';
 import type { SplitBucket } from '../model/subcategories.ts';
 import { viewedBreakdown } from '../model/setAside.ts';
 import { periodWord } from '../model/period.ts';
@@ -27,6 +27,7 @@ interface FlowNode extends FlowSubject {
   /** What it says, if that is not its size. */
   amount?: number;
   name: string;
+  icon?: string;
   fill: string;
   linkFill?: string;
   outline?: boolean;
@@ -77,6 +78,7 @@ function categoryNodes(spent: number, isNarrow: boolean) {
       value: part.share,
       amount: part.amount,
       name: part.name,
+      icon: part.others ? undefined : categoryIcon(part.name),
       fill: part.others ? 'var(--g)' : categoryColor(part.name),
       category: { bucket, part },
     }));
@@ -220,6 +222,7 @@ export function drawMoneyFlow() {
         : [...placed.values()].map((node) => ({
             id: node.id,
             name: node.name,
+            icon: node.icon,
             amount: shownAmount(node),
             x: node.x,
             top: Math.min(node.y, middleOf(node) - LABEL_HALF),
@@ -294,10 +297,17 @@ function label(node: Placed) {
   const middle = node.y + node.height / 2;
   const value = moneyWhole(shownAmount(node));
   if (node.column === 3) {
-    return `<text data-part="${node.id}" x="${x}" y="${middle + 5}" class="sk-n">${nameText(node.name, 18)}<tspan dx="7" class="sk-v">${value}</tspan></text>`;
+    return `<text data-part="${node.id}" x="${x}" y="${middle + 5}" class="sk-n">${nameText(node, 18)}<tspan dx="7" class="sk-v">${value}</tspan></text>`;
   }
-  return `<text data-part="${node.id}" x="${x}" y="${middle - 3}" class="sk-n">${nameText(node.name, 14)}</text><text data-part="${node.id}" x="${x}" y="${middle + 14}" class="sk-v">${value}</text>`;
+  return `<text data-part="${node.id}" x="${x}" y="${middle - 3}" class="sk-n">${nameText(node, 14)}</text><text data-part="${node.id}" x="${x}" y="${middle + 14}" class="sk-v">${value}</text>`;
 }
+/** An icon takes the place of this many letters. */
+const ICON_ROOM = 4;
 /** A name of your own can be longer than its place; the whole of it shows when you point at it. */
-const nameText = (name: string, most: number) =>
-  name.length > most ? `<title>${esc(name)}</title>${esc(name.slice(0, most - 1).trimEnd())}…` : esc(name);
+function nameText({ name, icon }: FlowNode, longest: number) {
+  const most = icon ? longest - ICON_ROOM : longest;
+  const mark = icon ? `<tspan aria-hidden="true">${esc(icon)} </tspan>` : '';
+  return name.length > most
+    ? `<title>${esc(name)}</title>${mark}${esc(name.slice(0, most - 1).trimEnd())}…`
+    : mark + esc(name);
+}

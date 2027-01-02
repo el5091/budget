@@ -79,6 +79,22 @@ def steps(t):
     check('newest first', rows(), ['Dec 21, 2026$5.00×', 'Dec 10, 2026$2.08×'])
     check('no cash added', balance(), '$3,002.08')
 
+    # with the stock in two accounts there is a choice, with their icons
+    t.add_account('Fidelity', 'invest', '500')
+    tap('#nv-add', 50)
+    tap('.tabs button[data-t=hold]', 50)
+    page.fill('#h-sym', 'AAPL')
+    page.fill('#h-sh', '1')
+    page.select_option('#h-acct', label='Fidelity')
+    tap('#f-hold .pri', 700)
+    t.view('me')
+    tap('#ic-all', 400)
+    stock()
+    tap('#dv-add')
+    options = page.evaluate("[...document.querySelectorAll('#dv-a option')].map(o=>[o.textContent,!!o.dataset.icon])")
+    check('which account', [page.is_visible('#dv-a'), sorted(options)], [True, [['Fidelity', True], ['Robin <b>', True]]])
+    tap('#dv-x')
+
     # the same one in the broker's file is not added again; an older one of the same size is
     t.view('invest')
     tap('#iv-im')

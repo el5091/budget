@@ -18,6 +18,11 @@ def steps(t):
     t.add_account('SecretBank', 'checking', '4321')
     t.view('me')
 
+    tap('#lo-th [data-th=dark]', 500)
+    tap('#me-rp')
+    check('the theme on screen, not the one of the device', text('#rp-i').count('dark'), 1)
+    tap('#rp-x')
+    tap('#lo-th [data-th=""]', 500)
     tap('#me-rp')
     about = text('#rp-i')
     check('which version', bool(re.search(r'^Version: \d{4}-\d\d-\d\d [0-9a-f]{7}', about)))

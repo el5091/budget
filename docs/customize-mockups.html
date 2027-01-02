@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mockups: make the budget app your own</title>
+    <!-- Rough drawings for docs/customize-plan.md. Not part of the app. All numbers and names are made up. -->
+    <style>
+      @font-face {
+        font-family: 'Instrument Sans';
+        font-weight: 400 600;
+        src: url(../public/fonts/instrument-sans.woff2);
+      }
+      @font-face {
+        font-family: 'Sofia Sans Condensed';
+        font-weight: 500 800;
+        src: url(../public/fonts/sofia-sans-condensed.woff2);
+      }
+      :root {
+        color-scheme: light;
+        --bg: light-dark(#fff, #120d0b);
+        --ink: light-dark(#0d0d0d, #f3ede9);
+        --mute: light-dark(#686462, #a39a95);
+        --line: light-dark(#e7e3e0, #2e2521);
+        --soft: light-dark(#f4f2f0, #1d1613);
+        --main: #ff4a1c;
+        --bad: #ff4a1c;
+        --needs: light-dark(#2f6fde, #6a9df5);
+        --wants: #ff4a1c;
+        --savings: light-dark(#17936a, #43c08f);
+        --invest: light-dark(#8450d6, #ab8af0);
+        --net: light-dark(#0b8ea3, #3dbdcc);
+        --tax: light-dark(#c98500, #e3ae45);
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        padding: 32px 24px 60px;
+        background: #dedad6;
+        color: #0d0d0d;
+        font:
+          15px/1.45 'Instrument Sans',
+          system-ui,
+          sans-serif;
+      }
+      h1,
+      h2,
+      h3,
+      .num {
+        font-family: 'Sofia Sans Condensed', 'Arial Narrow', sans-serif;
+        font-weight: 800;
+        line-height: 1.05;
+        margin: 0;
+      }
+      h1 {
+        font-size: 40px;
+      }
+      .lead {
+        max-width: 70ch;
+        margin: 8px 0 28px;
+      }
+      p {
+        margin: 0;
+      }
+      .phones {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 32px;
+        margin-bottom: 40px;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        max-width: 390px;
+        margin-bottom: 12px;
+      }
+      figcaption b {
+        display: block;
+        font-size: 17px;
+      }
+      .screen {
+        background: var(--bg);
+        color: var(--ink);
+        border-radius: 22px;
+        overflow: hidden;
+        box-shadow: 0 8px 30px #0003;
+      }
+      .phone {
+        width: 390px;
+        height: 844px;
+        position: relative;
+      }
+      .desk {
+        width: 1240px;
+      }
+      .dark {
+        color-scheme: dark;
+      }
+      button,
+      .btn {
+        font:
+          600 15px 'Instrument Sans',
+          sans-serif;
+        color: inherit;
+        border: 0;
+        border-radius: 10px;
+        background: var(--soft);
+        min-height: 44px;
+        padding: 0 14px;
+      }
+      .pri {
+        background: var(--main);
+        color: #fff;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      .bar h2 {
+        font-size: 26px;
+        margin-right: auto;
+      }
+      .mute {
+        color: var(--mute);
+      }
+      .pad {
+        padding: 12px 16px;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 44px 1fr 44px 44px 44px;
+        align-items: center;
+        min-height: 64px;
+        border-top: 1px solid var(--line);
+      }
+      .row b {
+        display: block;
+      }
+      .row small {
+        color: var(--mute);
+        font-size: 13px;
+      }
+      .ib {
+        background: none;
+        padding: 0;
+        width: 44px;
+        display: grid;
+        place-items: center;
+        font-size: 19px;
+        color: var(--mute);
+      }
+      .lift {
+        background: var(--bg);
+        border-radius: 12px;
+        border: 2px solid var(--ink);
+        box-shadow: 0 10px 28px #0004;
+        transform: translate(6px, -6px) rotate(-1deg);
+      }
+      .slot {
+        height: 8px;
+        border-radius: 4px;
+        background: var(--ink);
+        margin: 2px 0 8px;
+      }
+      .off {
+        opacity: 0.55;
+      }
+      .foot {
+        position: absolute;
+        inset: auto 0 0 0;
+        display: flex;
+        gap: 8px;
+        padding: 12px 16px 20px;
+        background: var(--bg);
+        border-top: 1px solid var(--line);
+      }
+      .foot > * {
+        flex: 1;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 16px;
+        padding: 20px 24px 28px;
+        align-items: start;
+      }
+      .c {
+        border: 1.5px dashed var(--mute);
+        border-radius: 14px;
+      }
+      .c2 {
+        grid-column: span 2;
+      }
+      .c3 {
+        grid-column: span 3;
+      }
+      .c4 {
+        grid-column: span 4;
+      }
+      .c6 {
+        grid-column: span 6;
+      }
+      .c > header {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 6px 4px 4px;
+        background: var(--soft);
+        border-radius: 13px 13px 0 0;
+      }
+      .c > header b {
+        margin-right: auto;
+      }
+      .c > div {
+        padding: 14px 16px;
+        opacity: 0.62;
+      }
+      .sz {
+        display: flex;
+        padding: 3px;
+        gap: 2px;
+        background: var(--bg);
+        border-radius: 9px;
+      }
+      .sz span {
+        padding: 5px 9px;
+        border-radius: 7px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--mute);
+      }
+      .sz .on {
+        background: var(--ink);
+        color: var(--bg);
+      }
+      .focus {
+        border: 2px solid var(--ink);
+      }
+      .big {
+        font-size: 58px;
+      }
+      .kg {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        border-top: 3px solid var(--ink);
+        margin-top: 14px;
+        padding-top: 12px;
+      }
+      .kg p {
+        font-size: 13px;
+        color: var(--mute);
+      }
+      .kg .num {
+        font-size: 27px;
+        color: var(--ink);
+      }
+      .ob {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        padding: 8px 0;
+        gap: 6px;
+      }
+      .tr {
+        grid-column: 1/-1;
+        height: 8px;
+        border-radius: 4px;
+        background: var(--line);
+      }
+      .tr i {
+        display: block;
+        height: 100%;
+        border-radius: 4px;
+      }
+      .sw {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 10px;
+      }
+      .sw i {
+        aspect-ratio: 1;
+        border-radius: 12px;
+        display: grid;
+        place-items: center;
+        font: 700 20px sans-serif;
+      }
+      .set {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 56px;
+        border-top: 1px solid var(--line);
+      }
+      .dot {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+      }
+      .seg {
+        display: flex;
+        background: var(--soft);
+        border-radius: 10px;
+        padding: 3px;
+      }
+      .seg span {
+        flex: 1;
+        text-align: center;
+        padding: 9px 0;
+        border-radius: 8px;
+        font-weight: 600;
+        color: var(--mute);
+      }
+      .seg .on {
+        background: var(--ink);
+        color: var(--bg);
+      }
+      text {
+        font:
+          600 13px 'Instrument Sans',
+          sans-serif;
+        fill: var(--ink);
+      }
+      svg {
+        display: block;
+        width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Mockups: make the app your own</h1>
+    <p class="lead">
+      Rough drawings of the plan, with made-up numbers. Card widths, wording and the exact colors on offer are
+      still open.
+    </p>
+    <div class="phones">
+      <figure>
+        <figcaption>
+          <b>Phone: editing the dashboard</b>Cards shrink to short rows, so moving one is a small gesture.
+          Here “Coming up” is being dragged; the thick line is where it will land.
+        </figcaption>
+        <div class="screen phone">
+          <div class="bar">
+            <h2>Edit dashboard</h2>
+            <button>Cancel</button><button class="pri">Done</button>
+          </div>
+          <p class="pad mute">Drag a card by its handle, or use the arrows.</p>
+          <div style="padding: 0 10px">
+            <div class="row">
+              <span class="ib">⠿</span
+              ><span><b>Needs your attention</b><small>Warnings. Always on</small></span
+              ><button class="ib">↑</button><button class="ib">↓</button><span></span>
+            </div>
+            <div class="row">
+              <span class="ib">⠿</span><span><b>Your numbers</b><small>Safe to spend, net worth</small></span
+              ><button class="ib">↑</button><button class="ib">↓</button><button class="ib">⋯</button>
+            </div>
+            <div class="slot"></div>
+            <div class="row lift">
+              <span class="ib">⠿</span><span><b>Coming up</b><small>Full width</small></span
+              ><button class="ib">↑</button><button class="ib">↓</button><button class="ib">⋯</button>
+            </div>
+            <div class="row" style="border: 0">
+              <span class="ib">⠿</span><span><b>Where money went</b><small>Full width</small></span
+              ><button class="ib">↑</button><button class="ib">↓</button><button class="ib">⋯</button>
+            </div>
+            <div class="row">
+              <span class="ib">⠿</span><span><b>Goal: Beach trip</b><small>Half width</small></span
+              ><button class="ib">↑</button><button class="ib">↓</button><button class="ib">⋯</button>
+            </div>
+            <div class="row">
+              <span class="ib">⠿</span><span><b>Buckets</b><small>Full width</small></span
+              ><button class="ib">↑</button><button class="ib">↓</button><button class="ib">⋯</button>
+            </div>
+            <p class="mute" style="margin: 14px 6px 4px; font-weight: 600">Hidden</p>
+            <div class="row off">
+              <span></span><span><b>Latest</b><small>Last six entries</small></span
+              ><span></span><span></span><span></span>
+            </div>
+            <button style="position: absolute; right: 16px; margin-top: -54px">Show</button>
+          </div>
+          <div class="foot"><button>+ Add a card</button><button>Start over from…</button></div>
+        </div>
+      </figure>
+      <figure>
+        <figcaption>
+          <b>Phone: colors, in dark</b>“Look” in My account. One tap changes the color everywhere. Letters
+          mark colors already in use: picking one trades places. Here Wants took the green of Groceries, which
+          got Wants’ old color.
+        </figcaption>
+        <div class="screen phone dark">
+          <div class="bar">
+            <h2>Look</h2>
+            <button>Close</button>
+          </div>
+          <div class="pad">
+            <div class="seg" style="margin: 6px 0 18px">
+              <span>Automatic</span><span>Light</span><span class="on">Dark</span>
+            </div>
+            <div class="set"><b>Main color</b><i class="dot" style="background: #3dbdcc"></i></div>
+            <div class="set"><b>Needs</b><i class="dot" style="background: #6a9df5"></i></div>
+            <div class="set">
+              <b>Wants</b
+              ><i
+                class="dot"
+                style="background: #94d457; outline: 3px solid var(--ink); outline-offset: 3px"
+              ></i>
+            </div>
+            <div class="sw" style="margin: 10px 0 12px">
+              <i style="background: #ff4a1c; color: #0d0d0d"></i
+              ><i style="background: #c08a64; color: #0d0d0d"></i
+              ><i style="background: #b79d2b; color: #0d0d0d"></i
+              ><i style="background: #94d457; color: #0d0d0d">✓</i
+              ><i style="background: #43c08f; color: #0d0d0d">S</i
+              ><i style="background: #29975e; color: #0d0d0d"></i
+              ><i style="background: #8ec2fd; color: #0d0d0d"></i
+              ><i style="background: #6a9df5; color: #0d0d0d">N</i
+              ><i style="background: #4a7ae4; color: #0d0d0d"></i
+              ><i style="background: #ab8af0; color: #0d0d0d">I</i
+              ><i style="background: #a25cc8; color: #0d0d0d"></i
+              ><i style="background: #dbadcf; color: #0d0d0d"></i>
+            </div>
+            <button style="width: 100%; margin-bottom: 14px">My own color…</button>
+            <div class="set"><b>Savings</b><i class="dot" style="background: #43c08f"></i></div>
+            <div class="set"><b>Investments</b><i class="dot" style="background: #ab8af0"></i></div>
+            <div class="set">
+              <span
+                ><b>Easier to tell apart</b><br /><small class="mute"
+                  >A set checked for color blindness</small
+                ></span
+              ><button>Use it</button>
+            </div>
+            <div class="set"><b>Standard colors</b><button>Reset</button></div>
+          </div>
+        </div>
+      </figure>
+    </div>
+    <figure>
+      <figcaption style="max-width: 80ch">
+        <b>Computer: editing the dashboard</b>The same cards in the real grid. Each snaps to a third, half,
+        two thirds or the full width. “Goal: Beach trip” is picked up with the keyboard; the solid frame marks
+        it, and the status line says where it is.
+      </figcaption>
+      <div class="screen desk">
+        <div class="bar" style="padding-inline: 24px">
+          <h2>Edit your dashboard</h2>
+          <span class="mute">Beach trip, place 5 of 6. Arrows move it, Enter drops it</span
+          ><button>+ Add a card</button><button>Start over from…</button><button>Cancel</button
+          ><button class="pri">Done</button>
+        </div>
+        <div class="grid">
+          <section class="c c6">
+            <header>
+              <span class="ib">⠿</span><b>Needs your attention</b
+              ><span class="mute" style="padding-right: 10px">Always on, move it where you like</span>
+            </header>
+            <div>
+              <span style="border-left: 4px solid var(--bad); padding-left: 12px"
+                >Checking runs short on Jan 14. It needs $85.00 more.</span
+              >
+            </div>
+          </section>
+          <section class="c c2">
+            <header>
+              <span class="ib">⠿</span><b>Your numbers</b
+              ><span class="sz"><span class="on">⅓</span><span>½</span><span>⅔</span><span>Full</span></span
+              ><button class="ib">⋯</button>
+            </header>
+            <div>
+              <p class="mute">Safe to spend</p>
+              <p class="num big">$640</p>
+              <p>until payday, Jan 15</p>
+              <div class="kg">
+                <div>
+                  <p>Take-home</p>
+                  <p class="num">$3,900</p>
+                </div>
+                <div>
+                  <p>Left to assign</p>
+                  <p class="num">$410</p>
+                </div>
+                <div>
+                  <p>Net worth</p>
+                  <p class="num">$18,240</p>
+                </div>
+                <div>
+                  <p>Saved + invested</p>
+                  <p class="num">21%</p>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="c c4">
+            <header>
+              <span class="ib">⠿</span><b>Where money went</b
+              ><span class="sz"><span>½</span><span class="on">⅔</span><span>Full</span></span
+              ><button class="ib">⋯</button>
+            </header>
+            <div>
+              <svg viewBox="0 0 700 290" role="img" aria-label="Example flow chart">
+                <g opacity=".4">
+                  <path d="M12 20C130 20 130 20 250 20V75C130 75 130 75 12 75Z" fill="var(--tax)" />
+                  <path d="M12 75C130 75 130 105 250 105V270C130 270 130 240 12 240Z" fill="var(--net)" />
+                  <path d="M262 105C400 105 400 20 530 20V95C400 95 400 180 262 180Z" fill="var(--needs)" />
+                  <path
+                    d="M262 180C400 180 400 125 530 125V170C400 170 400 225 262 225Z"
+                    fill="var(--wants)"
+                  />
+                  <path
+                    d="M262 225C400 225 400 200 530 200V225C400 225 400 250 262 250Z"
+                    fill="var(--savings)"
+                  />
+                  <path
+                    d="M262 250C400 250 400 255 530 255V275C400 275 400 270 262 270Z"
+                    fill="var(--invest)"
+                  />
+                </g>
+                <rect y="20" width="12" height="220" fill="var(--ink)" />
+                <rect x="250" y="20" width="12" height="55" fill="var(--tax)" />
+                <rect x="250" y="105" width="12" height="165" fill="var(--net)" />
+                <rect x="530" y="20" width="12" height="75" fill="var(--needs)" />
+                <rect x="530" y="125" width="12" height="45" fill="var(--wants)" />
+                <rect x="530" y="200" width="12" height="25" fill="var(--savings)" />
+                <rect x="530" y="255" width="12" height="20" fill="var(--invest)" />
+                <text x="20" y="134">Gross $5,200</text>
+                <text x="270" y="52">Taxes $1,300</text>
+                <text x="270" y="192">Take-home $3,900</text>
+                <text x="550" y="62">Needs $1,780</text>
+                <text x="550" y="152">Wants $1,060</text>
+                <text x="550" y="217">Savings $590</text>
+                <text x="550" y="270">Investments $470</text>
+              </svg>
+            </div>
+          </section>
+          <section class="c c3">
+            <header>
+              <span class="ib">⠿</span><b>Buckets</b
+              ><span class="sz"><span>⅓</span><span class="on">½</span><span>⅔</span><span>Full</span></span
+              ><button class="ib">⋯</button>
+            </header>
+            <div>
+              <div class="ob">
+                <b>Needs</b><span>$1,780 of $1,950</span
+                ><span class="tr"><i style="width: 91%; background: var(--needs)"></i></span>
+              </div>
+              <div class="ob">
+                <b>Wants</b><span>$1,060 of $1,170</span
+                ><span class="tr"><i style="width: 90%; background: var(--wants)"></i></span>
+              </div>
+              <div class="ob">
+                <b>Savings</b><span>$590 of $390</span
+                ><span class="tr"><i style="width: 100%; background: var(--savings)"></i></span>
+              </div>
+            </div>
+          </section>
+          <section class="c c3 focus">
+            <header>
+              <span class="ib" style="color: var(--ink)">⠿</span><b>Goal: Beach trip</b
+              ><span class="sz"><span>⅓</span><span class="on">½</span><span>⅔</span><span>Full</span></span
+              ><button class="ib">⋯</button>
+            </header>
+            <div style="opacity: 1">
+              <p class="num" style="font-size: 40px">62%</p>
+              <div class="ob">
+                <span><b>$1,240</b> of $2,000 in Savings</span><span></span
+                ><span class="tr"><i style="width: 62%; background: var(--savings)"></i></span>
+              </div>
+              <p class="mute">On track for Jun 2027.</p>
+            </div>
+          </section>
+          <section class="c c6">
+            <header>
+              <span class="ib">⠿</span><b>Coming up</b
+              ><span class="sz"><span>½</span><span>⅔</span><span class="on">Full</span></span
+              ><button class="ib">⋯</button>
+            </header>
+            <div class="mute">3 bills in the next 14 days, $1,410.00 in all.</div>
+          </section>
+          <p class="c6 mute">
+            Hidden:
+            <span class="btn" style="display: inline-grid; place-items: center; color: var(--ink)"
+              >Latest · Show</span
+            >
+          </p>
+        </div>
+      </div>
+    </figure>
+  </body>
+</html>

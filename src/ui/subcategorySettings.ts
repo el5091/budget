@@ -4,6 +4,7 @@ import {
   MAX_NAME_LENGTH,
   SUBCATEGORIES_ID,
   addCategory,
+  findSubcategory,
   removeCategory,
   renameCategory,
   subcategories,
@@ -13,16 +14,17 @@ import type { ListChange, SplitBucket } from '../model/subcategories.ts';
 import type { Subcategory } from '../model/types.ts';
 import { deleteRecord, findRecord, records, saveRecord } from '../state/records.ts';
 import { session } from '../state/session.ts';
+import { pickIcon, pickerFace } from './iconPicker.ts';
 import { onLockScreen } from './lockScreen.ts';
 import { tieOptions } from './subcategorySelect.ts';
 import { toast } from './toast.ts';
 
-function rowHtml({ name, only, from }: Subcategory, index: number) {
+function rowHtml({ name, only, from, icon }: Subcategory, index: number) {
   const named = `data-name="${esc(name)}"`;
   const accounts = records.acct.length
     ? `<select id="ctf-${index}" data-ctf ${named} aria-label="${esc(name)}: usually paid from"><option value="">Any account</option>${accountOptions(records.acct, from)}</select>`
     : '';
-  return `<div class="ctr cat"><input id="ctn-${index}" data-ctn ${named} value="${esc(name)}" maxlength="${MAX_NAME_LENGTH}" aria-label="Rename ${esc(name)}" autocomplete="off"><select id="cto-${index}" data-cto ${named} aria-label="${esc(name)}: counts as">${tieOptions(only)}</select>${accounts}<button type="button" class="x" id="ctd-${index}" data-ctd ${named} aria-label="Remove ${esc(name)}">×</button></div>`;
+  return `<div class="ctr cat"><button type="button" class="icb" id="cti-${index}" data-cti ${named} aria-label="Icon for ${esc(name)}">${pickerFace(icon)}</button><input id="ctn-${index}" data-ctn ${named} value="${esc(name)}" maxlength="${MAX_NAME_LENGTH}" aria-label="Rename ${esc(name)}" autocomplete="off"><select id="cto-${index}" data-cto ${named} aria-label="${esc(name)}: counts as">${tieOptions(only)}</select>${accounts}<button type="button" class="x" id="ctd-${index}" data-ctd ${named} aria-label="Remove ${esc(name)}">×</button></div>`;
 }
 
 export function drawSubcategorySettings() {
@@ -103,6 +105,21 @@ export function initSubcategorySettings() {
     keepFocusNear(input.id);
   });
   area.addEventListener('click', (event) => {
+    const face = closest(event, '[data-cti]');
+    if (face) {
+      const name = face.dataset.name!;
+      const current = findSubcategory(name)?.icon;
+      pickIcon(name, current, (icon) => {
+        if (icon !== (current ?? '')) {
+          apply({
+            ...tieCategory(name, { icon }),
+            done: icon ? `${name} has a new icon` : `${name} has no icon`,
+          });
+        }
+        keepFocusNear(face.id);
+      });
+      return;
+    }
     const button = closest(event, '[data-ctd]');
     if (button) {
       apply(removeCategory(button.dataset.name!));

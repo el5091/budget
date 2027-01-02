@@ -1,5 +1,6 @@
 /* Checks and tidies what comes out of storage. Whatever passes has the shape promised in types.ts, so the
    rest of the app does not check again. Whatever fails is hidden, counted and reported, never trusted. */
+import { readIcon } from './icons.ts';
 import { isIsoDate } from '../lib/dates.ts';
 import { FREQUENCIES } from './schedule.ts';
 import type { Collection, RecordOf } from './types.ts';
@@ -43,6 +44,33 @@ const listOf = (read: (value: unknown) => unknown) => (value: unknown) =>
   value == null ? undefined : Array.isArray(value) ? value.map(read) : reject();
 const mapOf = (read: (value: unknown) => unknown) => (value: unknown) =>
   Object.fromEntries(Object.entries(object(value)).map(([key, item]) => [key, read(item)]));
+
+/** For how things look, where a strange value is better left out than a reason to hide the whole entry. */
+const textIfAny = (value: unknown) => (typeof value === 'string' ? value : undefined);
+const textsIfAny = (value: unknown) =>
+  isObject(value)
+    ? Object.fromEntries(Object.entries(value).filter(([, item]) => typeof item === 'string'))
+    : undefined;
+
+/** Overview's cards. What a newer version added to one is kept as it is. */
+const cardsIfAny = (value: unknown) =>
+  Array.isArray(value)
+    ? value.filter(isObject).flatMap((card) => {
+        const { c, of, w, off, show, ...rest } = card;
+        return typeof c === 'string'
+          ? [
+              {
+                ...rest,
+                c,
+                ...(typeof of === 'string' ? { of } : {}),
+                ...(typeof w === 'number' ? { w } : {}),
+                ...(off === true ? { off } : {}),
+                ...(Array.isArray(show) ? { show: show.filter((part) => typeof part === 'string') } : {}),
+              },
+            ]
+          : [];
+      })
+    : undefined;
 
 type Shape = Record<string, (value: unknown) => unknown>;
 /** Reads the listed fields and keeps the others as they are, in case a newer version added them. */
@@ -97,13 +125,21 @@ const readSubcategory = shape({
   gone: (value) => (value === true ? true : undefined),
   only: (value) => (value === 'needs' || value === 'wants' ? value : undefined),
   from: optionalText,
+  icon: readIcon,
 });
 const readLot = shape({ d: date, sh: number, c: optionalNumber });
 const TRADE_KINDS = ['buy', 'sell', 'div', 'in', 'out', 'split'];
 const readSnapshot = shape({ d: date, v: number, g: number, a: mapOf(number) });
 
 const READERS: Record<Collection, (value: unknown) => Fields> = {
-  acct: shape({ name: text, type: text, open: number, keep: optionalNumber, plan: optionalText }),
+  acct: shape({
+    name: text,
+    type: text,
+    open: number,
+    keep: optionalNumber,
+    plan: optionalText,
+    icon: readIcon,
+  }),
   pay: shape({ date, ...paycheckFields }),
   exp: shape({ date, ...expenseFields }),
   owed: shape({
@@ -119,6 +155,11 @@ const READERS: Record<Collection, (value: unknown) => Fields> = {
     name: optionalText,
     by: optionalText,
     rule: optionalText,
+    theme: textIfAny,
+    start: textIfAny,
+    main: textIfAny,
+    colors: textsIfAny,
+    cards: cardsIfAny,
     every: (value) => (value == null ? undefined : frequency(value)),
     needs: optionalNumber,
     wants: optionalNumber,

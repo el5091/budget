@@ -39,7 +39,7 @@ function version() {
 }
 
 await build({
-  entryPoints: { app: 'src/main.ts' },
+  entryPoints: { app: 'src/main.ts', look: 'src/look.ts' },
   define: {
     APP_VERSION: JSON.stringify(version()),
     PDF_READER: JSON.stringify(fileFor('src/pdf/reader.ts')),

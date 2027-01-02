@@ -1,8 +1,8 @@
 /* Coming up, on Overview: the bills on the way, and whether each account can cover them. */
 import { shortDate } from '../lib/dates.ts';
-import { $, $$, esc, pressOnly, setHtml } from '../lib/dom.ts';
+import { $, $$, $dialog, esc, pressOnly, setHtml } from '../lib/dom.ts';
 import { money, plural } from '../lib/format.ts';
-import { accountName, assetAccounts, balanceToday } from '../model/balances.ts';
+import { assetAccounts, balanceToday } from '../model/balances.ts';
 import { categoryInfo } from '../model/buckets.ts';
 import type { Account } from '../model/types.ts';
 import { comingUp, outlookFor, totalBills } from '../model/upcoming.ts';
@@ -11,6 +11,7 @@ import { isCurrentViewed } from '../model/period.ts';
 import { clock } from '../state/clock.ts';
 import { records } from '../state/records.ts';
 import { refTo } from './entryRow.ts';
+import { accountLabel, accountLabelOf } from './icons.ts';
 
 const range = { days: 14 };
 
@@ -43,7 +44,7 @@ function accountHtml(account: Account, coming: Coming[]) {
   if (!outlook) {
     return '';
   }
-  return `<div class="ua${outlook.shortOn ? ' short' : ''}"><p><b>${esc(account.name)}</b><span class="num">${money(balance)}</span></p><p>${verdictOf(outlook)}</p></div>`;
+  return `<div class="ua${outlook.shortOn ? ' short' : ''}"><p><b>${accountLabel(account)}</b><span class="num">${money(balance)}</span></p><p>${verdictOf(outlook)}</p></div>`;
 }
 
 function amountOf({ kind, amount, estimated }: Coming) {
@@ -56,7 +57,7 @@ function detailsOf(item: Coming) {
   const names = (isIn: boolean) =>
     Object.keys(item.moves)
       .filter((id) => item.moves[id]! >= 0 === isIn)
-      .map(accountName)
+      .map(accountLabelOf)
       .filter(Boolean)
       .join(' + ');
   const [from, to] = [names(false), names(true)];
@@ -76,7 +77,7 @@ function detailsOf(item: Coming) {
 function rowHtml(item: Coming) {
   const when = item.due ? `${shortDate(item.due)}, waiting for the amount` : shortDate(item.date);
   const details = [when, ...detailsOf(item)].filter(Boolean).join(' · ');
-  return `<div class="rc" data-ed="${refTo(item.ref.collection, item.ref)}"><span><b>${esc(item.name)}</b><small>${esc(details)}</small></span><span class="num${item.kind === 'pay' ? ' in' : ''}">${amountOf(item)}</span></div>`;
+  return `<div class="rc" data-ed="${refTo(item.ref.collection, item.ref)}"><span><b>${esc(item.name)}</b><small>${details}</small></span><span class="num${item.kind === 'pay' ? ' in' : ''}">${amountOf(item)}</span></div>`;
 }
 
 const hasRepeatingExpense = () => records.rec.some((r) => r.kind === 'exp' && r.active);
@@ -95,7 +96,21 @@ export function drawUpcoming() {
   setHtml($('#up-l'), coming.map(rowHtml).join(''));
 }
 
+/** Scrolls to it, or opens it in a window while its card is hidden. */
+export function showUpcoming() {
+  const upcoming = $('#up');
+  if (upcoming.getClientRects().length) {
+    upcoming.scrollIntoView({ block: 'start' });
+    return;
+  }
+  const home = upcoming.parentElement!;
+  $('#uw-b').append(upcoming);
+  $('#uw').addEventListener('close', () => home.append(upcoming), { once: true });
+  $dialog('#uw').showModal();
+}
+
 export function initUpcoming() {
+  $('#uw-x').addEventListener('click', () => $dialog('#uw').close());
   const buttons = $$('#up-r button');
   for (const button of buttons) {
     button.addEventListener('click', () => {

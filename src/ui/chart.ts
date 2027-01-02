@@ -108,7 +108,7 @@ export function drawLineChart(
   points: LinePoint[],
   options: { height: number; left: number; scale: Scale; lastValue?: string; color?: string },
 ) {
-  const { left, scale, lastValue, color = 'var(--v)' } = options;
+  const { left, scale, lastValue, color = 'var(--main)' } = options;
   const chart = openChart(selector, options);
   const placed = points.map((p, i) => ({
     ...p,

@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (3187 checks, see Testing)
+- [x] App complete and tested (3595 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off (it must be on before inviting anyone, README step 9), and new sign-ups are off (checked Dec 22, 2026). People join by invitation (README step 9); sign-ups stay off, and `inviteOnly` in `config.js` hides the form.
@@ -86,6 +86,17 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
   - Every picture is drawn from the year's numbers, never decoration posing as data. Backgrounds stay deep and about equally dark, so quick tapping does not flash; bright colors are for the pictures.
   - `moneyType` is the first rule that fits, and its slide always says why.
   - "Hide amounts" replaces every dollar amount, for showing someone the screen. New slides must use `amount()` or `about()`.
+- **Overview as cards** (`model/dashboard.ts`, `ui/dashboard.ts`, `ui/dashCards.ts`, `ui/editDashboard.ts`; `cfg/dash`): moved, resized, hidden and added by the person, or set from one of five layouts (`STARTS`). See `docs/customize-plan.md`.
+  - Nothing is saved while it is standard, so everyone else gets a better standard layout by itself. A standard card left out of a saved list comes back; hidden ones are saved with `off`.
+  - Warnings (`attention`) can move but never be hidden. `#at-j` leads to them when they are further down, and a dot on the tab says so elsewhere.
+  - The app's own pieces are moved as they are, never copied: their ids stay unique. Added cards are drawn by `cardBody` from the same functions as the page they come from.
+  - Anything that scrolls to, points at or focuses a part of Overview must cope with its card being hidden (`showUpcoming`).
+  - Edit mode works on a draft that only Done saves. Kinds and fields from a newer version are kept, not shown.
+- **Look** (`model/look.ts`, `model/palette.ts`, `ui/look.ts`; `cfg/look`): light or dark, start page, main color, and a color per bucket and category.
+  - One color has one meaning: picking one that is in use trades the two. Your own categories are more than there are colors, so they share.
+  - Only what passes `isColor` may reach a style. Colors of your own are made lighter or darker until they read well (`toneOf`).
+  - `look.js` runs in the head, so a dark page never flashes white. It reads `bt-look:{uid}` on the device: theme, main color and start page only.
+- **Icons** (`model/icons.ts`, `ui/icons.ts`, `ui/iconPicker.ts`): one emoji (`readIcon`) on an account or category, off until asked for. Draw names with `accountLabel` and `categoryLabel`. They stay out of exports, search and the text of options.
 - **KPIs:** net worth (assets − debts, with both shown under it when there are debts), take-home, spent, left to assign, saved+invested %.
 - **Log it** (dark panel, tabs):
   - Expense: auto-sorted by keyword rules and by past entries with the same description, which also fill in amount and account.
@@ -250,10 +261,11 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
 
 - **Fonts:** Sofia Sans Condensed 800 for numbers and headings; Instrument Sans for body text.
 - **Colors:**
-  - Base: white/black with vermilion `#ff4a1c`. Dark theme base: `#120d0b`.
+  - Base: white/black with vermilion `#ff4a1c` as `--main`, which the person can change. Dark theme base: `#120d0b`.
+  - Warnings and overspending are `--bad`, debts `--debt`. Both are always vermilion. Text on `--main` is `--on-main`, never plain white.
   - Bucket colors: needs blue, wants vermilion, savings green, invest violet; take-home teal, taxes amber, deductions pink. Tokens in `base.css`, the same in every chart and account.
   - Debts show as a vermilion outline swatch.
-- **Selected toggles are inverted** (ink on light, light on dark). **Vermilion is only for** main actions (Add, Save, Unlock), warnings, overspending and debts.
+- **Selected toggles are inverted** (ink on light, light on dark). **`--main` is only for** main actions (Add, Save, Unlock) and focus.
 - **Always-dark panels** (Log it, lock screen, toast) use `--dk` set per theme with plain values. Do **not** use `light-dark()` inside an element that sets `color-scheme: dark`, or it resolves wrong in light mode.
 - **Controls:** nothing drawn by the browser. Keep using a plain `<select>` or `<input type=date>`: our list or calendar (`#dd`) opens over it, as a bottom sheet on touch. Suggestions: `data-list`, not `list`. Tooltips: `data-tip`, not `title`. Known exception: Chromium ignores styling for the highlight on the date part being typed. Money boxes have no arrows; targets use `stepper()`.
 - **Mobile first:** works at 320px; tables become two-line rows below 600px; 44px tap targets.
@@ -295,10 +307,10 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
 - `goals_test.js` (32): filling in order, money kept for other things, pace and dates.
 - `share_test.js` (18) / `split_expense_test.py` (55): parts to the cent and what counts as spent; splitting while logging and afterwards, editing, undo, lock, sizes.
 - `period_test.js` (53) / `period_test.py` (69): every pay schedule without gaps or overlaps, early and late checks, two jobs, no schedule; the offer, switching, moving around and undo.
-- `set_aside_test.js` (36) / `set_aside_test.py` (26): parts for every pay and bill rhythm add up to what was paid; the list on Plan, undo, sizes.
+- `set_aside_test.js` (36) / `set_aside_test.py` (28): parts for every pay and bill rhythm add up to what was paid; the list on Plan, undo, sizes.
 - `split_bills_test.py` (31): IOUs from repeating bills, those that vary, matching, editing, undo, lock.
-- `dividends_test.py` (37): adding, deleting, the cash, and the same one in a broker's file.
-- `help_test.py` (25): the report, what it must not hold, and the guide.
+- `dividends_test.py` (38): adding, deleting, the cash, and the same one in a broker's file.
+- `help_test.py` (26): the report, what it must not hold, and the guide.
 - `export_test.js` (19) / `export_test.py` (46): the rows and safe cells; saving the file, the warning, locking, and IOU reminders.
 - `goals_test.py` (44): adding, order, dates, correcting, a deleted account.
 - `device_unlock_test.py` (45): Face ID with Chromium's pretend authenticator: setup, unlocking, tampering, and everything that must end it.
@@ -327,6 +339,10 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
 - `watchlists_test.py` (37): making, renaming, filling and deleting lists.
 - `stock_names_test.js` (19) / `stock_search_test.py` (15): brand names and merging; suggestions by keyboard and mouse, failures, lock, sizes.
 - `invest_page_test.py` (35): the page's totals, names and columns, the price in the form, the chart's scale, sizes in light and dark.
+- `palette_test.js` (34) / `look_test.py` (62): readable colors, trading; theme, start page and colors across devices, locking, signing out.
+- `dashboard_test.js` (37) / `dashboard_test.py` (74): repairing a saved list, rows, layouts; moving by mouse, finger, buttons and keyboard, two devices, warnings that cannot get lost.
+- `cards_test.py` (81): each added card says what its own page says; deleted things, hostile names, 20 cards, locking, sizes.
+- `icons_test.js` (40) / `icons_test.py` (76): what counts as one emoji; choosing, suggestions, where they show and where not.
 - `layout_test.py` (25): Owed to me, account bars and small-phone forms do not overlap or get crushed.
 
 The mock server stands in for Supabase. The real Supabase calls were checked separately by recording supabase-js requests: `POST /rest/v1/records?on_conflict=user_id,coll,id` with `Prefer: resolution=merge-duplicates`, and `GET ...&order=updated_at.asc&limit=1000&updated_at=gte.…`, both sending the user's JWT. **The first real run against Edwin's Supabase project is the one untested piece.**

@@ -97,7 +97,7 @@
   position: absolute;
   border-radius: 14px;
   box-shadow: 0 0 0 200vmax #000a;
-  outline: 3px solid var(--v);
+  outline: 3px solid var(--main);
 }
 #tour-c {
   position: absolute;

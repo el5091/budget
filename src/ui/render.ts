@@ -17,10 +17,13 @@ import { drawBackupStatus } from './backup.ts';
 import { drawBillCard } from './billCard.ts';
 import { drawBreakdown } from './breakdown.ts';
 import { drawChecklist } from './checklist.ts';
+import { drawDashSettings, drawOverviewCards } from './editDashboard.ts';
 import { drawDeviceUnlock } from './deviceUnlock.ts';
 import { drawGoals } from './goals.ts';
 import { drawInvestments } from './investments.ts';
 import { drawIous } from './iouList.ts';
+import { drawIconSettings } from './iconPicker.ts';
+import { drawLook } from './look.ts';
 import { drawMoneyFlow } from './moneyFlow.ts';
 import { drawOverview, drawSummary } from './overview.ts';
 import { drawPaydayCard } from './paydayCard.ts';
@@ -53,6 +56,8 @@ export function render() {
     followNewDay();
   }
   const stats = viewedStats();
+  drawLook();
+  drawIconSettings();
   drawUnreadableNotice();
   drawPeriod();
   drawSummary(stats);
@@ -82,6 +87,8 @@ export function render() {
   drawWeekly();
   drawYearReview();
   drawChecklist();
+  drawOverviewCards();
+  drawDashSettings();
   drawBackupStatus();
   drawSortWords();
   drawSubcategorySettings();

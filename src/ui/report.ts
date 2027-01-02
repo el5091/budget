@@ -12,11 +12,15 @@ declare const APP_VERSION: string;
 const NEW_ISSUE = 'https://github.com/el5091/budget/issues/new';
 const TITLE_LENGTH = 70;
 
+/** The one on screen: what was chosen in My account, else the device's. */
+const theme = () =>
+  document.documentElement.dataset.theme ??
+  (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 const aboutApp = () =>
   [
     `Version: ${APP_VERSION}`,
     `Browser: ${navigator.userAgent}`,
-    `Screen: ${innerWidth} × ${innerHeight}, ${matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'}`,
+    `Screen: ${innerWidth} × ${innerHeight}, ${theme()}`,
     `Online: ${navigator.onLine ? 'yes' : 'no'}`,
   ].join('\n');
 

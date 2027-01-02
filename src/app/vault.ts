@@ -25,7 +25,8 @@ import {
   wipeDeviceKeys,
 } from '../security/keyStore.ts';
 import { clearRecords, deleteAllSealed, hasSealedRecords, openAllCollections } from '../state/records.ts';
-import { session } from '../state/session.ts';
+import { session, userId } from '../state/session.ts';
+import { applyQuickLook, forgetLookCopy } from './look.ts';
 import { isDeviceUnlockOn, removeDeviceUnlock } from './deviceUnlock.ts';
 import { hideLockScreen, showLockScreen } from '../ui/lockScreen.ts';
 
@@ -205,5 +206,7 @@ export function eraseEverything() {
   repairCopy = null;
   removeKeyRecordCopy();
   removeDeviceUnlock();
+  forgetLookCopy(userId());
+  applyQuickLook({});
   showLockScreen('create');
 }
