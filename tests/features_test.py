@@ -92,7 +92,6 @@ with sync_playwright() as pw:
   ck('card owed',card('Card'),'$115.00');ck('loan owed',card('Loan'),'$2,750.00');ck('net worth',V('#k-nw'),'$5,835')
   ck('spent excludes transfer',V('#k-sp'),'$1,965');ck('left to assign',V('#k-left'),'$285');ck('saved+invested',V('#k-rate'),'22%')
   ck('needs bucket',V('#b-needs-a'),'$1,450');ck('needs over target',V('#b-needs-n'),'$325 over target');ck('wants bucket',V('#b-wants-a'),'$15')
-  ck('donut total',J("document.querySelector('#donut .d-v').textContent"),'$1,965')
   ck('sankey labels',J("['Gross pay','Taxes','Take-home','Needs','Wants','Savings','Investments','Unassigned'].every(t=>document.querySelector('#sk').textContent.includes(t))"),True)
   ck('expense rows',rows(),6)
   T('#xf button[data-f=xfer]');ck('transfer filter',rows(),1);T('#xf button[data-f=needs]');ck('needs filter',rows(),2);T('#xf button[data-f=all]')

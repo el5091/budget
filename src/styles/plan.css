@@ -1,32 +1,3 @@
-.bk {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 32px;
-  align-items: center;
-}
-@media (min-width: 820px) {
-  .bk {
-    grid-template-columns: 260px minmax(0, 1fr);
-  }
-}
-#donut {
-  width: 100%;
-  max-width: 260px;
-  margin: 0 auto;
-  display: block;
-}
-.d-v {
-  font:
-    800 30px 'Sofia Sans Condensed',
-    sans-serif;
-  fill: var(--ink);
-}
-.d-l {
-  font:
-    500 13px 'Instrument Sans',
-    sans-serif;
-  fill: var(--mute);
-}
 .brow {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

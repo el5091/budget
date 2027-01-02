@@ -22,8 +22,6 @@ import { perPeriodNote, viewedName } from './period.ts';
 import { stepper } from './stepper.ts';
 import { toast } from './toast.ts';
 
-const RING = { radius: 72, width: 22 };
-
 const rowHtml = ({ key, name, color }: BucketInfo) =>
   `<div class="brow"><div class="t">${chip(color, name)}<span><span class="num" id="b-${key}-a">$0</span> <span class="mute" id="b-${key}-t"></span></span></div>
    <div class="trk"><div class="f" id="b-${key}-f" style="background:${color}"></div><div class="tk" id="b-${key}-k"></div></div>
@@ -35,7 +33,6 @@ const usualHtml = ({ key, name, color }: BucketInfo) =>
 export function drawPlan(stats: MonthStats) {
   const targets = periodTargets();
   $('#pv [data-s=month]').textContent = viewedName();
-  drawRing(stats);
   const month = wholePlan(viewedPeriod(), stats);
   for (const bucket of BUCKETS) {
     const isAmount = isAmountTarget(targets, bucket.key);
@@ -54,27 +51,6 @@ export function drawPlan(stats: MonthStats) {
   $('#b-sum').textContent = text;
   $('#b-sum').className = isProblem ? 'neg' : 'mute';
   $('#pl-u').textContent = usualNote(targets, month);
-}
-
-function drawRing(stats: MonthStats) {
-  const around = 2 * Math.PI * RING.radius;
-  const circle = (extra: string) =>
-    `<circle cx="100" cy="100" r="${RING.radius}" fill="none" stroke-width="${RING.width}" ${extra}/>`;
-  let start = 0;
-  // a bucket with more refunded than spent has no part in the ring
-  const drawn = BUCKETS.filter((b) => stats.byBucket[b.key] > 0);
-  const whole = sumBy(drawn, (b) => stats.byBucket[b.key]);
-  const parts = drawn.map(({ key, color }) => {
-    const length = (stats.byBucket[key] / whole) * around;
-    const gap = length > 4 ? 2 : 0;
-    const part = circle(
-      `stroke="${color}" stroke-dasharray="${length - gap} ${around - length + gap}" stroke-dashoffset="${-start}" transform="rotate(-90 100 100)"`,
-    );
-    start += length;
-    return part;
-  });
-  $('#donut').innerHTML =
-    `${drawn.length ? parts.join('') : circle('stroke="var(--line)"')}<text x="100" y="104" text-anchor="middle" class="d-v">${moneyWhole(stats.spent)}</text><text x="100" y="126" text-anchor="middle" class="d-l">spent</text>`;
 }
 
 function drawUsual({ key }: BucketInfo, targets: Targets) {
