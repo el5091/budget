@@ -32,7 +32,7 @@ try:
       p.set_viewport_size({'width':w,'height':900});W(150)
       ck(f'{w}px: tab order, by eye and by keyboard',J("(()=>{const a=[...document.querySelectorAll('#nv a,#nv button')],n=e=>e.dataset.go||'add';return [a.map(n).join(),[...a].sort((x,y)=>x.getBoundingClientRect().left-y.getBoundingClientRect().left).map(n).join()]})()"),['overview,activity,plan,accounts,invest,add']*2)
     p.set_viewport_size({'width':1280,'height':900});p.hover('#ot tr[data-ed] td.a');W(200)
-    ck('hover only lightens the orange',J("(()=>{const c=getComputedStyle(document.querySelector('#ot tr[data-ed]')).backgroundColor;return /^rgba\\(255, 255, 255, 0\\.\\d+\\)$/.test(c)?'light':c})()"),'light')
+    ck('a page like the others, without an orange band',J("getComputedStyle(document.querySelector('#owed')).backgroundColor"),'rgba(0, 0, 0, 0)')
     # small phone: nothing crushed or clipped
     p.set_viewport_size({'width':320,'height':700});T('#nv-add');T('.tabs button[data-t=pay]');T('#p-sadd');W(200)
     w=lambda s:J("s=>document.querySelector(s).getBoundingClientRect().width",s)

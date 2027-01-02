@@ -41,5 +41,4 @@ export function applyQuickLook({ theme, main }: QuickLook) {
   const ink = tone && { light: inkOn(tone.light), dark: inkOn(tone.dark) };
   setColor('main', tone);
   setColor('on-main', ink);
-  setColor('on-main-soft', ink);
 }

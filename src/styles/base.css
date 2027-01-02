@@ -51,7 +51,6 @@
   /* the app's own color: buttons, focus and the like. Chosen in My account (look.ts), with the text that reads on it */
   --main: #ff4a1c;
   --on-main: #fff;
-  --on-main-soft: #ffe1d8;
   /* warnings and overspending, and what you owe. These never change with the look */
   --bad: #ff4a1c;
   --debt: #ff4a1c;
