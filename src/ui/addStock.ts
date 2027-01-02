@@ -24,6 +24,7 @@ import { session } from '../state/session.ts';
 import { fillAccountSelect } from './accounts.ts';
 import { closeAddDialog, isAddOpen, openAddDialog, showAddError } from './addDialog.ts';
 import { onLockScreen } from './lockScreen.ts';
+import { showPart } from './parts.ts';
 import { dayChange } from './stockBits.ts';
 import { initStockSearch, knownName } from './stockSearch.ts';
 import { toast } from './toast.ts';
@@ -218,6 +219,7 @@ async function addStock() {
     : ownedHoldings().find((h) => h.sym === symbol && h.acct === accountId && h.sh > 0);
   const name = knownName(symbol);
   const holding = { ...buildHolding(stock, quote.p, existing), ...(name ? { name } : {}) };
+  showPart(isWatching ? 'iv-watch' : 'iv-own');
   await saveRecord('hold', holding);
   const watched = watchedIn(MAIN_LIST).find((h) => h.sym === symbol);
   if (!isWatching && watched) {

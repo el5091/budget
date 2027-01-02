@@ -130,17 +130,22 @@ button.hh[aria-pressed='true'] {
 }
 .ivo {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: 12px;
   align-items: end;
   margin-top: 24px;
 }
 .ivo[hidden] {
   display: none;
 }
+.ivo button {
+  flex: none;
+}
+.ivnl {
+  margin-top: 24px;
+}
 .ivo label {
   flex: 0 1 240px;
-  min-width: 150px;
+  min-width: 0;
 }
 #invest .hd .flt {
   flex-wrap: wrap;
@@ -397,8 +402,7 @@ button.hh[aria-pressed='true'] {
   }
 }
 .ivx h3,
-.ivn h3,
-#iv-mv h3 {
+.ivn h3 {
   margin: 0 0 12px;
 }
 .fct {
@@ -409,12 +413,6 @@ button.hh[aria-pressed='true'] {
 }
 .fct:empty {
   display: none;
-}
-.tb {
-  margin-bottom: 10px;
-  padding: 12px 16px;
-  border-radius: 10px;
-  background: var(--soft);
 }
 .lim {
   margin-bottom: 16px;
@@ -443,19 +441,14 @@ button.hh[aria-pressed='true'] {
 .lim progress::-moz-progress-bar {
   background: var(--invest);
 }
-#iv-mv,
 .ivn {
   margin-top: 40px;
 }
-.mvs,
 .nws {
   display: grid;
   gap: 4px 40px;
 }
 @media (min-width: 900px) {
-  .mvs {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .nws {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -481,14 +474,6 @@ button.hh[aria-pressed='true'] {
 .hdl span {
   color: var(--mute);
   font-size: 14px;
-}
-.mv .hdl {
-  border: 0;
-  padding-top: 4px;
-}
-.mv .hl {
-  position: static;
-  clip-path: none;
 }
 .toin {
   display: inline-flex;

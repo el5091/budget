@@ -1,6 +1,6 @@
 # Next: plainer words, tidier Plan and Invest, and "What you use"
 
-Written Jan 2, 2027, from the live version (`9a08a89`). It takes over sections 4, 6 and 7 of `simplify-plan.md`. **The words are built (section 1). The rest is not approved yet.** Sketches: `simplify/next-sketch.png`.
+Written Jan 2, 2027, from the live version (`9a08a89`). It takes over sections 4, 6 and 7 of `simplify-plan.md`. **The words are live (section 1) and the tabs are built (section 2). Section 3 is not approved yet.** Sketches: `simplify/next-sketch.png`.
 
 ## Order
 

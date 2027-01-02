@@ -40,11 +40,11 @@
   align-items: center;
   gap: 6px;
 }
-#plans {
-  border-top: 1px solid var(--line);
-}
 #plans .hd {
   margin-bottom: 8px;
+}
+#pl-sum {
+  margin: 16px 0 24px;
 }
 #plans h3 {
   margin: 40px 0 12px;

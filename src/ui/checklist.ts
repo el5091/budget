@@ -11,7 +11,8 @@ import { hasNoData, saveSetupProgress, setupProgress } from '../state/setupProgr
 import { openAddDialog } from './addDialog.ts';
 import { openBackup } from './backup.ts';
 import { offerRecovery, openRecovery } from './recovery.ts';
-import { goTo, showPart } from './router.ts';
+import { showPart } from './parts.ts';
+import { goTo } from './router.ts';
 import { closeSetupIfOpen, offerSetup, openSetup } from './setup.ts';
 import { toast } from './toast.ts';
 
@@ -43,7 +44,7 @@ const STEPS = {
     text: 'Choose how to split your pay',
     isDone: () => records.cfg.some((c) => c.id === TARGETS_ID),
     open: () => {
-      showPart('month');
+      showPart('plans');
       goTo('plan');
     },
   },

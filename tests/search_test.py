@@ -65,7 +65,7 @@ def steps(t):
     # the parts of Plan
     t.view('plan')
     seen = lambda: [page.is_visible(s) for s in ('#buckets', '#plans', '#goals', '#trends')]
-    check('starts with this month', seen(), [True, True, False, False])
+    check('starts with this month', seen(), [True, False, False, False])
     t.fits('#pv,#pv button', 'plan')
     page.set_viewport_size({'width': 390, 'height': 844})
     tall = page.evaluate('document.documentElement.scrollHeight')

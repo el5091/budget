@@ -7,6 +7,7 @@ import { isStartPage } from '../model/look.ts';
 import { openStock } from '../state/screen.ts';
 import type { User } from '../sync/remote.ts';
 import { drawInvestments } from './investments.ts';
+import { initParts } from './parts.ts';
 import { drawStock } from './stockPage.ts';
 
 const HOME = 'overview';
@@ -18,15 +19,6 @@ const TAB_OF: Record<string, string> = { stock: 'invest' };
 export const goTo = (view: string) => {
   location.hash = `#/${view}`;
 };
-
-/** Shows one part of a tab, by the id of its section, and hides the others beside it. */
-export function showPart(id: string) {
-  const chosen = $(`.parts button[data-s=${id}]`);
-  for (const button of chosen.parentElement!.querySelectorAll<HTMLElement>('button')) {
-    button.setAttribute('aria-pressed', String(button === chosen));
-    $(`#${button.dataset.s}`).hidden = button !== chosen;
-  }
-}
 
 export function showCurrentView() {
   const views = $$('[data-v]');
@@ -85,7 +77,5 @@ export function initRouter() {
     waitsForStart = !startAt(readLookCopy(readLocalJson<User>(LAST_USER)?.uid).start);
   }
   addEventListener('hashchange', showCurrentView);
-  for (const button of $$('.parts button')) {
-    button.addEventListener('click', () => showPart(button.dataset.s!));
-  }
+  initParts();
 }

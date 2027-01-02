@@ -209,7 +209,7 @@ with sync_playwright() as pw:
   ck('checkbox, select, date and number are ours',J("['#lk-rem','#e-cat','#e-date','#e-amt'].map(s=>getComputedStyle(document.querySelector(s)).appearance)"),['none','none','none','auto'])
   page.click('#e-from');ck('list holds account names',len(opts())>1,True);T('#lockf');W(300);ck('lock empties the list',J("!!document.querySelector('#dd')"),False)
   fr.fill('#lk-p1','zebra cobalt muffin harbor');T('#lk-go');until("document.querySelector('#lock').hidden");W(500)
-  view('plan');tv=lambda: J("document.querySelector('#t-wants').value");b4=float(tv());page.click('[aria-label="More for Wants"]');W(400);up=float(tv());page.click('[aria-label="Less for Wants"]');W(400);ck('target steps up and back',[up-b4,float(tv())-b4],[5.0,0.0]);view('overview')
+  view('plan');page.click('#pv [data-s=plans]');tv=lambda: J("document.querySelector('#t-wants').value");b4=float(tv());page.click('[aria-label="More for Wants"]');W(400);up=float(tv());page.click('[aria-label="Less for Wants"]');W(400);ck('target steps up and back',[up-b4,float(tv())-b4],[5.0,0.0]);view('overview')
   page.hover('#meb');ck('our tooltip',V('#tip'),'My account');page.mouse.move(5,400)
   # auto-lock, and nothing left on top of the lock screen
   age=lambda h: J("h=>{const k=Object.keys(localStorage).find(k=>k.startsWith('bt-seen:'));localStorage.setItem(k,Date.now()-h*36e5)}",h)

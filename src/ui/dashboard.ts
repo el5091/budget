@@ -20,7 +20,8 @@ import { isLoaded } from '../state/records.ts';
 import { session } from '../state/session.ts';
 import { cardBody, drawCardCharts } from './dashCards.ts';
 import { addGoal } from './goals.ts';
-import { goTo, onViewChange, showPart } from './router.ts';
+import { showPart } from './parts.ts';
+import { goTo, onViewChange } from './router.ts';
 
 /** The cards being arranged; null outside edit mode. Until Done they are only here. */
 let draft: DashCard[] | null = null;
@@ -195,8 +196,8 @@ function drawJump() {
 
 const PAGES: Record<string, { view: string; part?: string }> = {
   accounts: { view: 'accounts' },
-  invest: { view: 'invest' },
-  plan: { view: 'plan' },
+  invest: { view: 'invest', part: 'iv-own' },
+  plan: { view: 'plan', part: 'month' },
   month: { view: 'plan', part: 'month' },
   goals: { view: 'plan', part: 'goals' },
   trends: { view: 'plan', part: 'trends' },

@@ -21,6 +21,7 @@ import type { Entry } from '../state/records.ts';
 import { session } from '../state/session.ts';
 import { fillAccountSelect } from './accounts.ts';
 import { onLockScreen } from './lockScreen.ts';
+import { showPart } from './parts.ts';
 import { toast } from './toast.ts';
 
 const MAX_BYTES = 10_000_000;
@@ -231,6 +232,7 @@ async function importChosen() {
       ...holdings.map((record) => ({ collection: 'hold' as const, record })),
       ...trades.map((record) => ({ collection: 'trade' as const, record })),
     ];
+    showPart('iv-own');
     await saveRecords(saved);
     if (watched.length) {
       deleteRecords(

@@ -60,7 +60,7 @@ try:
     ck('cards say only what moved',[month('Chase'),month('Ally'),month('Discover')],['This month+$2,091 in−$7 out','This month+$200 in','This monthNo change']);T('#prev');W();ck('and name another month',month('Chase'),LAST_MONTH+'No change');T('#next');W()
 
     # targets
-    J("location.hash='#/plan'");W();write('#t-needs','');p.keyboard.press('Tab');W(400);ck('emptied target keeps its value',val('#t-needs'),'50')
+    J("location.hash='#/plan'");W();T('#pv [data-s=plans]');write('#t-needs','');p.keyboard.press('Tab');W(400);ck('emptied target keeps its value',val('#t-needs'),'50')
     write('#t-needs','20+25');p.keyboard.press('Tab');W(400);ck('sum in a target',[val('#t-needs'),'95%' in J("document.querySelector('[data-v=plan]').textContent")],['45',True])
     write('#t-needs','0');p.keyboard.press('Tab');W(400);ck('a typed 0 counts',val('#t-needs'),'0')
     T('#lockf');W();ck('locking leaves nothing behind',[val('#p-gross'),J("document.querySelectorAll('#p-parts .spr').length"),p.locator('#calc').count()],['',0,0])

@@ -18,6 +18,7 @@ import type { Targets } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
 import { records, saveRecord } from '../state/records.ts';
 import { setupProgress } from '../state/setupProgress.ts';
+import { showPart } from './parts.ts';
 import { drawPaycheckPlans } from './paycheckPlans.ts';
 import { perPeriodNote, viewedName } from './period.ts';
 import { stepper } from './stepper.ts';
@@ -36,7 +37,7 @@ function drawStartingSplit() {
   const isOwn = records.cfg.some((c) => c.id === TARGETS_ID);
   $('#pl-st').hidden = isOwn || !setupProgress().since;
   $('#pl-stt').textContent =
-    `Your plan starts at ${BUCKETS.map((b) => b.startPercent).join(' / ')}, a common split. Change it under “How you split your pay”, or keep it.`;
+    `Your plan starts at ${BUCKETS.map((b) => b.startPercent).join(' / ')}, a common split. Change it below, or keep it.`;
 }
 
 export function drawPlan(stats: MonthStats) {
@@ -58,8 +59,10 @@ export function drawPlan(stats: MonthStats) {
     button.setAttribute('aria-pressed', String(isOn));
   }
   const { text, isProblem } = summary(targets, month);
-  $('#b-sum').textContent = text;
-  $('#b-sum').className = isProblem ? 'neg' : 'mute';
+  for (const line of [$('#b-sum'), $('#pl-sum')]) {
+    line.textContent = text;
+    line.className = isProblem ? 'neg' : 'mute';
+  }
   $('#pl-u').textContent = usualNote(targets, month);
 }
 
@@ -170,6 +173,10 @@ function setUnits(unit: 'pct' | 'amt') {
 }
 
 export function initPlan() {
+  $('#b-ch').addEventListener('click', () => {
+    showPart('plans');
+    scrollTo(0, 0);
+  });
   $('#pl-keep').addEventListener('click', () => {
     void saveRecord('cfg', getTargets());
     toast('Saved how you split your pay');

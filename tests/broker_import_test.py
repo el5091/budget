@@ -123,7 +123,7 @@ def steps(t):
     t.visit('2026-12-21')
     t.view('invest')
     check('remembered', page.input_value('#iv-so'), 'bought')
-    t.fits('#invest .hd,#iv-o,#iv-l .hgt,#iv-l .hr,#iv-l .hr>*,#iv-l button', 'sorted')
+    t.fits('#invest .hd,.ivo,#iv-l .hgt,#iv-l .hr,#iv-l .hr>*,#iv-l button', 'sorted')
 
 
 serve()

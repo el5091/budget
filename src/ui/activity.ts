@@ -17,7 +17,8 @@ import { othersShare, ownShare } from '../model/sharedCosts.ts';
 import { records } from '../state/records.ts';
 import { accountLabelOf, categoryLabel, iconHtml } from './icons.ts';
 import { onLockScreen } from './lockScreen.ts';
-import { goTo, showPart } from './router.ts';
+import { showPart } from './parts.ts';
+import { goTo } from './router.ts';
 import { dateCell, deleteCell, emptyRow, refTo } from './entryRow.ts';
 
 const MAX_REMEMBERED = 60;

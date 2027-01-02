@@ -9,7 +9,7 @@ import {
   boughtBetween, compareWithIndex, packHistory, priceAt, readPoints, sharesOn, thinOut, unpackHistory, valueOver,
 } from '../src/model/priceHistory.ts';
 import { dividendTotal as dividends } from '../src/model/dividends.ts';
-import { portfolioFacts, stockFacts, bigMoves, tidbitFor } from '../src/model/stockFacts.ts';
+import { portfolioFacts, stockFacts } from '../src/model/stockFacts.ts';
 import { clock } from '../src/state/clock.ts';
 import { records } from '../src/state/records.ts';
 
@@ -70,14 +70,12 @@ check('largest', facts[0], 'AAPL alone is 32% of what you own here, so a 10% mov
 check('same companies twice', facts[1], 'VOO and SPY follow the same 500 companies, so they rise and fall together.');
 check('one year mark', facts[2].startsWith('4 shares of AAPL will have been yours for more than a year on Jan 16, 2027.'));
 check('best and worst', facts[3], 'Since you bought, AAPL did best (up 100%) and BTC least well (down 17%).');
-check('no advice words', [...facts, ...Array.from({ length: 12 }, (_, i) => tidbitFor(`2026-12-${10 + i}`))].filter((f) => /\byou should\b|\bconsider (buying|selling)\b|\bwe recommend\b/i.test(f)), []);
-check('twelve different ones', new Set(Array.from({ length: 12 }, (_, i) => tidbitFor(`2026-12-${10 + i}`))).size, 12);
+check('no advice words', facts.filter((f) => /\byou should\b|\bconsider (buying|selling)\b|\bwe recommend\b/i.test(f)), []);
 check('one holding: nothing to compare', portfolioFacts([owned[0]]), []);
 const about = stockFacts('AAPL', [owned[2]], { high: 220, low: 120, pe: 30, beta: 1.3, yield: 0.4 });
 check('range', about[0], 'Over the past year it traded between $120.00 and $220.00. It is now 80% of the way up from its lowest to its highest.');
 check('more than the market', about.some((f) => f.includes('more than the whole market')));
 check('no numbers, no claims', stockFacts('ZZZ', [], {}), []);
-check('moves', bigMoves(owned, 5).map((m) => m.symbol), ['AAPL', 'BTC-USD']);
 records.trade = [
   { id: '1', acct: 'x', sym: 'AAPL', d: '2026-03-01', k: 'div', sh: 0, amt: 5, key: 'k' },
   { id: '2', acct: 'x', sym: 'VOO', d: '2025-03-01', k: 'div', sh: 0, amt: 7, key: 'l' },

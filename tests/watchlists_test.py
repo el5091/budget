@@ -16,7 +16,7 @@ def ask(path, body=None):
 def steps(t):
     page, check, tap, text = t.page, t.check, t.tap, t.text
     ask('/setquotes', {s: {'p': p, 'pc': pc, 't': 0} for s, p, pc in [('AMD', 200, 190), ('NVDA', 110, 121), ('KO', 70, 70)]})
-    groups = lambda: page.evaluate("Object.fromEntries([...document.querySelectorAll('#iv-l .hg')].map(g=>[g.querySelector('h3').textContent,[...g.querySelectorAll('.hr b')].map(b=>b.textContent)]))")
+    groups = lambda: page.evaluate("Object.fromEntries([...document.querySelectorAll('#invest .hg')].map(g=>[g.querySelector('h3').textContent,[...g.querySelectorAll('.hr b')].map(b=>b.textContent)]))")
 
     def follow(symbol):
         page.fill('#h-sym', symbol)
@@ -43,7 +43,7 @@ def steps(t):
     named('watching')
     check('not the same twice', 'already have' in text('#wl-e'))
     named('Chips <b>🍟')
-    check('made, still empty', [groups(), 'Nothing on this list yet' in text('#iv-l')], [{'Watching': ['KO'], 'Chips <b>🍟': []}, True])
+    check('made, still empty', [groups(), 'Nothing on this list yet' in text('#iv-w')], [{'Watching': ['KO'], 'Chips <b>🍟': []}, True])
     page.click('[data-list-add]:not([data-list-add=list_main])')
     page.wait_for_timeout(200)
     check('the form is ready for it', page.evaluate("[document.querySelector('#h-kind').value,document.querySelector('#h-li').selectedOptions[0].textContent]"), ['watch', 'Chips <b>🍟'])
@@ -63,24 +63,25 @@ def steps(t):
     page.fill('#h-sh', '1')
     follow('KO')
     check('your own list keeps it', groups(), {'Broker': ['KO'], 'Chips <b>🍟': ['AMD', 'KO']})
+    page.click('#iv-pv [data-s=iv-watch]')
     page.click('[data-list]:not([data-list=list_main])')
     named('Semis')
     check('renamed', list(groups()), ['Broker', 'Semis'])
     t.visit('2026-12-21')
-    t.view('invest')
+    t.view('invest', 'iv-watch')
     check('kept', groups(), {'Broker': ['KO'], 'Semis': ['AMD', 'KO']})
-    t.fits('#iv-o,#iv-o button,#iv-l .hgt,#iv-l .hr,#iv-l button', 'lists')
+    t.fits('.ivo,.ivo button,#iv-w .hgt,#iv-w .hr,#iv-w button', 'lists')
     page.click('[data-list]:not([data-list=list_main])')
     t.fits('#wl .dg,#wl button,#wl input', 'list-window')
     page.click('#wl-d')
     check('says what goes', text('#wl-d'), 'Tap again: 2 on it go too')
     page.click('#wl-d')
     page.wait_for_timeout(500)
-    check('gone', groups(), {'Broker': ['KO']})
+    check('gone', groups(), {'Broker': ['KO'], 'Watching': []})
     tap('#undo', 600)
     check('and back', groups(), {'Broker': ['KO'], 'Semis': ['AMD', 'KO']})
     tap('#lockb')
-    check('lock empties it', [text('#iv-l'), page.input_value('#wl-n')], ['', ''])
+    check('lock empties it', [text('#iv-l'), text('#iv-w'), page.input_value('#wl-n')], ['', '', ''])
 
 
 serve()

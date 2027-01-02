@@ -222,7 +222,7 @@ function watchlistBody(id: string): CardBody {
   const rows = watched.slice(0, MOST_STOCKS).map(stockRow).join('');
   return {
     name: list.name,
-    html: `<div class="hd"><h2>${esc(list.name)}</h2><a class="more" href="#/invest">See all</a></div>${rows || '<p class="mute">Nothing on this list yet.</p>'}${rest > 0 ? `<p class="mute mcn">and ${rest} more</p>` : ''}`,
+    html: `<div class="hd"><h2>${esc(list.name)}</h2><a class="more" href="#/invest" data-show-part="iv-watch">See all</a></div>${rows || '<p class="mute">Nothing on this list yet.</p>'}${rest > 0 ? `<p class="mute mcn">and ${rest} more</p>` : ''}`,
   };
 }
 

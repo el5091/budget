@@ -70,7 +70,11 @@ def steps(t):
     page.wait_for_timeout(500)
     check('second key missing: said once, plainly', 'Charts of past prices are not set up yet' in text('#iv-n'))
     check('and can be tried again', page.is_visible('#iv-again'))
+    check('no news is asked for until it is opened', '' in {w[1] for w in ask('/looked')}, False)
+    page.click('#iv-pv [data-s=iv-more]')
+    page.wait_for_timeout(500)
     check('old function: news says so', 'not set up yet' in text('#iv-nwl'))
+    page.click('#iv-pv [data-s=iv-own]')
     check('the rest is there', text('#iv-v'), '$1,100.00')
 
     ask('/setmarket', market)
@@ -82,6 +86,9 @@ def steps(t):
     t.visit('2026-12-21')
     t.view('invest')
     page.wait_for_timeout(1500)
+    page.click('#iv-pv [data-s=iv-more]')
+    page.wait_for_timeout(500)
+    page.wait_for_timeout(500)
     looked = ask('/looked')
     check('only tickers were asked for', sorted({w[1] for w in looked}), ['', 'BTC-USD', 'NVDA', 'SPY', 'TSLA', 'VOO'] if any(w[1] == 'TSLA' for w in looked) else ['', 'BTC-USD', 'NVDA', 'SPY', 'VOO'])
     check('history of each only once', sorted(w[1] for w in looked if w[2] == 'years' and w[1] != 'NVDA'), ['BTC-USD', 'SPY', 'VOO'])
@@ -93,10 +100,11 @@ def steps(t):
     check('mix', t.texts('#iv-ml .chip'), ['Funds $1,200 · 32%', 'Single stocks $1,100 · 29%', 'Crypto $1,000 · 26%', 'Cash $500 · 13%'])
     check('facts', any('NVDA alone is 33%' in f for f in t.texts('#iv-kl li')))
     check('one year mark', any('10 shares of NVDA will have been yours' in f for f in t.texts('#iv-kl li')))
-    check('moving', text('#iv-mvl')[:75], 'NVDA +$10.00 (+10.0%) todayChip maker <img src=x onerror=alert(1)> jumpsReuters'[:75])
     check('news', text('#iv-nwl'), 'Fed holds ratesReuters · 2 hours ago')
     check('links are safe', page.evaluate("[...document.querySelectorAll('.hdl')].map(a=>[a.protocol,a.rel,a.target].join()).filter(x=>x!=='https:,noopener noreferrer,_blank').length"), 0)
     check('limit', 'IRAs, Roth and traditional together $0 of $7,500' in text('#iv-lm'))
+    t.fits('.ivx>*,.ivx li,.alab,.hdl,#invest button', 'market-more')
+    page.click('#iv-pv [data-s=iv-own]')
     check('index fund', ['%' in text('#iv-cm'), 'SPY' in text('#iv-cmn')], [True, True])
     check('ranges', t.texts('#iv-rng button'), ['1D', '1W', '1M', '3M', '1Y', 'All'])
     readings = []
@@ -111,7 +119,7 @@ def steps(t):
     page.mouse.move(2, 2)
     check('and lets go', [text('#iv-rd'), page.locator('#iv-c .trk').count()], ['', 0])
     tap('#iv-rng [data-range="30"]')
-    t.fits('#iv-cw,#iv-cw .hd,.rng,#iv-l .hr,#iv-l .hr>*:not(.hl),.ivs>*,.ivx>*,.ivx li,.alab,.mvs>*,.hdl,#invest button', 'market')
+    t.fits('#iv-cw,#iv-cw .hd,.rng,#iv-l .hr,#iv-l .hr>*:not(.hl),.ivs>*,#invest button', 'market')
 
     # one stock
     tap('#iv-l [data-stock=NVDA]', 900)
@@ -159,7 +167,7 @@ def steps(t):
     stored = json.dumps(ask('/dump'))
     check('nothing readable is stored', [w in stored for w in ('NVDA', 'BTC-USD', 'roth', 'Semiconductors')], [False] * 4)
     tap('#lockb', 500)
-    parts = ['iv-g', 'iv-mb', 'iv-ml', 'iv-lm', 'iv-kl', 'iv-mvl', 'iv-nwl', 'iv-cm', 'iv-cmn', 'iv-tb', 'iv-c', 'iv-l', 'st-h', 'st-c', 'st-own', 'st-k', 'st-f', 'st-n', 'st-why', 'st-g']
+    parts = ['iv-g', 'iv-mb', 'iv-ml', 'iv-lm', 'iv-kl', 'iv-nwl', 'iv-cm', 'iv-cmn', 'iv-c', 'iv-l', 'iv-w', 'st-h', 'st-c', 'st-own', 'st-k', 'st-f', 'st-n', 'st-why', 'st-g']
     check('locking empties all of it', page.evaluate("ids=>ids.filter(i=>document.getElementById(i).textContent.trim())", parts), [])
     t.unlock()
     check('and opens on Invest', page.is_visible('#invest'))

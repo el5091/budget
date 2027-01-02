@@ -6,7 +6,8 @@ import { alerts } from '../model/alerts.ts';
 import type { Alert } from '../model/alerts.ts';
 import { categoryInfo } from '../model/buckets.ts';
 import { isCurrentViewed, periodWord } from '../model/period.ts';
-import { goTo, showPart } from './router.ts';
+import { showPart } from './parts.ts';
+import { goTo } from './router.ts';
 import { showUpcoming } from './upcoming.ts';
 
 export function alertText(alert: Alert) {

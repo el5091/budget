@@ -36,7 +36,7 @@ import { lotsOf, undatedShares } from '../model/lots.ts';
 import { boughtBetween, compareWithIndex, sharesOn, valueOver } from '../model/priceHistory.ts';
 import type { PricePoint, ValuePoint } from '../model/priceHistory.ts';
 import { dividendTotal } from '../model/dividends.ts';
-import { bigMoves, portfolioFacts, tidbitFor } from '../model/stockFacts.ts';
+import { portfolioFacts } from '../model/stockFacts.ts';
 import { STOCK_SORTS, inOrder, investSettings } from '../model/stockOrder.ts';
 import type { Holding, IsoDate, StockSort } from '../model/types.ts';
 import { MAIN_LIST, watchedIn, watchlists } from '../model/watchlists.ts';
@@ -46,7 +46,8 @@ import { chartRange } from '../state/screen.ts';
 import { session } from '../state/session.ts';
 import { openForList } from './addStock.ts';
 import { onLockScreen } from './lockScreen.ts';
-import { headlineHtml, newsHtml } from './news.ts';
+import { forgetPart, isPartShown, suggestPart } from './parts.ts';
+import { newsHtml } from './news.ts';
 import { changeDay, dayChange, factsHtml, label, stockButton } from './stockBits.ts';
 import { drawStock } from './stockPage.ts';
 import {
@@ -61,7 +62,6 @@ import {
 import { openWatchlist } from './watchlists.ts';
 
 const CHART = '#iv-c';
-const MOVES = 3;
 const HEADLINES = 6;
 
 const listNames = (names: string[]) =>
@@ -74,18 +74,25 @@ export function drawInvestments() {
   const hasAny = !!session.key && (owned.length + watched.length > 0 || hasLists);
   $('#iv-e').hidden = hasAny;
   $('#iv-b').hidden = !hasAny;
+  $('#iv-pv').hidden = !hasAny;
+  suggestPart(owned.length || !watched.length ? 'iv-own' : 'iv-watch');
   drawTotals(owned);
   drawPriceStatus(hasAny);
-  drawOrder(owned.length + watched.length > 1);
-  $('#iv-nl').hidden = !hasAny;
-  setHtml($('#iv-l'), hasAny ? groupsHtml(owned) + watchedHtml() : '');
+  drawOrder('#iv-so', '#iv-up', owned.length > 1);
+  drawOrder('#iv-wso', '#iv-wup', watched.length > 1);
+  $('#iv-none').hidden = owned.length > 0;
+  setHtml($('#iv-l'), hasAny ? groupsHtml(owned) : '');
+  setHtml($('#iv-w'), hasAny ? watchedHtml() : '');
   drawChart(owned, hasAny && owned.length > 0);
   const isOpen = hasAny && !$('[data-v=invest]').hidden;
-  if (!isOpen) {
+  if (isOpen && isPartShown('iv-more')) {
+    drawInsights(owned, cashBeside(owned));
+  } else {
     clearInsights();
+  }
+  if (!isOpen) {
     return;
   }
-  drawInsights(owned, watched, cashBeside(owned));
   const symbols = [...new Set(owned.map((h) => h.sym))];
   void fillHistories(owned.some(isComparable) ? [...new Set([...symbols, INDEX])] : symbols);
 }
@@ -122,7 +129,7 @@ function drawTotals(owned: Holding[]) {
 
 function drawPriceStatus(hasAny: boolean) {
   const missing = priceStatus.notFound.filter((symbol) =>
-    records.hold.some((h) => h.sym === symbol && isListed(h)),
+    records.hold.some((h) => h.sym === symbol && isListed(h) && isPartShown(h.watch ? 'iv-watch' : 'iv-own')),
   );
   const notFound = missing.length
     ? `No price found for ${missing.map(shownSymbol).join(', ')}. Tap it to type one in.`
@@ -162,20 +169,19 @@ function sortBy(sort: StockSort) {
   const up = isSame ? !old.up : STOCK_SORTS.find((s) => s.key === sort)!.startsUp === true;
   void saveRecord('cfg', { ...old, sort, up });
 }
-function drawOrder(isShown: boolean) {
+/** The sort menu and its direction, above one list. */
+function drawOrder(menu: string, direction: string, isShown: boolean) {
   const { sort = 'worth', up } = investSettings();
-  for (const selector of ['#iv-sl', '#iv-up']) {
-    $(selector).hidden = !isShown;
-  }
-  setHtml($('#iv-so'), STOCK_SORTS.map((s) => optionHtml(s.key, s.name)).join(''));
-  $select('#iv-so').value = sort;
+  $(menu).closest<HTMLElement>('.ivo')!.hidden = !isShown;
+  setHtml($(menu), STOCK_SORTS.map((s) => optionHtml(s.key, s.name)).join(''));
+  $select(menu).value = sort;
   const [low, high] =
     sort === 'name'
       ? ['A to Z', 'Z to A']
       : sort === 'bought'
         ? ['Oldest first', 'Newest first']
         : ['Lowest first', 'Highest first'];
-  $('#iv-up').textContent = up ? low! : high!;
+  $(direction).textContent = up ? low! : high!;
 }
 const dayColumn = (holdings: Holding[]) => {
   const day = changeDay(holdings).replace(/^on (the )?/, '');
@@ -232,11 +238,12 @@ function watchedRow(h: Holding) {
   const quote = quoteFor(h.sym);
   return `<div class="hr w" data-stock="${esc(h.sym)}">${nameHtml(h)} ${rowLine(h.sym)} <div class="hd1">${dayChange(quote)}</div> <span class="num">${quote ? priceMoney(quote.p) : '—'}</span> <button class="x" data-del="hold:${esc(h.id)}" aria-label="Stop watching ${esc(h.sym)}">×</button></div>`;
 }
-/** One group a list. The first is left out while it is empty; the others were made on purpose. */
+/** One group a list. The first is left out while it is empty and there are others, which were made on purpose. */
 function watchedHtml() {
-  return watchlists()
+  const lists = watchlists();
+  return lists
     .map(({ id, name }) => ({ id, name, watched: inOrder(watchedIn(id), investSettings()) }))
-    .filter(({ id, watched }) => id !== MAIN_LIST || watched.length)
+    .filter(({ id, watched }) => id !== MAIN_LIST || watched.length || lists.length === 1)
     .map(({ id, name, watched }) => {
       const columns: Column[] = watched.length
         ? [
@@ -430,32 +437,17 @@ function limitsHtml() {
         )}<p class="mute">The IRS limit under age 50; from 50 on it is higher. Counts paychecks and transfers logged here, not what an employer adds.</p>`
     : '';
 }
-/** The stocks that moved most, each with its latest headline. */
-function movesHtml(holdings: Holding[]) {
-  return bigMoves(holdings, MOVES)
-    .map(({ symbol }) => {
-      const news = newsAbout(symbol);
-      const [latest] = news && 'value' in news ? news.value : [];
-      return `<div class="mv"><p>${stockButton(symbol)} ${dayChange(quoteFor(symbol))}</p>${latest ? headlineHtml(latest) : news && 'value' in news ? '<p class="mute">No headline found.</p>' : ''}</div>`;
-    })
-    .join('');
-}
-function drawInsights(owned: Holding[], watched: Holding[], cash: number) {
+function drawInsights(owned: Holding[], cash: number) {
   drawMix(owned, cash);
   $('#iv-x').hidden = !owned.length;
   setHtml($('#iv-lm'), limitsHtml());
   setHtml($('#iv-kl'), factsHtml(portfolioFacts(owned)));
-  $('#iv-tb').textContent = tidbitFor(clock.today);
-  const moves = movesHtml([...owned, ...watched]);
-  $('#iv-mv').hidden = !moves;
-  setHtml($('#iv-mvl'), moves);
   setHtml($('#iv-nwl'), newsHtml(newsAbout(''), HEADLINES));
 }
 function clearInsights() {
-  for (const part of ['#iv-mb', '#iv-ml', '#iv-lm', '#iv-kl', '#iv-mvl', '#iv-nwl']) {
+  for (const part of ['#iv-mb', '#iv-ml', '#iv-lm', '#iv-kl', '#iv-nwl']) {
     setHtml($(part), '');
   }
-  $('#iv-tb').textContent = '';
 }
 
 /** What the same money would be worth in an index fund, and dividends received this year. */
@@ -491,15 +483,21 @@ export function initInvestments() {
     retryFilling();
     drawInvestments();
   });
-  $('#iv-so').addEventListener('change', () => {
-    const sort = $select('#iv-so').value as StockSort;
-    if (sort !== (investSettings().sort ?? 'worth')) {
-      sortBy(sort);
-    }
-  });
-  $('#iv-up').addEventListener('click', () => sortBy(investSettings().sort ?? 'worth'));
+  for (const menu of ['#iv-so', '#iv-wso']) {
+    $(menu).addEventListener('change', () => {
+      const sort = $select(menu).value as StockSort;
+      if (sort !== (investSettings().sort ?? 'worth')) {
+        sortBy(sort);
+      }
+    });
+  }
+  for (const direction of ['#iv-up', '#iv-wup']) {
+    $(direction).addEventListener('click', () => sortBy(investSettings().sort ?? 'worth'));
+  }
+  // each tab is drawn when it opens: the chart needs to know how wide it is, and news is only asked for when shown
+  $('#iv-pv').addEventListener('click', drawInvestments);
   $('#iv-nl').addEventListener('click', () => openWatchlist());
-  $('#iv-l').addEventListener('click', (event) => {
+  $('#iv-b').addEventListener('click', (event) => {
     const { list, listAdd } = closest(event, '[data-list],[data-list-add]')?.dataset ?? {};
     if (list) {
       openWatchlist(list);
@@ -508,8 +506,9 @@ export function initInvestments() {
     }
     const sort = closest(event, '[data-sort]')?.dataset.sort as StockSort | undefined;
     if (sort) {
+      const list = closest(event, '#iv-l,#iv-w')!.id;
       sortBy(sort);
-      $(`#iv-l [data-sort="${sort}"]`).focus();
+      $(`#${list} [data-sort="${sort}"]`).focus();
     }
   });
   $('#iv-r').addEventListener('click', () => void refreshPrices({ force: true }));
@@ -519,5 +518,8 @@ export function initInvestments() {
     drawInvestments();
     drawStock();
   });
-  onLockScreen(forgetMarket);
+  onLockScreen(() => {
+    forgetMarket();
+    forgetPart('iv-own');
+  });
 }

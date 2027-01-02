@@ -21,7 +21,7 @@ def quotes(day, **prices):
 
 def steps(t):
     page, check, tap, text = t.page, t.check, t.tap, t.text
-    row = lambda symbol: page.evaluate("s=>[...document.querySelectorAll('#iv-l .hr')].find(r=>r.querySelector('b').textContent===s)?.textContent.replace(/\\s+/g,' ').trim()", symbol)
+    row = lambda symbol: page.evaluate("s=>[...document.querySelectorAll('#invest .hr')].find(r=>r.querySelector('b')?.textContent===s)?.textContent.replace(/\\s+/g,' ').trim()", symbol)
     summary = lambda: ' '.join(text('#h-sum').split()) if page.is_visible('#h-sum') else None
 
     def fill(symbol, shares='', cost='', account='Stocks', watch=False):
@@ -86,7 +86,7 @@ def steps(t):
     ask('/setstocks', {'NVDA': [{'s': 'NVDAX', 'n': 'WRONG ONE'}, {'s': 'NVDA', 'n': 'NVIDIA CORP'}]})
     fill('TSLA', watch=True)
     save()
-    t.view('invest')
+    t.view('invest', 'iv-own')
     check('worth', text('#iv-v'), '$4,000.00')
     check('today', text('#iv-d'), '+$94.00 (+2.4%) today')
     check('gain only where the price paid is known', text('#iv-p'), '+$600.00 (+30.0%)')
@@ -125,7 +125,7 @@ def steps(t):
     page.set_viewport_size({'width': 1280, 'height': 900})
     page.evaluate("document.querySelector('#lockb').click()")
     page.wait_for_timeout(300)
-    check('locking empties it', page.evaluate("['iv-v','iv-d','iv-p','iv-pn','iv-pd','iv-ca','iv-l','iv-c','h-sum'].map(i=>document.getElementById(i).textContent).join('')").replace('$0.00', ''), '')
+    check('locking empties it', page.evaluate("['iv-v','iv-d','iv-p','iv-pn','iv-pd','iv-ca','iv-l','iv-w','iv-c','h-sum'].map(i=>document.getElementById(i).textContent).join('')").replace('$0.00', ''), '')
 
 
 with sync_playwright() as p:

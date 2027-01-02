@@ -17,7 +17,7 @@ try:
     br=pw.chromium.launch();ctx=br.new_context(viewport={'width':1100,'height':900});keep_options_open(ctx);ctx.set_default_timeout(6000);p=ctx.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)[:200]))
     J=lambda s,a=None:p.evaluate(s,a);W=lambda ms=500:p.wait_for_timeout(ms);T=lambda s:J("s=>document.querySelector(s).click()",s);V=lambda s:J("s=>document.querySelector(s).textContent.replace(/\\s+/g,' ').trim()",s)
     card=lambda n:J("n=>{const c=[...document.querySelectorAll('.card')].find(c=>c.querySelector('b')?.textContent===n);return c?c.querySelector('.num').textContent:null}",n)
-    row=lambda s:J("s=>{const r=[...document.querySelectorAll('#iv-l .hr')].find(r=>r.querySelector('b').textContent===s);return r?r.textContent.replace(/\\s+/g,' ').trim():null}",s)
+    row=lambda s:J("s=>{const r=[...document.querySelectorAll('#invest .hr')].find(r=>r.querySelector('b')?.textContent===s);return r?r.textContent.replace(/\\s+/g,' ').trim():null}",s)
     asked=lambda:len(post('/asked',{}))
     def on(day,hm='12:00'):
       ctx.clock.set_fixed_time(f'{day}T{hm}:00');p.goto(WEB+'#/invest');p.reload();W(1500)
@@ -30,7 +30,7 @@ try:
       if price: p.fill('#h-px',price)
       T('#f-hold .pri');W(700)
     def edit(sym,**f):
-      J("s=>[...document.querySelectorAll('#iv-l .hr')].find(r=>r.querySelector('b').textContent===s).click()",sym);W(200);T('#st-own [data-ed]');W(200)
+      J("s=>[...document.querySelectorAll('#invest .hr')].find(r=>r.querySelector('b')?.textContent===s).click()",sym);W(200);T('#st-own [data-ed]');W(200)
       for k,v in f.items(): p.fill('#ed-'+k,v)
       T('#ed-s');W(700);J("location.hash='#/invest'");W(200)
     quotes('2026-12-21',AAPL=(200,190),GOOG=(150,155),VTI=(300,300))
@@ -75,8 +75,8 @@ try:
     for w in (320,390,768,1280):
       p.set_viewport_size({'width':w,'height':800});W(250);ck(f'{w}px fits',J("[document.documentElement.scrollWidth<=innerWidth,[...document.querySelectorAll('#nv a span')].every(e=>e.scrollWidth<=e.parentElement.clientWidth+1),[...document.querySelectorAll('.hr')].every(e=>e.scrollWidth<=e.clientWidth)]"),[True]*3)
     p.set_viewport_size({'width':1100,'height':900})
-    J("location.hash='#/invest'");J("document.querySelector('#iv-l [data-del]').click()");W(500);ck('stop watching',row('VTI'),None)
-    J("location.hash='#/me'");T('#clear');T('#clear');W(1500);J("location.hash='#/invest'");ck('clear all data clears these too',J("document.querySelectorAll('#iv-l .hr').length"),0)
+    J("location.hash='#/invest'");J("document.querySelector('#iv-w [data-del]').click()");W(500);ck('stop watching',row('VTI'),None)
+    J("location.hash='#/me'");T('#clear');T('#clear');W(1500);J("location.hash='#/invest'");ck('clear all data clears these too',J("document.querySelectorAll('#invest .hr').length"),0)
     ck('no page errors',errs,[]);print(f"\nRESULT {P} passed, {F} failed");[print(' -',f) for f in fails]
 except Exception as e:
   F+=1;print(f"\nRESULT {P} passed, {F} failed");[print(' -',f) for f in fails];print(' - stopped:',str(e)[:400])

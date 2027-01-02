@@ -16,7 +16,7 @@ function agoText(seconds: number) {
   const day = new Date(seconds * 1000);
   return hours < 48 ? 'yesterday' : `${MONTHS[day.getMonth()]} ${day.getDate()}`;
 }
-export const headlineHtml = (n: NewsItem, showsSummary = false) =>
+const headlineHtml = (n: NewsItem, showsSummary = false) =>
   `<a class="hdl" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(n.title)}</b><small>${esc([n.source, agoText(n.at)].filter(Boolean).join(' · '))}</small>${showsSummary && n.summary && n.summary !== n.title ? `<span>${esc(n.summary)}</span>` : ''}</a>`;
 
 export function newsHtml(answer: Answer<NewsItem[]> | null, most: number, showsSummary = false) {

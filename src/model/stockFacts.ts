@@ -4,7 +4,7 @@ import { money } from '../lib/format.ts';
 import { groupBy, roundShares, sumBy } from '../lib/numbers.ts';
 import { clock } from '../state/clock.ts';
 import { SP500_FUNDS, amountHeld, isCrypto, isFund, shownSymbol } from './assets.ts';
-import { holdingValue, previousPrice, quoteFor } from './holdings.ts';
+import { holdingValue, quoteFor } from './holdings.ts';
 import { longTermFrom, lotsOf, undatedShares } from './lots.ts';
 import type { Holding, IsoDate, StockFacts } from './types.ts';
 
@@ -73,24 +73,6 @@ export function portfolioFacts(owned: Holding[]): string[] {
   return facts.filter(Boolean);
 }
 
-/** One a day, in turn. */
-const TIDBITS = [
-  'A stock that falls 50% has to double to get back to where it was.',
-  'The rule of 72: divide 72 by a yearly return to see about how many years it takes to double. At 8%, about 9.',
-  'The S&P 500 is weighted by size, so its largest few companies move it far more than the smallest hundred.',
-  'US markets are open from 9:30 to 4:00 New York time, Monday to Friday. Crypto never closes.',
-  'On the day a stock starts trading without its dividend, its price usually opens lower by about that much.',
-  'A fund that costs 0.03% a year takes $3 a year out of every $10,000. One that costs 1% takes $100.',
-  'Some tickers are jokes: Harley-Davidson is HOG, Southwest Airlines is LUV, and Sotheby’s was BID.',
-  'A stock split changes how many shares you have, not what they are worth together.',
-  'A share price says little about size. What a company is worth is its price times all of its shares.',
-  'Selling at a loss and buying the same stock back within 30 days is a wash sale: in the US that loss cannot be used on your taxes yet.',
-  'The first US index fund for everyday investors opened in 1976. Some called it “Bogle’s Folly”.',
-  'Money in a Roth account grows without tax on the gains, if the rules for taking it out are met.',
-];
-export const tidbitFor = (day: IsoDate) =>
-  TIDBITS[Math.floor(Date.parse(day) / 86_400_000) % TIDBITS.length]!;
-
 /** About one stock. */
 export function stockFacts(symbol: string, held: Holding[], facts: StockFacts): string[] {
   const quote = quoteFor(symbol);
@@ -143,16 +125,4 @@ export function stockFacts(symbol: string, held: Holding[], facts: StockFacts): 
     );
   }
   return lines.filter(Boolean);
-}
-
-/** What moved most today, up or down, largest first. */
-export function bigMoves(holdings: Holding[], most: number) {
-  return groupBy(holdings, (h) => h.sym)
-    .map(([symbol]) => {
-      const quote = quoteFor(symbol);
-      return { symbol, move: quote ? quote.p / previousPrice(quote) - 1 : 0 };
-    })
-    .filter(({ move }) => Math.abs(move) >= BIG_MOVE)
-    .sort((a, b) => Math.abs(b.move) - Math.abs(a.move))
-    .slice(0, most);
 }

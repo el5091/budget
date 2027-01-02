@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (3998 checks, see Testing)
+- [x] App complete and tested (4186 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off (it must be on before inviting anyone, README step 9), and new sign-ups are off (checked Dec 22, 2026). People join by invitation (README step 9); sign-ups stay off, and `inviteOnly` in `config.js` hides the form.
@@ -66,7 +66,7 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
   - It writes `cfg/setup.since`. **Only people who started with the two questions have it**; everything new about setting up (the extra step, the note on Plan, asking for the key) depends on it, so older accounts see no change.
 - **What to set up next** (`#chk`, `checklist.ts`): one line with the first of `steps()` that is not done. It is one of the offers below. Progress lives in the encrypted record `cfg/setup`: `done`, `hide`, `backup` (last backup date), `only` (said to have no other accounts), `sample` (how many entries are made up).
   - **Recovery key** (`app/recoveryDue.ts`): new people are asked after five entries of their own or three days. That is worked out each time from what is in the budget, so nothing can lose it. It then goes before every other offer and cannot be put away until there is a key. Wait for `isRecoveryKeyKnown` before saying there is none.
-- **Parts of a tab** (`.parts` buttons, `showPart(id)` in `router.ts`): Activity has Expenses, Paychecks and Repeating; Plan has This month, Goals and Trends; My account has Account, Look, Your data and Help.
+- **Parts of a tab** (`.parts` buttons, `src/ui/parts.ts`): `showPart(id)` opens one on purpose, `suggestPart(id)` only if none was chosen yet, and a link opens one with `data-show-part`. Activity has Expenses, Paychecks and Repeating; Plan has This month (how it is going), Split (what you set), Goals and Trends; Invest has Your shares, Watching and More (mix, facts, news); My account has Account, Look, Your data and Help.
 
 ## Features (all tested)
 
@@ -354,9 +354,10 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
 - `supabase_test.py` (11): what the real library sends to Supabase for all of that.
 - `prices_test.js` (56): the Supabase function (prices, search, past prices, news, facts, crypto), run in Node with stand-ins.
 - `broker_test.js` (35) / `broker_import_test.py` (47): brokers' files and purchase days; importing, importing again, sorting, sizes.
-- `history_test.js` (34): past prices, gains, the index fund comparison, limits, the mix and the facts, by hand.
+- `history_test.js` (32): past prices, gains, the index fund comparison, limits, the mix and the facts, by hand.
 - `market_queue_test.js` (9): twenty stocks against a service that answers 8 questions a minute, on a pretend clock.
-- `market_test.py` (69): the stock page, charts, news, facts, crypto and retirement accounts; missing keys, hostile headlines, lock, sizes.
+- `market_test.py` (79): the stock page, charts, news, facts, crypto and retirement accounts; missing keys, hostile headlines, lock, sizes.
+- `tidy_pages_test.py` (180): the tabs of Plan and Invest, which one opens when, links into them, and that they fit.
 - `watchlists_test.py` (37): making, renaming, filling and deleting lists.
 - `stock_names_test.js` (19) / `stock_search_test.py` (15): brand names and merging; suggestions by keyboard and mouse, failures, lock, sizes.
 - `invest_page_test.py` (35): the page's totals, names and columns, the price in the form, the chart's scale, sizes in light and dark.

@@ -75,6 +75,7 @@ with sync_playwright() as pw:
         page.wait_for_selector('#su-go')
         page.evaluate("document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
         view('plan')
+        tap('#pv [data-s=plans]')
         check('says how to start', 'Log a paycheck' in text('#pl-c'))
         check('no saved plans yet', page.is_visible('#pl-sw'), False)
         tap('#nv-add')
@@ -103,6 +104,7 @@ with sync_playwright() as pw:
         view('overview')
         check('Overview agrees', '$1,850' in text('#ov-b'))
         view('plan')
+        tap('#pv [data-s=plans]')
         set_box(0, 'savings', '40')
         check('left over is said', note(0), '$60.00 not planned yet')
         page.click('#undo')
@@ -164,13 +166,16 @@ with sync_playwright() as pw:
             for width in (320, 360, 390, 768, 1280):
                 page.set_viewport_size({'width': width, 'height': 844})
                 wait(150)
+                # both halves of Plan
+                tap(f"#pv [data-s={'month' if width in (360, 768) else 'plans'}]")
                 cut = page.evaluate("""[...document.querySelectorAll('[data-v=plan] input,[data-v=plan] .chip,.pp,.us,.brow,.svp')]
                     .filter(e=>e.getClientRects().length&&e.scrollWidth>e.clientWidth+1).map(e=>e.className||e.id||e.dataset.ppb)""")
                 check(f'nothing cut {width} {scheme}', [cut, page.evaluate('document.documentElement.scrollWidth<=innerWidth')], [[], True])
                 if SHOTS and (width, scheme) in ((320, 'dark'), (390, 'light'), (768, 'light'), (1280, 'light'), (1280, 'dark')):
                     page.screenshot(path=f'{SHOTS}/plan-{scheme}-{width}.png', full_page=True)
 
-        check('color dots are not squeezed', page.evaluate("[...document.querySelectorAll('[data-v=plan] .chip i')].every(e=>e.getBoundingClientRect().width===10)"))
+        tap('#pv [data-s=plans]')
+        check('color dots are not squeezed', page.evaluate("[...document.querySelectorAll('[data-v=plan] .chip i')].filter(e=>e.getClientRects().length).every(e=>e.getBoundingClientRect().width===10)"))
         page.click('[data-spd]')
         wait(300)
         check('deleted plan leaves the amounts', [picked(0), boxes(0)], ['Its own amounts', ['850', '50', '100', '0']])
@@ -192,6 +197,7 @@ with sync_playwright() as pw:
         page.click('#pd-go')
         wait(700)
         view('plan')
+        tap('#pv [data-s=plans]')
         check('scaled to what came in', [picked(0), boxes(0)], ['Rent <b>check', ['1275', '75', '150', '0']])
         tap('#lockb')
         wait(300)
