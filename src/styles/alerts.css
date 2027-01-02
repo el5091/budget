@@ -20,7 +20,11 @@
 }
 #qst > span:last-child {
   display: flex;
+  align-items: center;
   gap: 16px;
+}
+#qst .lk {
+  min-height: 24px;
 }
 #qst .mute {
   font-weight: 400;

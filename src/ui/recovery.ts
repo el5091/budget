@@ -9,7 +9,7 @@ import { saveFile } from '../lib/saveFile.ts';
 import { inGroups, lastGroup, tidyKey } from '../security/recoveryKey.ts';
 import type { IsoDate } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
-import { drawChecklist } from './checklist.ts';
+import { drawOffers } from './offers.ts';
 import { drawRecoverButton, onLockScreen } from './lockScreen.ts';
 import { toast } from './toast.ts';
 
@@ -21,7 +21,7 @@ export function drawRecovery() {
   void checkRecoveryKey().then((isNews) => {
     if (isNews) {
       drawRecovery();
-      drawChecklist();
+      drawOffers();
     }
   });
   const made = recoveryKeyDate();
@@ -86,7 +86,7 @@ async function turnOn() {
   }
   $dialog('#rk').close();
   drawRecovery();
-  drawChecklist();
+  drawOffers();
   toast('Your recovery key is on');
 }
 
@@ -127,7 +127,7 @@ export function initRecovery() {
   confirmTwice($button('#rk-off'), { ask: () => 'Tap again to remove' }, () => {
     removeRecoveryKey();
     drawRecovery();
-    drawChecklist();
+    drawOffers();
     toast('Recovery key removed. Backup files made while it was on still open with it');
   });
 }

@@ -32,11 +32,12 @@ def steps(t):
     check('undone', page.input_value('#pr-by'), 'month')
 
     log('pay', {'#p-date': '2026-12-24', '#p-src': 'Work', '#p-gross': '2000', '#p-tax': '400'}, {'#p-rep': 'biweekly'})
+    log('pay', {'#p-date': '2026-12-10', '#p-src': 'Work', '#p-gross': '2000', '#p-tax': '400'})
     log('exp', {'#e-date': '2026-12-28', '#e-desc': 'Groceries', '#e-amt': '100'}, {'#e-cat': 'needs'})
     log('exp', {'#e-date': '2026-12-20', '#e-desc': 'Old thing', '#e-amt': '40'}, {'#e-cat': 'wants'})
     t.view('overview')
     check('January starts empty', [label(), text('#k-net'), text('#k-sp')], ["Jan 2027’27", '$0', '$0'])
-    check('offered', text('#prc-n'), 'You are paid every 2 weeks. Your budget can follow that: this one would run Dec 24 – Jan 6, and the next starts when you are paid.')
+    check('offered', text('#prc-n'), 'You are paid every 2 weeks. This one would run Dec 24 – Jan 6.')
     t.fits('#prc,#prc *', 'offer')
     tap('#prc-y', 600)
     check('one budget', [label(), text('#k-net'), text('#k-sp')], ['Dec 24 – Jan 6', '$1,600', '$100'])

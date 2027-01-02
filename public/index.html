@@ -105,48 +105,55 @@
                 <div id="al-l" role="group" aria-label="Alerts" hidden></div>
               </section>
               <div id="ofr">
-                <div id="yrc" hidden>
-                  <div>
-                    <h2 id="yrc-t"></h2>
-                    <p>What you earned, spent and saved, in a few taps.</p>
-                  </div>
-                  <div class="row">
-                    <button type="button" class="pri" id="yrc-go">See your year</button
-                    ><button type="button" id="yrc-x">Not now</button>
-                  </div>
+                <div id="yrc" class="ofr" hidden>
+                  <button type="button" id="yrc-go">
+                    <span><b id="yrc-t"></b></span><span class="lk">See your year</span>
+                  </button>
+                  <button type="button" class="x" id="yrc-x" aria-label="Not now" data-tip="Not now">
+                    ×
+                  </button>
                 </div>
                 <div id="wkc" class="ofr" hidden>
-                  <div>
-                    <h2>Weekly check-in</h2>
-                    <p class="mute" id="wkc-n"></p>
-                  </div>
-                  <div class="row">
-                    <button type="button" class="pri" data-week>Look at your week</button
-                    ><button type="button" id="wkc-x">Not this week</button>
-                  </div>
+                  <button type="button" data-week>
+                    <span><b>Weekly check-in</b> <span class="mute" id="wkc-n"></span></span
+                    ><span class="lk">Look at your week</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="x"
+                    id="wkc-x"
+                    aria-label="Not this week"
+                    data-tip="Not this week"
+                  >
+                    ×
+                  </button>
                 </div>
                 <div id="prc" class="ofr" hidden>
-                  <div>
-                    <h2>Budget by paycheck?</h2>
-                    <p class="mute" id="prc-n"></p>
-                  </div>
-                  <div class="row">
-                    <button type="button" class="pri" id="prc-y">Use my paydays</button
-                    ><button type="button" id="prc-x">Keep months</button>
-                  </div>
+                  <button type="button" id="prc-y">
+                    <span><b>Budget by paycheck?</b> <span class="mute" id="prc-n"></span></span
+                    ><span class="lk">Use my paydays</span>
+                  </button>
+                  <button type="button" class="x" id="prc-x" aria-label="Keep months" data-tip="Keep months">
+                    ×
+                  </button>
                 </div>
-                <div id="chk" hidden>
-                  <div class="hd">
-                    <div>
-                      <h2>Get started</h2>
-                      <p class="mute" id="chk-n"></p>
-                    </div>
-                    <button class="sg" id="chk-hide">Hide</button>
-                  </div>
-                  <div id="chk-l"></div>
+                <div id="chk" class="ofr" hidden>
+                  <button type="button" id="chk-go">
+                    <span><b id="chk-t"></b> <span class="mute" id="chk-n"></span></span
+                    ><span class="lk">Start</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="x"
+                    id="chk-hide"
+                    aria-label="Hide these steps"
+                    data-tip="Hide these steps"
+                  >
+                    ×
+                  </button>
                   <div id="empty">
                     <span class="mute">Just looking?</span
-                    ><button class="sg" id="sample">Load sample data</button>
+                    ><button type="button" class="sg" id="sample">Load sample data</button>
                   </div>
                 </div>
               </div>

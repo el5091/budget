@@ -1,6 +1,6 @@
-/* The starter checklist on Overview. */
+/* What to set up next, on Overview. */
 import { recoveryKeyDate } from '../app/recovery.ts';
-import { $, $button, closest, setHtml } from '../lib/dom.ts';
+import { $, $button } from '../lib/dom.ts';
 import { isExtra } from '../model/moneyIn.ts';
 import { TARGETS_ID } from '../model/targets.ts';
 import { isLoaded, records } from '../state/records.ts';
@@ -19,6 +19,7 @@ interface Item {
   isDone: () => boolean;
   open: () => void;
 }
+/** Done one after the other: Overview only names the next. */
 const ITEMS: Item[] = [
   {
     key: 'acct',
@@ -57,6 +58,11 @@ const ITEMS: Item[] = [
   { key: 'bk', text: 'Save a backup', isDone: () => !!setupProgress().backup, open: openBackup },
 ];
 
+const nextItem = () => ITEMS.find((item) => !item.isDone());
+/** Without these there is not much of a budget yet. The others improve or protect what is there. */
+const FIRST = ['acct', 'pay', 'exp'];
+export const isStarting = () => ITEMS.some((item) => FIRST.includes(item.key) && !item.isDone());
+
 export function drawChecklist() {
   const progress = setupProgress();
   const isOpen = !!session.key && isLoaded();
@@ -64,16 +70,12 @@ export function drawChecklist() {
   const done = ITEMS.filter((item) => item.isDone()).length;
   const isUseful = isEmpty || (!progress.hide && done < ITEMS.length);
   $('#chk').hidden = !(isOpen && isUseful);
+  const next = nextItem();
+  $('#chk-go').dataset.chk = next?.key ?? '';
+  $('#chk-t').textContent = next ? `Next: ${next.text}` : '';
   $('#chk-n').textContent = `${done} of ${ITEMS.length} done`;
   $('#chk-hide').hidden = isEmpty;
   $('#empty').classList.toggle('show', isOpen && isEmpty);
-  setHtml(
-    $('#chk-l'),
-    ITEMS.map(({ key, text, isDone }) => {
-      const [mark, note] = isDone() ? ['✓', '<span class="vh"> — done</span>'] : ['', ''];
-      return `<button data-chk="${key}"${mark ? ' disabled' : ''}><i aria-hidden="true">${mark}</i><span>${text}${note}</span></button>`;
-    }).join(''),
-  );
   if (!isEmpty || progress.done) {
     closeSetupIfOpen();
   } else if (isOpen) {
@@ -82,12 +84,9 @@ export function drawChecklist() {
 }
 
 export function initChecklist() {
-  $('#chk-l').addEventListener('click', (event) => {
-    const button = closest<HTMLButtonElement>(event, 'button');
-    ITEMS.find((item) => item.key === button?.dataset.chk)?.open();
-  });
+  $('#chk-go').addEventListener('click', () => nextItem()?.open());
   $button('#chk-hide').addEventListener('click', () => {
     void saveSetupProgress({ hide: true });
-    toast('Checklist hidden', () => saveSetupProgress({ hide: false }));
+    toast('No more steps to set up will be shown', () => saveSetupProgress({ hide: false }));
   });
 }

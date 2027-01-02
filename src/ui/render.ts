@@ -15,7 +15,6 @@ import { drawStockForm } from './addStock.ts';
 import { drawAlerts } from './alerts.ts';
 import { drawBackupStatus } from './backup.ts';
 import { drawBreakdown } from './breakdown.ts';
-import { drawChecklist } from './checklist.ts';
 import { drawDashSettings, drawOverviewCards } from './editDashboard.ts';
 import { drawDeviceUnlock } from './deviceUnlock.ts';
 import { drawGoals } from './goals.ts';
@@ -24,6 +23,7 @@ import { drawIous } from './iouList.ts';
 import { drawIconSettings } from './iconPicker.ts';
 import { drawLook } from './look.ts';
 import { drawMoneyFlow } from './moneyFlow.ts';
+import { drawOffers } from './offers.ts';
 import { drawOverview, drawSummary } from './overview.ts';
 import { drawPeriod } from './period.ts';
 import { drawPlan } from './plan.ts';
@@ -37,8 +37,6 @@ import { drawStock } from './stockPage.ts';
 import { drawSubcategorySettings } from './subcategorySettings.ts';
 import { drawTrends } from './trends.ts';
 import { drawUpcoming } from './upcoming.ts';
-import { drawWeekly } from './weekly.ts';
-import { drawYearReview } from './yearReview.ts';
 
 function drawUnreadableNotice() {
   const count = session.key ? unreadableCount() : 0;
@@ -82,9 +80,7 @@ export function render() {
   drawUpcoming();
   drawSafeToSpend();
   drawAlerts();
-  drawWeekly();
-  drawYearReview();
-  drawChecklist();
+  drawOffers();
   drawOverviewCards();
   drawDashSettings();
   drawBackupStatus();

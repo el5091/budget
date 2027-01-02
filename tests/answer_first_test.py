@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 from harness import Suite, serve
 
 
-def steps(t):
+def questions(t):
     page, check, tap, text = t.page, t.check, t.tap, t.text
     seen = lambda *ids: [i for i in ids if page.is_visible(i)]
     top = lambda s: page.evaluate("s=>document.querySelector(s).getBoundingClientRect().top+scrollY", s)
@@ -79,7 +79,100 @@ def steps(t):
     check('undo asks again', line(), 'How much was Water?Answer')
 
 
+def offers(t):
+    page, check, tap, text = t.page, t.check, t.tap, t.text
+    OFFERS = ('#chk', '#yrc', '#wkc', '#prc')
+    offered = lambda: [i for i in OFFERS if page.is_visible(i)]
+    under = lambda: page.evaluate("(()=>{const o=document.querySelector('#ofr'),n=document.querySelector('#sts');return o.getBoundingClientRect().top>=n.getBoundingClientRect().bottom})()")
+
+    t.visit('2026-12-27')
+    t.sign_up('offers@example.com')
+    check('first, what to set up next', [offered(), text('#chk-go'), page.is_visible('#chk-hide'), page.is_visible('#sample')], [['#chk'], 'Next: Add your accounts 0 of 6 doneStart', False, True])
+    t.fits('#chk,#chk *', 'offer-new')
+    t.add_account('Chase', 'checking', '1000')
+    check('then the next step', [text('#chk-t'), page.is_visible('#sample')], ['Next: Set up your paycheck', False])
+    page.click('#chk-go')
+    check('leads there', page.is_visible('#f-pay'))
+    page.fill('#p-src', 'Work')
+    page.fill('#p-net', '1000')
+    page.fill('#p-date', '2026-12-24')
+    page.select_option('#p-rep', 'biweekly')
+    tap('#f-pay .pri', 700)
+    check('no question about budgets after one paycheck', [offered(), text('#chk-t')], [['#chk'], 'Next: Choose your targets'])
+    page.click('#chk-hide')
+    page.wait_for_timeout(500)
+    check('can be put away', offered(), [])
+    tap('#undo', 600)
+    check('and back', offered(), ['#chk'])
+    t.visit('2027-01-07')
+    check('still one', offered(), ['#chk'])
+    page.click('#chk-hide')
+    page.wait_for_timeout(500)
+    check('nothing takes its place today', offered(), [])
+    page.reload()
+    page.wait_for_timeout(1500)
+    check('also after opening again', offered(), [])
+    t.visit('2027-01-08')
+    check('two paychecks: budgets by paycheck', [offered(), text('#prc-n')], [['#prc'], 'You are paid every 2 weeks. This one would run Jan 7 – Jan 20.'])
+    t.fits('#prc,#prc *', 'offer-paydays')
+    check('under the number', under())
+
+
+def offers_later(t):
+    page, check, tap = t.page, t.check, t.tap
+    offered = lambda: [i for i in ('#chk', '#yrc', '#wkc', '#prc') if page.is_visible(i)]
+    t.visit('2026-12-27')
+    t.sign_up('later@example.com')
+    tap('#sample', 1500)
+    check('the year comes before the week', offered(), ['#yrc'])
+    t.fits('#yrc,#yrc *', 'offer-year')
+    page.click('#yrc-x')
+    page.wait_for_timeout(500)
+    check('one a day', offered(), [])
+    tap('#undo', 600)
+    check('unless it is undone', offered(), ['#yrc'])
+    page.click('#yrc-x')
+    page.wait_for_timeout(500)
+    t.visit('2026-12-28')
+    check('the next on another day', offered(), ['#wkc'])
+    t.fits('#wkc,#wkc *', 'offer-week')
+    page.click('#wkc [data-week]')
+    page.click('#wk-ok')
+    page.wait_for_timeout(500)
+    check('looked at: done for today', offered(), [])
+    t.visit('2026-12-29')
+    last = offered()
+    check('and one of the others after that', len(last), 1)
+
+    # where the numbers are
+    tap('#de-go')
+    for _ in range(4):
+        tap('[data-dc=numbers] > .dce [data-e=down]', 50)
+    tap('#de-ok', 500)
+    check('goes along with the numbers', [page.evaluate("document.querySelector('#ofr').parentElement.dataset.dc"), offered()], ['numbers', last])
+    tap('#de-go')
+    tap('[data-dc=numbers] > .dce [data-e=options]', 50)
+    tap('[data-dc=numbers] > .dce [data-e=hide]', 50)
+    tap('#de-ok', 500)
+    check('without them it waits at the end', [page.evaluate("[...document.querySelectorAll('#dash > *')].filter(e=>e.getClientRects().length).at(-1).id"), offered()], ['ofr', last])
+    tap('#de-go')
+    check('not while arranging', page.is_visible('#ofr'), False)
+    tap('#de-no')
+    check('usable again', page.evaluate("document.querySelector('#ofr').inert"), False)
+
+
 serve()
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
-    Suite(browser.new_context(viewport={'width': 1280, 'height': 900}), sys.argv[1] if len(sys.argv) > 1 else None).run(steps)
+    shots = sys.argv[1] if len(sys.argv) > 1 else None
+    suite = Suite(browser.new_context(viewport={'width': 1280, 'height': 900}), shots)
+
+    def each_person(t):
+        for steps in (questions, offers, offers_later):
+            person = Suite(browser.new_context(viewport={'width': 1280, 'height': 900}), shots)
+            person.failures = t.failures
+            steps(person)
+            t.passed += person.passed
+            t.errors += person.errors
+
+    suite.run(each_person)

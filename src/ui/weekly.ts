@@ -85,9 +85,7 @@ export function drawWeekly() {
   const week = lastWeek();
   const isShown = isWaiting();
   $('#wkc').hidden = !isShown;
-  $('#wkc-n').textContent = isShown
-    ? `${nameOf(week)}: what you spent, what is next, and whether your balances are right.`
-    : '';
+  $('#wkc-n').textContent = isShown ? nameOf(week) : '';
   const { off } = checkIn();
   $('#me-wk').textContent = off
     ? 'Off. You can still look at last week here.'

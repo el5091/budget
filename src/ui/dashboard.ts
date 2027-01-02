@@ -158,11 +158,14 @@ export function drawDashboard() {
   const hidden = [...fixed.values()].filter((element) => !shown.has(element));
   hidden.forEach((element) => (element.hidden = true));
 
-  // the offers follow the warnings while those come first, and are first otherwise
-  const order = [...shown];
-  const first = order.findIndex((element) => !element.hidden || element.dataset.dc === 'attention');
-  const place = order[first]?.dataset.dc === 'attention' ? first + 1 : 0;
-  putInOrder([...order.toSpliced(place, 0, $('#ofr')), ...hidden]);
+  // offers stand right under the numbers, wherever those are; without them they can wait until the end
+  const numbers = fixed.get('numbers')!;
+  const offers = $('#ofr');
+  const hasNumbers = !numbers.hidden && !draft;
+  if (hasNumbers && offers.parentElement !== numbers) {
+    numbers.append(offers);
+  }
+  putInOrder([...shown, ...(hasNumbers ? [] : [offers]), ...hidden]);
   setWidths(visible);
   drawCardCharts();
   drawJump();

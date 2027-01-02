@@ -37,10 +37,12 @@ def steps(t):
     slide = lambda: text('#yr-l')
     offered = lambda: page.is_visible('#yrc')
 
-    t.visit('2026-12-28')
+    t.visit('2026-12-26')
     t.sign_up('year@example.com')
     check('nothing logged, nothing to show', [offered(), page.query_selector('#me-yr button')], [False, None])
     t.add_account('Checking', 'checking', '1000')
+    tap('#chk-hide')  # what to set up next comes before the year
+    t.visit('2026-12-28')
     t.add_account('Rainy day', 'savings', '0')
     pay('2000', '2026-10-02')
     pay('2500', '2026-11-02')

@@ -1,7 +1,7 @@
 /* Budgets by month or by payday: how one is called, the choice on Plan, and the offer on Overview. */
 import { daysBetween, monthName, shortDate, yearOf } from '../lib/dates.ts';
 import { $, $$, $button, $select, optionHtml, setHtml } from '../lib/dom.ts';
-import { nameOfPay } from '../model/moneyIn.ts';
+import { isExtra, nameOfPay } from '../model/moneyIn.ts';
 import {
   ANY_PAYCHECK,
   PERIOD_ID,
@@ -21,7 +21,7 @@ import type { Period } from '../model/period.ts';
 import { FREQUENCIES } from '../model/schedule.ts';
 import type { Frequency, PeriodSettings, RepeatingPaycheck } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
-import { deleteRecord, isLoaded, saveRecord } from '../state/records.ts';
+import { deleteRecord, isLoaded, records, saveRecord } from '../state/records.ts';
 import { toast } from './toast.ts';
 
 const FAR_DAYS = 300;
@@ -72,7 +72,6 @@ export function drawPeriod() {
     element.textContent = `this ${word}`;
   }
   drawChoice();
-  drawOffer();
 }
 
 function drawChoice() {
@@ -112,14 +111,17 @@ export const perPeriodNote = () =>
 
 const howOften = (rule: RepeatingPaycheck) =>
   rule.freq === 'semi' ? 'on the 1st and 15th' : frequencyOf(rule);
+/** How many paychecks have to be logged first: a newcomer has enough to take in. */
+const ENOUGH_PAYCHECKS = 2;
 /** Offered once to someone with a repeating paycheck, unless it comes on the 1st of the month anyway. */
-function drawOffer() {
+export function drawPeriodOffer() {
   const rule = followedRule();
   const isMonth = rule?.freq === 'monthly' && (rule.day || 1) === 1;
-  const isShown = !!rule && !isMonth && isLoaded() && !savedPeriod();
+  const logged = records.pay.filter((p) => !isExtra(p) && p.date <= clock.today).length;
+  const isShown = !!rule && !isMonth && logged >= ENOUGH_PAYCHECKS && isLoaded() && !savedPeriod();
   $('#prc').hidden = !isShown;
   $('#prc-n').textContent = isShown
-    ? `You are paid ${howOften(rule)}. Your budget can follow that: this one would run ${rangeText(scheduledPeriod(rule, clock.today))}, and the next starts when you are paid.`
+    ? `You are paid ${howOften(rule)}. This one would run ${rangeText(scheduledPeriod(rule, clock.today))}.`
     : '';
 }
 

@@ -33,9 +33,8 @@
     align-self: center;
   }
 }
-/* questions and offers bring their own space below */
-.dc[data-dc='attention'],
-#ofr {
+/* questions and warnings bring their own space below */
+.dc[data-dc='attention'] {
   margin-bottom: calc(0px - var(--rg));
 }
 #ofr:not(:has(> :not([hidden]))) {

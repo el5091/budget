@@ -26,6 +26,7 @@ def steps(t):
     t.add_account('Checking', 'checking', '800')
     t.add_account('Visa <b>', 'credit', '60')
     t.view('overview')
+    tap('#chk-hide')  # what to set up next comes before the week
     check('nothing to look back at', [shown(), page.is_visible('#al-l')], [False, False])
     expense('Corner cafe', '25', '2026-12-09')
     expense('Rent', '900', '2026-12-18', 'needs', 'monthly')

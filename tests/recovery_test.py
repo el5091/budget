@@ -55,7 +55,7 @@ def steps(t):
     t.sign_up(EMAIL)
     t.add_account('Checking', 'checking', '5000')
     t.view('overview')
-    check('checklist asks for one', 'Save a recovery key' in text('#chk-l'))
+    check('one step of setting up is done', text('#chk-n'), '1 of 6 done')
     t.view('me')
     check('says what is at stake', ['lost for good' in text('#rk-m'), page.is_visible('#rk-off')], [True, False])
     tap('#lockb')
@@ -84,7 +84,7 @@ def steps(t):
     check('file has the key', [first in saved, download.value.suggested_filename], [True, 'budget-recovery-key.txt'])
     turn_on(first)
     check('on', [text('#rk-m').startswith('Made Dec 24, 2026.'), page.is_visible('#rk-off')], [True, True])
-    check('ticked off', 'Save a recovery key — done' in text('#chk-l'))
+    check('a second step done', text('#chk-n'), '2 of 6 done')
     server = json.dumps(dump())
     check('server never sees the key', [first in server, first.replace('-', '') in server, sorted(row())], [False, False, ['made', 'salt', 'v', 'wk']])
 
@@ -172,10 +172,11 @@ def steps(t):
     # a damaged row, and one left over from another budget, count as none
     post = lambda data: urllib.request.urlopen(urllib.request.Request(API + '/upsert', json.dumps({'uid': uid, 'rows': [{'coll': 'vault', 'id': 'recovery', 'data': data, 'deleted': data is None}]}).encode(), {'content-type': 'application/json'}))
     good = row()
+    check('a key counts as a step', text('#chk-n'), '3 of 6 done')
     for name, data in (('empty', {}), ('text', 'x'), ('half', {**good, 'made': None}), ('foreign', {**good, 'made': good['wk']})):
         post(data)
         page.wait_for_timeout(2000)
-        check(f'{name} row is no key', ['You have none' in text('#rk-m'), page.is_visible('#rk-off') if t.view('me') is None else 0, 'Save a recovery key — done' in text('#chk-l')], [True, False, False])
+        check(f'{name} row is no key', ['You have none' in text('#rk-m'), page.is_visible('#rk-off') if t.view('me') is None else 0, text('#chk-n')], [True, False, '2 of 6 done'])
     before = len(dump())
     tap('#nv-add', 50)
     page.fill('#e-quick', 'tea 3')

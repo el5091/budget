@@ -1,25 +1,38 @@
+/* Offers (offers.ts): a line to open it, and × to put it away */
 .ofr:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px 24px;
   background: var(--soft);
   border-radius: 16px;
-  padding: 20px;
-  margin-bottom: 24px;
 }
-.ofr h2 {
-  font-size: 28px;
-}
-.ofr .row {
+.ofr > button:first-child {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 20px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 0 8px 16px;
+  background: none;
+  text-align: left;
+  font-weight: 400;
+  white-space: normal;
 }
-#wkc-x,
-#prc-x {
-  background: var(--bg);
+.ofr > button:first-child:has(+ [hidden]) {
+  padding-right: 16px;
+}
+.ofr .x {
+  width: 44px;
+  min-height: 44px;
+}
+.ofr .lk {
+  min-height: 28px;
+}
+[data-dc='numbers'] > #ofr {
+  margin-top: 24px;
 }
 #wk .big {
   font-size: var(--big);
