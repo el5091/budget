@@ -1,19 +1,17 @@
-#accounts {
-  background: var(--soft);
-}
 .alloc {
   display: flex;
   height: 34px;
   border-radius: 8px;
   overflow: hidden;
   margin-bottom: 10px;
-  background: var(--line);
+  background: var(--soft);
+}
+.alloc:empty {
+  display: none;
 }
 .alloc div {
   height: 100%;
-}
-.alloc div {
-  box-shadow: inset -2px 0 var(--soft);
+  box-shadow: inset -2px 0 var(--bg);
 }
 .alloc.debt {
   height: 14px;
@@ -49,12 +47,12 @@
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 14px;
+  gap: 16px;
 }
 .card {
-  background: var(--bg);
-  border-radius: 14px;
-  padding: 18px;
+  background: var(--soft);
+  border-radius: 16px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -88,6 +86,7 @@
   gap: 8px;
 }
 .card button {
+  background: var(--bg);
   min-height: 36px;
   padding: 0 12px;
   font-size: 14px;
