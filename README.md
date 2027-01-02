@@ -74,7 +74,7 @@ In Supabase, open **Authentication → Sign In / Providers**:
 ## Step 6 — First run (5 min)
 
 1. Open your app address.
-2. Tap **New here? Create your account** (if you see **I have an invitation** instead, remove `inviteOnly` from `public/config.js` for now) and enter your email and an **account password**. This is your sync login.
+2. Tap **New here? Create your account** (if you see **I have an invitation** instead, remove `inviteOnly` from `public/config.js` for now) and enter your email and an **sign-in password**. This is your sync login.
 3. Create your **passphrase**. This encrypts your budget. Use at least 12 characters; **Suggest a strong one** makes one for you.
 4. Answer two questions: what is in the account you spend from, and when your next payday is. You can skip both. Overview then names what is left to set up, one step at a time: savings, cards and loans, how you split your pay, and a backup.
 
@@ -82,7 +82,7 @@ In Supabase, open **Authentication → Sign In / Providers**:
 
 | | What it does | If you forget it |
 |---|---|---|
-| Account password | Signs a device in to sync | Tap **Forgot your password?** for a code by email (after step 9), or reset it from Supabase (Authentication → Users) |
+| Sign-in password | Signs a device in to sync | Tap **Forgot your password?** for a code by email (after step 9), or reset it from Supabase (Authentication → Users) |
 | Passphrase | Encrypts and decrypts your data | **Nobody can reset it for you.** After five entries or three days, the app asks you to make a **recovery key**; you can do it sooner in My account. Keep it on paper or in a password manager: it lets you set a new passphrase. Without one, your data can only be erased and started over, or restored from a backup made with a passphrase you remember |
 
 Now go back to Supabase → **Authentication → Sign In / Providers** and turn **off "Allow new users to sign up"**, then save. This stops anyone who finds your app's address from creating an account on your database. They couldn't see your data anyway, but they could use up your free storage.
@@ -163,7 +163,7 @@ Push changes to `main`. GitHub checks them, and the app updates only if every ch
 | "This copy is not connected to a sync server yet" | `public/config.js` still has placeholders. Redo step 3 and push it. |
 | "Sync paused — retrying" | Check you're online. If it stays, your Supabase project may be paused. Resume it in the dashboard. |
 | Sign-in says "Email not confirmed" | Turn off **Confirm email** (step 4), or click the link in the confirmation email. |
-| "That email or password is not right" | That's the account password, not your passphrase. |
+| "That email or password is not right" | That's the sign-in password, not your passphrase. |
 | The iPhone app asks you to sign in again after weeks unused | iPhone sometimes clears storage for apps not opened in a while. Sign in and enter your passphrase; your data comes back from sync. |
 
 ## What's private, exactly

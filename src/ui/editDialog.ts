@@ -98,14 +98,14 @@ const FIELDS = {
   cat: { label: 'Kind', control: 'category' },
   sub: { label: 'Category', control: 'subcategory' },
   from: { label: 'Paid from', control: 'account', wide: true },
-  to: { label: 'Goes into or pays down', control: 'account', wide: true },
+  to: { label: 'Goes into or pays off', control: 'account', wide: true },
   src: { label: 'Source', control: 'text', wide: true },
   what: { label: 'What is it?', control: 'text', wide: true },
   into: { label: 'Goes into', control: 'account', wide: true },
   inplan: { label: 'Count it in my plan', control: 'check' },
-  gross: { label: 'Gross', control: 'money' },
+  gross: { label: 'Pay before taxes', control: 'money' },
   tax: { label: 'Taxes', control: 'money' },
-  ded: { label: 'Deductions', control: 'money' },
+  ded: { label: 'Other amounts taken out', control: 'money' },
   net: { label: 'Take-home', control: 'money' },
   split: { label: '', control: 'split' },
   who: { label: 'Who', control: 'text' },
@@ -248,13 +248,13 @@ const expense: Editor<Expense> = {
     isRefund(e) && bucketInfo(e.cat)?.accountType
       ? notARefund('untick it and pick Transfer as its kind')
       : othersShare(e)
-        ? `${shareText(e)} To change it, edit the IOU under Owed to me.`
+        ? `${shareText(e)} To change it, edit it under Money owed to me.`
         : loggedByRule(e),
   read(old) {
     const fields = readExpenseFields();
     const others = othersShare(old);
     if (others && (checked('back') || fields.amt < others)) {
-      return { error: `Others owe you ${money(others)} of this. Change those IOUs first.` };
+      return { error: `Others owe you ${money(others)} of this. Change that under Money owed to me first.` };
     }
     const refund = checked('back') ? { amt: -fields.amt, to: '' } : {};
     return fields.desc && fields.amt > 0
@@ -298,7 +298,7 @@ const extraMoney: Editor<Paycheck> = {
 };
 
 const iou: Editor<Iou> = {
-  title: () => 'Edit IOU',
+  title: () => 'Edit money owed',
   note(o) {
     const whole = findRecord('exp', o.exp);
     return whole ? `Part of ${whole.desc}, ${money(whole.amt)} on ${shortDate(whole.date)}.` : '';

@@ -53,24 +53,24 @@ def steps(t):
         page.fill(box, value)
     tap('#f-pay .pri', 600)
     add('Mystery', '100', 'wants', '')
-    check('no categories yet: as before', names(), ['Gross pay', 'Taxes', 'Deductions', 'Take-home', 'Wants', 'Unassigned'])
+    check('no categories yet: as before', names(), ['Before taxes', 'Taxes', 'Taken out', 'Take-home', 'Wants', 'Not spent yet'])
     for one in SPENT:
         add(*one)
     add('Emergency', '200', 'savings', '')
     t.view('overview')
-    check('needs and wants, biggest first', names(), ['Gross pay', 'Taxes', 'Deductions', 'Take-home', 'From balances', 'Needs', 'Wants', 'Savings', 'Housing', 'Utilities', 'Phone & internet', 'Other Needs', 'Groceries', 'Dining out', 'Shopping', 'Other Wants'])
+    check('needs and wants, biggest first', names(), ['Before taxes', 'Taxes', 'Taken out', 'Take-home', 'From balances', 'Needs', 'Wants', 'Savings', 'Housing', 'Utilities', 'Phone & internet', 'Other Needs', 'Groceries', 'Dining out', 'Shopping', 'Other Wants'])
     check('with amounts', all(x in text('#sk') for x in ('Groceries$620', 'Housing$900', 'Other Needs$101')))
     for scheme in ('light', 'dark'):
         page.emulate_media(color_scheme=scheme)
         page.wait_for_timeout(100)
         now = colors()
         parts = ['Housing', 'Utilities', 'Phone & internet', 'Groceries', 'Dining out', 'Shopping']
-        check(f'every category has its own color {scheme}', len({now[n] for n in parts + ['Needs', 'Wants', 'Other Wants', 'From balances', 'Taxes', 'Deductions', 'Take-home']}), 13)
+        check(f'every category has its own color {scheme}', len({now[n] for n in parts + ['Needs', 'Wants', 'Other Wants', 'From balances', 'Taxes', 'Taken out', 'Take-home']}), 13)
         check(f'and what is left is one gray {scheme}', now['Other Needs'], now['Other Wants'])
     readable('split')
     page.set_viewport_size({'width': 390, 'height': 844})
     page.wait_for_timeout(300)
-    check('on a phone they replace their bucket', names(), ['Gross pay', 'Taxes', 'Deductions', 'Take-home', 'From balances', 'Housing', 'Utilities', 'Phone & inter…', 'Other Needs', 'Groceries', 'Dining out', 'Shopping', 'Other Wants', 'Savings'])
+    check('on a phone they replace their bucket', names(), ['Before taxes', 'Taxes', 'Taken out', 'Take-home', 'From balances', 'Housing', 'Utilities', 'Phone & inter…', 'Other Needs', 'Groceries', 'Dining out', 'Shopping', 'Other Wants', 'Savings'])
     page.set_viewport_size({'width': 1280, 'height': 900})
     page.wait_for_timeout(300)
     green = colors()['Groceries']

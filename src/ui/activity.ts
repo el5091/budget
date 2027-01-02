@@ -79,9 +79,9 @@ function paycheckRow(paycheck: Paycheck) {
   const ref = refTo('pay', paycheck);
   const accounts = paidInto(paycheck);
   const { gross, tax, ded, net } = paycheck;
-  const deductions = ded ? `<small class="mute"> + ${money(ded)} deductions</small>` : '';
+  const deductions = ded ? `<small class="mute"> + ${money(ded)} taken out</small>` : '';
   const onPhone = (label: string) => `<span class="mo">${label} </span>`;
-  return `<tr data-ed="${ref}">${dateCell(paycheck)}<td class="a"><b>${esc(paycheck.src || 'Paycheck')}</b></td><td class="r m">${onPhone('Gross')}${money(gross)}</td><td class="r m">${onPhone('Taxes')}${money(tax)}${deductions}</td><td class="r b"><b class="up">+${money(net)}</b></td><td class="r m">${gross ? taxRate(tax, gross) : '—'}</td><td class="m mute">${accounts ? onPhone('→') : ''}${accounts}</td>${deleteCell(ref)}</tr>`;
+  return `<tr data-ed="${ref}">${dateCell(paycheck)}<td class="a"><b>${esc(paycheck.src || 'Paycheck')}</b></td><td class="r m">${onPhone('Before taxes')}${money(gross)}</td><td class="r m">${onPhone('Taxes')}${money(tax)}${deductions}</td><td class="r b"><b class="up">+${money(net)}</b></td><td class="r m">${gross ? taxRate(tax, gross) : '—'}</td><td class="m mute">${accounts ? onPhone('→') : ''}${accounts}</td>${deleteCell(ref)}</tr>`;
 }
 function extraRow(entry: Paycheck) {
   const ref = refTo('pay', entry);
@@ -103,7 +103,7 @@ export function drawPaychecks(stats: MonthStats) {
   const ded = sumBy(thisYear, (p) => p.ded ?? 0);
   const net = sumBy(thisYear, (p) => p.net);
   $('#p-ytd').textContent = thisYear.length
-    ? `${year} so far: ${moneyWhole(gross)} gross · ${moneyWhole(tax)} taxes (${gross ? taxRate(tax, gross) : '0%'}) · ${ded ? `${moneyWhole(ded)} deductions · ` : ''}${moneyWhole(net)} take-home ·`
+    ? `${year} so far: ${moneyWhole(gross)} before taxes · ${moneyWhole(tax)} taxes (${gross ? taxRate(tax, gross) : '0%'}) · ${ded ? `${moneyWhole(ded)} taken out · ` : ''}${moneyWhole(net)} take-home ·`
     : '';
 
   setHtml(

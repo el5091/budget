@@ -52,7 +52,7 @@ try:
     p.click('.spm [data-spx]');ck('removing the last account leaves the rest to the one above',[label('#p-to'),p.locator('#p-parts .spr').count()],['Discover',1])
     p.select_option('#p-to',label='Chase');T('#f-pay .pri');W(800)
     cards=J("document.querySelector('#accounts').textContent");ck('money lands in both',['$3,584.47' in cards,'$700.00' in cards],[True,True])
-    row=J("document.querySelector('#pt').textContent");ck('row shows both parts',['$900.00' in row,'$285.49 deductions' in row],[True,True]);ck('which banks got paid',J("[...document.querySelectorAll('#skb span')].map(e=>e.textContent)"),['Take-home went to','Chase $2,091','Ally $200']);ck('flow has deductions','Deductions' in J("document.querySelector('#sk').textContent"),True)
+    row=J("document.querySelector('#pt').textContent");ck('row shows both parts',['$900.00' in row,'$285.49 taken out' in row],[True,True]);ck('which banks got paid',J("[...document.querySelectorAll('#skb span')].map(e=>e.textContent)"),['Take-home went to','Chase $2,091','Ally $200']);ck('flow has deductions','Taken out' in J("document.querySelector('#sk').textContent"),True)
     tab('pay');T('#p-last');ck('fill in from last',[val('#p-'+x) for x in ('gross','tax','ded','net','s0-v')],['3476.62','900','285.49','2291.13','200']);p.click('#add-x')
     J("document.querySelector('#pt [data-ed] td.a').click()");W();write('#ed-ded','0');ck('edit: no deductions puts them back in taxes',[val('#ed-tax'),val('#ed-net')],['1185.49','2291.13']);shot('edit');T('#ed-s');W(600);ck('saved without','deductions' in J("document.querySelector('#pt').textContent"),False)
 

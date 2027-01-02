@@ -40,7 +40,7 @@ const STEPS = {
   },
   plan: {
     key: 'plan',
-    text: 'Choose your targets',
+    text: 'Choose how to split your pay',
     isDone: () => records.cfg.some((c) => c.id === TARGETS_ID),
     open: () => {
       showPart('month');

@@ -105,7 +105,7 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
   - `look.js` runs in the head, so a dark page never flashes white. It reads `bt-look:{uid}` on the device: theme, main color and start page only.
 - **Icons** (`model/icons.ts`, `ui/icons.ts`, `ui/iconPicker.ts`): one emoji (`readIcon`) on an account or category, off until asked for. Draw names with `accountLabel` and `categoryLabel`. They stay out of exports, search and the text of options.
 - **KPIs:** net worth (assets − debts, with both shown under it when there are debts), take-home, spent, left this month, saved+invested %.
-- **Add** (`addDialog.ts`): Expense, Income, Transfer, and under More: Account, Stock, IOU. Income is one tab with two forms, `f-pay` and `f-in`; what they save is as different as ever.
+- **Add** (`addDialog.ts`): Expense, Income, Transfer, and under More: Account, Stock, Money owed to me. Income is one tab with two forms, `f-pay` and `f-in`; what they save is as different as ever.
   - **Short at first** (`moreOptions.ts`): each form shows what it needs; the rest is in its `.opts`. Closed, one line (`.smy`) says what will be saved. **Anything that can be set under the options must be named in that line** (`drawExpenseSummary`, `drawPaycheckSummary`, `drawLine`), or it would be saved unseen. Options with a sum that cannot be read do not close.
   - "More options" stays as the person left it, per form and device (`bt-more-*`, `deviceSettings.ts`). Change, or a way in that needs a box in there (`openAddDialog(tab, { repeat, withOptions })`), opens them for that one entry. Everything in `deviceSettings.ts` is removed when signing out.
   - When nothing tells the kind, the closed form asks "Is it a need or a want?" and waits for the answer.
@@ -121,7 +121,7 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
 - **Order of lists** (`order.ts`): newest day first, then added last first, from the time in the id. Use `newestFirst`, never a sort by date alone.
   - Paycheck: gross, taxes, deductions and take-home fill each other (`fillPaycheck`); "Fill in from my last paycheck". `ded` is optional: older entries have deductions inside `tax`.
   - Every number box also takes a sum (`=12.50+8`, `(2+3)*4`). They are text boxes marked `data-num="<decimals>"`: build them with `numberBox()`, read them with `numberOf`/`toNumber`, and call `settleAll(form)` before saving so nonsense is refused, not read as 0. `src/lib/arithmetic.ts` parses by hand; never use `eval`. On touch, `#calc` offers the operators the number pad lacks.
-  - IOU, and Account.
+  - Money owed to me, and Account.
   - Expenses and paychecks can repeat: weekly, biweekly, 1st & 15th, monthly.
 - **Paychecks that vary or split:**
   - `pay.split = [{to, amt}]` lists what goes elsewhere; `pay.to` gets the rest (`amountPaidTo`). `SplitEditor` draws both; an account picked twice trades places. A repeating rule's `t.split` may use `pct` instead of `amt`, turned into dollars by `splitAmounts` when logged.
@@ -190,7 +190,7 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
 - **Transfers:** bucket `xfer` moves money between accounts without counting as spending (card payments).
   - The Transfer tab (`transfers.ts`, `addTransfer.ts`) saves an ordinary expense with both accounts. From elsewhere into a savings or investment account it goes in that bucket, so it counts as saved, unless unticked. From savings it is always `xfer`.
 - **Expenses and paychecks tables:** filter, search over every month (`#xq`; 100 results at a time), tap a row to edit, × to delete, Undo toast.
-- **Owed to me:** outstanding total, "Mark repaid" into an account, items older than 30 days flagged.
+- **Money owed to me** (never "IOU" on screen): what is still owed, "Mark repaid" into an account, items older than 30 days flagged.
 - **Repeating entries:**
   - Logged when the app opens, with deterministic IDs `r{ruleId}_{yyyymmdd}`, so two devices never create duplicates.
   - Pause/resume: resume skips missed dates and does not backfill.

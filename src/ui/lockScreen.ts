@@ -113,7 +113,7 @@ function newPassphraseProblem(passphrase: string, repeated: string) {
     return problem;
   }
   if (wasAccountPassword(passphrase)) {
-    return 'Use something different from your account password.';
+    return 'Use something different from your sign-in password.';
   }
   return passphrase === repeated ? '' : 'The two passphrases do not match.';
 }
@@ -148,10 +148,10 @@ async function submitPassphrase() {
       const isAccountPassword = wasAccountPassword(passphrase);
       if (!(await unlock(passphrase, remember))) {
         error.textContent = isAccountPassword
-          ? 'That is your new account password. Your budget opens with your passphrase.'
+          ? 'That is your new sign-in password. Your budget opens with your passphrase.'
           : 'That passphrase did not work.';
       } else if (isAccountPassword) {
-        toast('Your passphrase and account password are the same. Change one in My account');
+        toast('Your passphrase and sign-in password are the same. Change one in My account');
       }
     }
   } catch {

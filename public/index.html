@@ -196,7 +196,7 @@
                   <svg
                     id="sk"
                     role="group"
-                    aria-label="Money flow from gross pay through taxes into Needs, Wants, Savings and Investments, and their categories"
+                    aria-label="Money flow from pay before taxes through taxes into Needs, Wants, Savings and Investments, and their categories"
                   ></svg>
                   <div id="skc" hidden></div>
                   <figcaption id="skb"></figcaption>
@@ -286,7 +286,7 @@
                 <tr>
                   <th>Date</th>
                   <th>Source</th>
-                  <th class="r">Gross</th>
+                  <th class="r">Before taxes</th>
                   <th class="r">Taxes</th>
                   <th class="r">Take-home</th>
                   <th class="r">Tax rate</th>
@@ -370,7 +370,7 @@
               <div class="hd">
                 <div class="hsw">
                   <h2>How you split your pay</h2>
-                  <div class="seg" role="group" aria-label="Set every target in">
+                  <div class="seg" role="group" aria-label="Set the split in">
                     <button type="button" data-m="pct" aria-label="Percent of take-home">%</button
                     ><button type="button" data-m="amt" aria-label="Dollars a month">$</button>
                   </div>
@@ -595,12 +595,12 @@
         <section class="band" id="owed">
           <div class="wrap">
             <div class="hd">
-              <h2>Owed to me</h2>
-              <button data-add="owed">Add IOU</button>
+              <h2>Money owed to me</h2>
+              <button data-add="owed">Add money owed</button>
             </div>
             <div class="ow">
               <div>
-                <p class="mute">Outstanding</p>
+                <p class="mute">Still owed to you</p>
                 <p class="num" id="o-tot">$0</p>
                 <p class="mute" id="o-sub"></p>
               </div>
@@ -648,7 +648,7 @@
                 </div>
                 <div class="set">
                   <div>
-                    <b>Account password</b>
+                    <b>Sign-in password</b>
                     <p class="mute">Signs your devices in. It does not open your budget.</p>
                   </div>
                   <button id="me-pw">Change password</button>
@@ -901,7 +901,7 @@
         <div role="tablist" aria-label="More to add" id="add-ms" hidden>
           <button role="tab" data-t="acct" aria-selected="false">Account</button
           ><button role="tab" data-t="hold" aria-selected="false">Stock</button
-          ><button role="tab" data-t="owed" aria-selected="false">IOU</button>
+          ><button role="tab" data-t="owed" aria-selected="false">Money owed to me</button>
         </div>
       </div>
       <div class="rng" id="add-in" role="group" aria-label="Kind of income" hidden>
@@ -995,9 +995,16 @@
           </div>
           <div class="full" id="p-where"></div>
           <div class="full quad">
-            <label>Gross<input id="p-gross" data-num="2" inputmode="decimal" placeholder="0.00" /></label
+            <label
+              >Pay before taxes<input
+                id="p-gross"
+                data-num="2"
+                inputmode="decimal"
+                placeholder="0.00" /></label
             ><label>Taxes<input id="p-tax" data-num="2" inputmode="decimal" placeholder="0.00" /></label
-            ><label>Deductions<input id="p-ded" data-num="2" inputmode="decimal" placeholder="0.00" /></label>
+            ><label
+              >Other amounts taken out<input id="p-ded" data-num="2" inputmode="decimal" placeholder="0.00"
+            /></label>
           </div>
           <label hidden>Plan<select id="p-plan"></select></label>
           <p class="hint" id="p-hint"></p>
@@ -1006,7 +1013,7 @@
           <button type="button" class="sg" data-opt="pay" aria-expanded="false" aria-controls="pay-opts">
             More options
           </button>
-          <p class="mute">Repeat, taxes and deductions, split between accounts</p>
+          <p class="mute">Repeat, taxes, split between accounts</p>
         </div>
         <div class="acts">
           <button class="pri" type="submit">Add paycheck</button>
@@ -1091,7 +1098,7 @@
         <label>Amount<input id="o-amt" data-num="2" inputmode="decimal" placeholder="0.00" /></label>
         <label>Since<input type="date" id="o-date" /></label>
         <label class="wide">For<input id="o-note" placeholder="Concert tickets, dinner split…" /></label>
-        <div class="acts"><button class="pri" type="submit">Add IOU</button></div>
+        <div class="acts"><button class="pri" type="submit">Add money owed</button></div>
       </form>
       <form class="frm" id="f-hold" autocomplete="off">
         <label class="wide"
@@ -1171,7 +1178,7 @@
               spellcheck="false"
           /></label>
           <label id="au-pl"
-            ><span id="au-pn">Account password</span
+            ><span id="au-pn">Sign-in password</span
             ><input id="au-p" type="password" autocomplete="current-password"
           /></label>
           <p id="au-err" class="lkerr" role="alert"></p>
@@ -1314,10 +1321,10 @@
         <h2 id="my-h"></h2>
         <p class="mute" id="my-t"></p>
         <label id="my-pl"
-          >Current account password<input id="my-p" type="password" autocomplete="current-password"
+          >Current sign-in password<input id="my-p" type="password" autocomplete="current-password"
         /></label>
         <label id="my-nl"
-          >New account password<input id="my-n" type="password" autocomplete="new-password"
+          >New sign-in password<input id="my-n" type="password" autocomplete="new-password"
         /></label>
         <label id="my-ml"
           >New email<input
@@ -1467,8 +1474,8 @@
         <p class="mute" id="sx-n"></p>
         <div id="sx-p"></div>
         <p class="mute">
-          Leave an amount empty to split equally. Each part goes under Owed to me, and only your share counts
-          as spent.
+          Leave an amount empty to split equally. Each part goes under Money owed to me, and only your share
+          counts as spent.
         </p>
         <p class="err" role="alert" id="sx-e"></p>
         <div class="row">

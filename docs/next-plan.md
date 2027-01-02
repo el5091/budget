@@ -1,6 +1,6 @@
 # Next: plainer words, tidier Plan and Invest, and "What you use"
 
-Written Jan 2, 2027, from the live version (`9a08a89`). It takes over sections 4, 6 and 7 of `simplify-plan.md`. **Nothing here is built or approved yet.** Sketches: `simplify/next-sketch.png`.
+Written Jan 2, 2027, from the live version (`9a08a89`). It takes over sections 4, 6 and 7 of `simplify-plan.md`. **The words are built (section 1). The rest is not approved yet.** Sketches: `simplify/next-sketch.png`.
 
 ## Order
 
@@ -16,14 +16,14 @@ Most were changed with the styling work. These are left:
 
 | Now | Suggested | Where |
 |---|---|---|
-| Gross | Pay before taxes | Add, edit, payday question, Activity |
-| Deductions | Other amounts taken out | same; the line under it says "health insurance, 401(k)" |
+| Gross | Pay before taxes ("Before taxes" in the chart and the list) | Add, edit, payday question, Activity |
+| Deductions | Other amounts taken out ("taken out" in lists) | same; the line under it says "health insurance, 401(k)" |
 | IOU, Add IOU, Edit IOU | Money owed to me; Add money owed; Edit money owed | Accounts, Add → More |
 | Outstanding | Still owed to you | Accounts |
-| Pays down | Pays off | expense and repeating forms |
+| Pays down | Pays off; in sentences "a payment on", since a payment rarely pays all of it | expense and repeating forms |
 | Target, over target, Target hit | Plan, over plan, Plan met | Plan, Overview, steps |
 | Targets plan $X of $Y take-home | All $X of your take-home is planned / $X of $Y planned | Plan |
-| Unassigned (flow chart) | Not planned yet | Overview |
+| Unassigned (flow chart) | Not spent yet (it is what is left of take-home, planned or not) | Overview |
 | Account password | Sign-in password | sign-in, My account |
 | Messages that name `TWELVEDATA_KEY`, Supabase or the README | "Charts of past prices are not set up yet." | Invest |
 

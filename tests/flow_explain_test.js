@@ -59,7 +59,7 @@ records.exp.push(exp('2026-12-09', 'Rainy day', 100, 'savings'));
 eq('with money set aside', about({ id: 'balances', value: 120 }).lines, ['You spent and set aside $120 more than you took home, so it came out of money you already had.']);
 eq('unassigned', about({ id: 'rest', value: 50 }).lines, ['Take-home you have not spent or set aside yet.']);
 records.pay = [pay('Job', 1000, 200, 0)];
-eq('without other money in', about({ id: 'tax', value: 200 }).lines, ['20% of your gross pay']);
+eq('without other money in', about({ id: 'tax', value: 200 }).lines, ['20% of your pay before taxes']);
 records.pay = [];
 eq('no pay to compare with', about({ id: 'needs', value: 600 }).lines, []);
 console.log(`${count - failed}/${count} flow explanation checks passed`);

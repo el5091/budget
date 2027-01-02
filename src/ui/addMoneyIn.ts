@@ -41,7 +41,7 @@ function drawPlan() {
     $input('#i-plan').checked = past?.to === to ? isPlanned(past) : startsPlanned(findAccount(to));
   }
   $('#i-hint').textContent = $input('#i-plan').checked
-    ? 'It counts as take-home, so your plan has more to assign.'
+    ? 'It counts as take-home, so your plan has more to split.'
     : 'It raises the balance and your net worth. Your plan stays as it is.';
   drawLine();
 }

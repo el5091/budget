@@ -20,7 +20,7 @@ interface ModeText {
   message: string;
   button: string;
   progress: string;
-  password?: 'Account password' | 'New account password' | 'Choose an account password';
+  password?: 'Sign-in password' | 'New sign-in password' | 'Choose a sign-in password';
   hasCode?: boolean;
   links: [text: string, goesTo: Mode][];
 }
@@ -41,7 +41,7 @@ const TEXT: Record<Mode, ModeText> = {
     message: 'Sign in to the account your devices sync through.',
     button: 'Sign in',
     progress: 'Signing in…',
-    password: 'Account password',
+    password: 'Sign-in password',
     links: [
       ['New here? Create your account', 'up'],
       ['Forgot your password?', 'forgot'],
@@ -52,12 +52,12 @@ const TEXT: Record<Mode, ModeText> = {
       'Create the account your devices sync through. Your budget passphrase comes next — the two are separate.',
     button: 'Create account',
     progress: 'Creating…',
-    password: 'Account password',
+    password: 'Sign-in password',
     links: [['Already have an account? Sign in', 'in']],
   },
   forgot: {
     message:
-      'We’ll email you a code to set a new account password. It does not change your passphrase, which you still need to open your budget.',
+      'We’ll email you a code to set a new sign-in password. It does not change your passphrase, which you still need to open your budget.',
     button: 'Email me a code',
     progress: 'Sending…',
     links: [['I already have a code', 'reset'], BACK],
@@ -67,24 +67,24 @@ const TEXT: Record<Mode, ModeText> = {
       'If that email has an account, a code is on its way. It works for an hour. A new password also signs out your other devices, within about an hour.',
     button: 'Set password and sign in',
     progress: 'Checking…',
-    password: 'New account password',
+    password: 'New sign-in password',
     hasCode: true,
     links: [['Send a new code', 'forgot'], BACK],
   },
   invite: {
     message:
-      'Enter the code from your invitation email and choose an account password. Your budget passphrase comes next — the two are separate.',
+      'Enter the code from your invitation email and choose a sign-in password. Your budget passphrase comes next — the two are separate.',
     button: 'Join',
     progress: 'Checking…',
-    password: 'Choose an account password',
+    password: 'Choose a sign-in password',
     hasCode: true,
     links: [['My code does not work', 'forgot'], BACK],
   },
   choose: {
-    message: 'Your code worked. Choose your account password to finish.',
+    message: 'Your code worked. Choose your sign-in password to finish.',
     button: 'Set password and continue',
     progress: 'Saving…',
-    password: 'New account password',
+    password: 'New sign-in password',
     links: [['Start over', 'in']],
   },
 };

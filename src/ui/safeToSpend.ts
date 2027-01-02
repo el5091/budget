@@ -73,7 +73,7 @@ function explanationHtml(safe: SafeToSpend) {
         ['Left in your plan', plan.left],
         !isMoneyLower,
       )
-    : `<p class="mute">Your plan is not counted yet: it needs a paycheck this ${periodWord()}, or targets in dollars.</p>`;
+    : `<p class="mute">Your plan is not counted yet: it needs a paycheck this ${periodWord()}, or a split in dollars.</p>`;
   const lower = plan ? 'Safe to spend is the lower of these two. ' : '';
   return `<p class="mute">${lower}Savings and investments never count.</p>${accounts}${planned}`;
 }

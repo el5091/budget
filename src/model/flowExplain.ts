@@ -50,7 +50,7 @@ export function landedIn({ paychecks, net }: MonthStats): Row[] {
     : landed;
 }
 export const moneyInName = ({ paychecks }: MonthStats) =>
-  paychecks.some(isExtra) ? 'Money in' : 'Gross pay';
+  paychecks.some(isExtra) ? 'Money in' : 'Before taxes';
 
 /** "25% of your take-home"; nothing when there is no whole to compare with. */
 function shareLine(part: number, whole: number, name: string) {
@@ -106,7 +106,8 @@ export function explainFlow({ id, value, category }: FlowSubject, month: MonthSt
   if (category) {
     return explainCategory(category, month);
   }
-  const ofPay = () => shareLine(value, month.gross, moneyInName(month).toLowerCase());
+  const ofPay = () =>
+    shareLine(value, month.gross, month.paychecks.some(isExtra) ? 'money in' : 'pay before taxes');
   switch (id) {
     case 'gross': {
       const sources = groupBy(month.paychecks, nameOfPay)

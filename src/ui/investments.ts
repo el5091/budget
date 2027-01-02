@@ -13,7 +13,7 @@ import {
 import { onPriceStatus, priceStatus, refreshPrices } from '../app/prices.ts';
 import { DAY_MS, addDays, shortDate, toIsoDate, yearOf } from '../lib/dates.ts';
 import { $, $button, $select, closest, esc, optionHtml, setHtml } from '../lib/dom.ts';
-import { changeHtml, money, moneyWhole, priceMoney } from '../lib/format.ts';
+import { changeHtml, money, moneyWhole, priceMoney, startsUpper } from '../lib/format.ts';
 import { groupBy, sumBy, wholePercents } from '../lib/numbers.ts';
 import { amountHeld, mixOf, nameOf, shownSymbol } from '../model/assets.ts';
 import type { MixPart } from '../model/assets.ts';
@@ -179,7 +179,7 @@ function drawOrder(isShown: boolean) {
 }
 const dayColumn = (holdings: Holding[]) => {
   const day = changeDay(holdings).replace(/^on (the )?/, '');
-  return day.charAt(0).toUpperCase() + day.slice(1);
+  return startsUpper(day);
 };
 const nameHtml = (h: Holding) => {
   const name = nameOf(h);

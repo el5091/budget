@@ -2,6 +2,7 @@
    Whatever is not recognized stays in the description, where it can be seen and fixed. */
 import { calculate } from '../lib/arithmetic.ts';
 import { MONTHS, addDays, isIsoDate, parseDate, yearOf } from '../lib/dates.ts';
+import { startsUpper } from '../lib/format.ts';
 import { roundCents } from '../lib/numbers.ts';
 import type { Account, IsoDate } from './types.ts';
 
@@ -148,7 +149,6 @@ const REFUND = /(?:^|\s)refund(?:ed)?(?:\s+(?:for|of|from))?(?=\s|$)/i;
 const LOOSE_ENDS = /^(?:(?:for|at|on|-|,)\s+)+|(?:\s+(?:for|at|on|-)|\s*,)+$/gi;
 
 const oneSpace = (text: string) => text.replace(/\s+/g, ' ').trim();
-const startsUpper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function readQuickEntry(
   text: string,

@@ -35,13 +35,13 @@ interface StepText {
   /** Returns what is wrong, or nothing when done. */
   run: (attempt: Attempt) => Promise<string | void>;
 }
-const WRONG_PASSWORD = 'That account password is not right.';
+const WRONG_PASSWORD = 'That sign-in password is not right.';
 const PARTS = ['#my-pl', '#my-nl', '#my-ml', '#my-c1l', '#my-c2l', '#my-re'];
 const INPUTS = ['#my-p', '#my-n', '#my-m', '#my-c1', '#my-c2'];
 
 const STEPS: Record<Step, StepText> = {
   password: {
-    title: 'Change account password',
+    title: 'Change sign-in password',
     text: () =>
       'This is what you sign in with. Your passphrase stays the same. Your other devices will be signed out within about an hour.',
     button: 'Change password',

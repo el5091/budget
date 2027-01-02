@@ -81,7 +81,7 @@ def steps(t):
     page.click('#add-x')
 
     form('Checking', 'Visa')
-    check('a card is paid down', 'pays down Visa' in text('#t-hint'))
+    check('a card is paid down', 'payment on Visa' in text('#t-hint'))
     page.fill('#t-amt', '200')
     tap('#f-move .pri', 600)
     check('card is clear and nothing was spent', ['$0' in card('Visa'), text('#k-sp'), 'Visa payment' in texts('#ov-r .rc')[0]], [True, '$100', True])

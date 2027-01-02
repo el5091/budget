@@ -39,3 +39,5 @@ export function changeHtml(change: number, from: number) {
 }
 
 export const nextDateNote = (date: string | null) => (date ? ` — next ${shortDate(date)}` : '');
+
+export const startsUpper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

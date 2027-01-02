@@ -204,7 +204,10 @@ function lookalike(color: string) {
     return difference(tone.light, its.light) < 8 || difference(tone.dark, its.dark) < 8;
   };
   const bucket = BUCKETS.find(({ key }) => key !== target && isAlike(colorOf(key)));
-  const kept = { teal: 'take-home', amber: 'taxes', pink: 'deductions' } as Record<string, string>;
+  const kept = { teal: 'take-home', amber: 'taxes', pink: 'other amounts taken out' } as Record<
+    string,
+    string
+  >;
   return bucket?.name ?? kept[KEPT_COLORS.find(isAlike) ?? ''] ?? '';
 }
 function drawOwnColor() {

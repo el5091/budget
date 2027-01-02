@@ -115,7 +115,7 @@ def two_questions(t):
     t.add_account('Visa', 'credit', '300')
     check('the card counts at once', [text('#sts-a'), text('#chk-t')], ['$2,200', 'Next: Add your first expense'])
     spend(t, 'Coffee', '4.50')
-    check('then the split', text('#chk-t'), 'Next: Choose your targets')
+    check('then the split', text('#chk-t'), 'Next: Choose how to split your pay')
     page.click('#chk-go')
     page.wait_for_timeout(300)
     check('which says it is a start', [page.is_visible('#pl-st'), '50 / 30 / 10 / 10' in text('#pl-st')], [True, True])

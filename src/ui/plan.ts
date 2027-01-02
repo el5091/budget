@@ -2,7 +2,7 @@
 import { daysBetween } from '../lib/dates.ts';
 import { calculate } from '../lib/arithmetic.ts';
 import { $, $$, $input, closest } from '../lib/dom.ts';
-import { moneyWhole } from '../lib/format.ts';
+import { moneyWhole, startsUpper } from '../lib/format.ts';
 import { clamp, roundCents, sumBy, toNumber } from '../lib/numbers.ts';
 import { planningIncome } from '../model/balances.ts';
 import type { MonthStats } from '../model/balances.ts';
@@ -29,7 +29,7 @@ const rowHtml = ({ key, name, color }: BucketInfo) =>
    <p class="mute sm" id="b-${key}-n" style="grid-column:1/-1"></p></div>`;
 
 const usualHtml = ({ key, name, color }: BucketInfo) =>
-  `<div class="us">${chip(color, name)}<span class="pct">${stepper(`id="t-${key}" aria-label="${name} target"`, name)}<span class="mute" id="b-${key}-u">%</span></span></div>`;
+  `<div class="us">${chip(color, name)}<span class="pct">${stepper(`id="t-${key}" aria-label="How much goes to ${name}"`, name)}<span class="mute" id="b-${key}-u">%</span></span></div>`;
 
 /** Says once where the split comes from, to someone who was never asked about it. */
 function drawStartingSplit() {
@@ -112,13 +112,13 @@ function drawRow(
           : isOver
             ? isWaiting
               ? 'Waiting for your next paycheck'
-              : `${moneyWhole(-left)} over target`
+              : `${moneyWhole(-left)} over plan`
             : `${moneyWhole(left)} left, about ${moneyWhole(left / daysLeft())} a day`;
 }
 const savingNote = (left: number) =>
   left > 0
     ? `${moneyWhole(left)} still to move this ${periodWord()}`
-    : `Target hit${left < 0 ? `, ${moneyWhole(-left)} extra` : ''}`;
+    : `Plan met${left < 0 ? `, ${moneyWhole(-left)} extra` : ''}`;
 const daysLeft = () => (isCurrentViewed() ? daysBetween(clock.today, viewedPeriod().to) + 1 : 1);
 
 function summary(targets: Targets, { net, ahead, total, usesUsual }: WholePlan) {
@@ -128,21 +128,30 @@ function summary(targets: Targets, { net, ahead, total, usesUsual }: WholePlan) 
   const allPercent = percentBuckets.length === BUCKETS.length;
   const percent = sumBy(percentBuckets, (b) => targets[b.key]);
   if (usesUsual && allPercent && percent !== 100) {
-    return { text: `Targets add up to ${percent}% — adjust to 100%.`, isProblem: true };
+    return { text: `Your split adds up to ${percent}%. Make it 100%.`, isProblem: true };
   }
   if (!net) {
     const text = allPercent
-      ? 'Targets are shares of take-home — add a paycheck to see amounts.'
-      : `Flat targets: ${moneyWhole(planned)} a ${periodWord()}. Percent targets fill in once a paycheck is logged.`;
+      ? 'Your split is in percent. Add a paycheck to see amounts.'
+      : `${moneyWhole(planned)} a ${periodWord()} in fixed amounts. Percentages fill in once you add a paycheck.`;
     return { text, isProblem: false };
   }
   if (planned > net + 0.5) {
     const over = moneyWhole(planned - net);
-    return { text: `Targets plan ${moneyWhole(planned)} — ${over} more than take-home.`, isProblem: true };
+    return {
+      text: `Your plan is ${moneyWhole(planned)}, ${over} more than your take-home.`,
+      isProblem: true,
+    };
   }
-  const spare = net - planned > 0.5 ? ` · ${moneyWhole(net - planned)} unplanned` : '';
+  const spare = net - planned;
+  const plan =
+    spare > 0.5
+      ? startsUpper(
+          `${about}${moneyWhole(planned)} of ${about}${moneyWhole(net)} take-home is planned. ${moneyWhole(spare)} is not.`,
+        )
+      : `All of your take-home is planned: ${about}${moneyWhole(net)}.`;
   return {
-    text: `Targets plan ${about}${moneyWhole(planned)} of ${about}${moneyWhole(net)} take-home${spare}.${ahead.length ? ` Counts ${aheadText(ahead)}.` : ''}`,
+    text: `${plan}${ahead.length ? ` Counts ${aheadText(ahead)}.` : ''}`,
     isProblem: false,
   };
 }

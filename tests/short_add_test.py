@@ -159,13 +159,13 @@ def expense(t):
     page.select_option('#e-cat', 'needs')
     page.select_option('#e-to', label='Car loan')
     page.click('[data-opt=exp]')
-    check('a loan', line()[1], 'Today · from Checking · pays down Car loan')
+    check('a loan', line()[1], 'Today · from Checking · payment on Car loan')
     add()
     tap('#nv-add')
     page.fill('#e-desc', 'car payment')
-    check('as the last time', [page.input_value('#e-amt'), line()[1]], ['290', 'Today · from Checking · pays down Car loan'])
+    check('as the last time', [page.input_value('#e-amt'), line()[1]], ['290', 'Today · from Checking · payment on Car loan'])
     page.fill('#e-desc', 'car wash')
-    check('but not for another one', 'pays down' in line()[1], False)
+    check('but not for another one', 'payment on' in line()[1], False)
     page.fill('#e-desc', 'car payment')
 
     # lock
@@ -185,9 +185,9 @@ def income(t):
     tap('#nv-add')
     check('four buttons', tabs(), ['Expense', 'Income', 'Transfer', 'More'])
     page.click('#add-mt')
-    check('the less common ones', [tabs(), page.get_attribute('#add-mt', 'aria-expanded')], [['Expense', 'Income', 'Transfer', 'More', 'Account', 'Stock', 'IOU'], 'true'])
+    check('the less common ones', [tabs(), page.get_attribute('#add-mt', 'aria-expanded')], [['Expense', 'Income', 'Transfer', 'More', 'Account', 'Stock', 'Money owed to me'], 'true'])
     page.click('#add [data-t=owed]')
-    check('chosen there', [chosen(), page.is_visible('#o-who'), page.is_visible('#add-ms')], [['IOU'], True, True])
+    check('chosen there', [chosen(), page.is_visible('#o-who'), page.is_visible('#add-ms')], [['Money owed to me'], True, True])
     t.fits('#add,#add label,#add button', 'more')
     page.click('#add [data-t=pay]')
     check('and put away again', [chosen(), page.is_visible('#add-ms'), boxes('pay')], [['Income'], False, ['p-src', 'p-net']])
@@ -230,7 +230,7 @@ def income(t):
     page.check('#p-vary')
     page.uncheck('#p-adj')
     page.click('[data-opt=pay]')
-    check('everything set is named', line('pay'), 'Today · into Checking · split between 2 accounts · $2,900.00 gross · $650.00 taxes · $100.00 deductions · every 2 weeks · amount asked each payday · also on weekends and holidays')
+    check('everything set is named', line('pay'), 'Today · into Checking · split between 2 accounts · $2,900.00 before taxes · $650.00 taxes · $100.00 taken out · every 2 weeks · amount asked each payday · also on weekends and holidays')
     t.fits('#add,#add label,#add button,.smy,.smy p', 'paycheck')
     page.click('[data-opt=pay]')
     page.select_option('#p-rep', '')
@@ -246,7 +246,7 @@ def income(t):
     page.click('#add [data-t=pay]')
     check('closed again and clean', [boxes('pay'), line('pay')], [['p-src', 'p-net'], 'Today · into Checking'])
     page.click('#p-last')
-    check('filled in from the last one, and named', [page.input_value('#p-net'), line('pay')], ['2150', 'Today · into Checking · split between 2 accounts · $2,900.00 gross · $650.00 taxes · $100.00 deductions'])
+    check('filled in from the last one, and named', [page.input_value('#p-net'), line('pay')], ['2150', 'Today · into Checking · split between 2 accounts · $2,900.00 before taxes · $650.00 taxes · $100.00 taken out'])
     tap('#add-x')
 
     # transfer
@@ -327,7 +327,7 @@ def ways_in(t):
     check('import', [page.is_visible('#im'), page.is_visible('#add')], [True, False])
     tap('#im button[aria-label=Close]')
 
-    for view, selector, tab, box in (('accounts', '#accounts [data-add=acct]', 'Account', '#a-name'), ('accounts', '#owed [data-add=owed]', 'IOU', '#o-who'), ('invest', '#invest [data-add=hold],[data-v=invest] [data-add=hold]', 'Stock', '#h-sym')):
+    for view, selector, tab, box in (('accounts', '#accounts [data-add=acct]', 'Account', '#a-name'), ('accounts', '#owed [data-add=owed]', 'Money owed to me', '#o-who'), ('invest', '#invest [data-add=hold],[data-v=invest] [data-add=hold]', 'Stock', '#h-sym')):
         t.view(view)
         tap(selector)
         check(f'{tab} from its page', [chosen(), page.is_visible(box), page.is_visible('#add-ms'), page.evaluate('document.activeElement.id')], [tab, True, True, box[1:]])

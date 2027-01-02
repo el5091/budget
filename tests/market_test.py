@@ -68,9 +68,9 @@ def steps(t):
     add('NVDA', '10', '80', 'Robinhood', '2025-12-29')
     t.view('invest')
     page.wait_for_timeout(500)
-    check('second key missing: said once, plainly', 'TWELVEDATA_KEY' in text('#iv-n'))
+    check('second key missing: said once, plainly', 'Charts of past prices are not set up yet' in text('#iv-n'))
     check('and can be tried again', page.is_visible('#iv-again'))
-    check('old function: news says so', 'newest version' in text('#iv-nwl'))
+    check('old function: news says so', 'not set up yet' in text('#iv-nwl'))
     check('the rest is there', text('#iv-v'), '$1,100.00')
 
     ask('/setmarket', market)

@@ -194,7 +194,7 @@ function destinationChoices(category: string) {
   if (category === 'xfer') {
     return { label: 'Goes into', accounts: records.acct, empty: 'Not tracked' };
   }
-  return canPayDown() ? { label: 'Pays down (optional)', accounts: cards, empty: 'Nothing' } : null;
+  return canPayDown() ? { label: 'Pays off (optional)', accounts: cards, empty: 'Nothing' } : null;
 }
 function drawDestination() {
   const category = $select('#e-cat').value;
@@ -369,7 +369,7 @@ function drawExpenseSummary() {
     isBack && 'refund',
     dayName($input('#e-date').value || clock.today),
     from && `${isBack ? 'back to' : 'from'} ${from}`,
-    to && `${isInto ? 'into' : 'pays down'} ${to}`,
+    to && `${isInto ? 'into' : 'payment on'} ${to}`,
     repeats && FREQUENCIES[repeats].name.toLowerCase(),
     isAskedEachTime() && 'amount asked each time',
     isShared() && `split with ${sharedWith()}`,
@@ -498,9 +498,9 @@ function drawPaycheckSummary() {
     dayName($input('#p-date').value || clock.today),
     to && `into ${to}`,
     parts > 0 && `split between ${parts + 1} accounts`,
-    gross > 0 && `${money(gross)} gross`,
+    gross > 0 && `${money(gross)} before taxes`,
     gross > 0 && tax > 0 && `${money(tax)} taxes`,
-    gross > 0 && ded > 0 && `${money(ded)} deductions`,
+    gross > 0 && ded > 0 && `${money(ded)} taken out`,
     plan.selectedIndex > 0 && `plan: ${plan.selectedOptions[0]!.text}`,
     repeats && FREQUENCIES[repeats].name.toLowerCase(),
     repeats && $input('#p-vary').checked && 'amount asked each payday',
@@ -515,7 +515,7 @@ function drawPaycheckHint() {
   const plan = pickedPlan($select('#p-plan'), net);
   if (!gross && !net) {
     $('#p-hint').textContent =
-      'Enter gross plus either taxes or take-home — the other fills itself. Sums like 1200+350 work too.';
+      'Enter your pay before taxes, and either taxes or take-home. The other fills itself. Sums like 1200+350 work too.';
     return;
   }
   const rate = gross ? `Tax rate <b>${((tax / gross) * 100).toFixed(1)}%</b> · ` : '';
@@ -523,10 +523,10 @@ function drawPaycheckHint() {
     plan
       ? `${name} ${moneyWhole(plan[key])}`
       : isAmountTarget(targets, key)
-        ? `${name} ${moneyWhole(targets[key])}/mo flat`
+        ? `${name} ${moneyWhole(targets[key])} a month`
         : `${name} ${moneyWhole((net * targets[key]) / 100)}`,
   );
-  $('#p-hint').innerHTML = `${rate}Targets from this check: ${shares.join(' · ')}`;
+  $('#p-hint').innerHTML = `${rate}Your plan for this check: ${shares.join(' · ')}`;
 }
 function onPayInput(changed: keyof PayAmounts) {
   if (changed === 'tax' || changed === 'net') {
@@ -563,7 +563,7 @@ function paycheckProblem(gross: number, ded: number, net: number) {
     return 'Add at least a take-home amount';
   }
   if (gross && net + ded > gross + 0.005) {
-    return 'Take-home and deductions add up to more than gross.';
+    return 'Take-home and the other amounts taken out add up to more than your pay before taxes.';
   }
   return paycheckSplit.problem(net);
 }

@@ -65,7 +65,7 @@ function drawHint() {
       : !to
         ? ''
         : isLiability(to)
-          ? `It pays down ${to.name}. What you bought was already counted, so this is not spending.`
+          ? `A payment on ${to.name}. What you bought was already counted, so this is not spending.`
           : bucket && $input('#t-save').checked
             ? `It counts as money you set aside this ${periodWord()}.`
             : 'It only moves. Nothing is counted as spent or saved.';

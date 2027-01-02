@@ -50,7 +50,7 @@ export function drawIous() {
   setHtml(
     $('#ot'),
     sorted.map((o) => rowHtml(o, accounts)).join('') ||
-      emptyRow(6, 'Lent someone money? Tap Add IOU to track it.'),
+      emptyRow(6, 'Lent someone money? Tap Add money owed to track it.'),
   );
   for (const [id, value] of picked) {
     const select = document.getElementById(id) as HTMLSelectElement | null;

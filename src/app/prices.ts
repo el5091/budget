@@ -35,15 +35,15 @@ export const PRICE_ERRORS: Record<PriceError, { text: string; whileAdding: strin
     whileAdding: 'Automatic prices are not set up yet. Type its price for now.',
   },
   key: {
-    text: 'The price key is missing or was not accepted. Check FINNHUB_KEY in Supabase.',
-    whileAdding: 'The price key is missing or was not accepted. You can type its price for now.',
+    text: 'Automatic prices stopped working: the price service did not accept this app. You can type prices in: tap a stock.',
+    whileAdding: 'Automatic prices are not working. Type its price for now.',
   },
   old: {
-    text: 'This needs the newest version of the prices function in Supabase. The README has the steps.',
+    text: 'This part is not set up yet.',
     whileAdding: 'No price was found. You can type its price for now.',
   },
   history: {
-    text: 'Charts of past prices need a second free key, TWELVEDATA_KEY. The README has the steps.',
+    text: 'Charts of past prices are not set up yet.',
     whileAdding: 'No price was found. You can type its price for now.',
   },
   busy: {

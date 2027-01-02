@@ -98,7 +98,7 @@ def offers(t):
     page.fill('#p-date', '2026-12-24')
     page.select_option('#p-rep', 'biweekly')
     tap('#f-pay .pri', 700)
-    check('no question about budgets after one paycheck', [offered(), text('#chk-t')], [['#chk'], 'Next: Choose your targets'])
+    check('no question about budgets after one paycheck', [offered(), text('#chk-t')], [['#chk'], 'Next: Choose how to split your pay'])
     page.click('#chk-hide')
     page.wait_for_timeout(500)
     check('can be put away', offered(), [])
