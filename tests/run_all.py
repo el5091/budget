@@ -25,6 +25,7 @@ def run(job):
     return suite, result, time.time() - started
 
 
+sys.stdout.reconfigure(encoding='utf-8', errors='replace')  # a failure can hold any character
 failed = []
 total = 0
 with ThreadPoolExecutor(AT_ONCE) as pool:
