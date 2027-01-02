@@ -60,11 +60,13 @@ def steps(t):
     t.visit('2027-01-02')
     page.wait_for_timeout(800)
     check('the next rent too', [i[0] for i in ious() if i[1] == 'Rent'], ['Sam <b>', 'Jess', 'Sam <b>', 'Jess'])
+    t.answer()
     check('asks, and says who shares', 'Split with Sam.' in text('#blc'))
     page.fill('#bl-amt', '61')
     tap('#bl-go', 800)
     check('its IOU', [i for i in ious() if i[1] == 'Internet'], [['Sam', 'Internet', '$30.50']])
     tap('#undo', 800)
+    t.answer()
     check('undo takes it away', [[i for i in ious() if i[1] == 'Internet'], page.is_visible('#blc')], [[], True])
     page.fill('#bl-amt', '61')
     tap('#bl-go', 800)
@@ -79,6 +81,7 @@ def steps(t):
     share(('Lee', '10'))
     tap('#e-go', 800)
     t.view('overview')
+    t.answer()
     tap('#bl-use', 900)
     check('matched: the hand-made IOU stays, no second one', [i for i in ious() if i[1] == 'Internet'], [['Sam', 'Internet', '$30.50'], ['Lee', 'Internet', '$10.00']])
     shares = "[...document.querySelectorAll('#xt tr')].filter(r=>/Internet/.test(r.textContent)).map(r=>/Your share \\$([\\d.]+)/.exec(r.textContent)?.[1])"
@@ -87,6 +90,7 @@ def steps(t):
     tap('#undo', 800)
     check('also after undo', page.evaluate(shares), ['60.00'])
     t.view('overview')
+    t.answer()
     tap('#bl-use', 900)
 
     # editing

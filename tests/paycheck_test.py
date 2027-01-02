@@ -16,9 +16,12 @@ try:
     vis=lambda s:J("s=>{const e=document.querySelector(s);return !!e&&e.getClientRects().length>0}",s)
     pays=lambda:J("[...document.querySelectorAll('#pt tr[data-ed]')].map(r=>r.innerText?r.textContent.replace(/\\s+/g,' '):r.textContent.replace(/\\s+/g,' '))")
     pick=lambda s,l:p.select_option(s,label=l)
+    def answer():
+      if vis('#qst'): T('#qst');W(100)
     def on(day):
       ctx.clock.set_fixed_time(day+'T12:00:00');p.goto(WEB);W(1800)
       if J("!document.querySelector('#lock').hidden") and p.is_visible('#lk-p1'): p.fill('#lk-p1',PHRASE);p.click('#lk-go');p.wait_for_selector('#lock',state='hidden');W(900)
+      answer()
     # setup: the amount varies, a tenth goes to savings
     on('2026-12-21');p.click('#au-sw');p.fill('#au-e','pay@example.com');p.fill('#au-p',SIGN);p.click('#au-go');p.wait_for_selector('#lk-p2');p.fill('#lk-p1',PHRASE);p.fill('#lk-p2',PHRASE);p.click('#lk-go');p.wait_for_selector('#su-go')
     p.locator('#su-b input[data-num]').nth(0).fill('1000');p.locator('#su-b input[data-num]').nth(1).fill('500');p.click('#su-go')
@@ -32,7 +35,7 @@ try:
     on('2026-12-24');ck('asks a day early',vis('#pdc'),True);ck('and says why','Dec 25 is a bank holiday' in V('#pdc'),True);ck('still nothing logged',card('Checking'),'$1,000.00')
     ck('payday buttons do not touch',J("document.querySelector('#pd-skip').getBoundingClientRect().left-document.querySelector('#pd-go').getBoundingClientRect().right>=8"),True);p.click('#pd-go');ck('amount needed',V('#pd-e')!='',True);p.fill('#pd-net','2000');ck('split filled in',V('#pd-snote'),'$1,800.00 the rest');W(1500);ck('typing survives a sync',p.input_value('#pd-net'),'2000')
     p.click('#pd-go');W(900);ck('split into both',[card('Checking'),card('Savings')],['$2,800.00','$700.00']);ck('card goes away',vis('#pdc'),False);ck('row names both',['Checking + Savings' in x and 'Dec 24' in x for x in pays()],[True])
-    p.click('#undo');W(900);ck('undo takes it back and asks again',[card('Checking'),card('Savings'),vis('#pdc')],['$1,000.00','$500.00',True]);p.fill('#pd-net','2000');p.click('#pd-go');W(900)
+    p.click('#undo');W(900);answer();ck('undo takes it back and asks again',[card('Checking'),card('Savings'),vis('#pdc')],['$1,000.00','$500.00',True]);p.fill('#pd-net','2000');p.click('#pd-go');W(900)
     on('2026-12-25');ck('does not ask twice',[vis('#pdc'),len(pays())],[False,1])
     on('2027-01-08');p.click('#pd-skip');W(900);ck('skip logs nothing',[card('Checking'),vis('#pdc')],['$2,800.00',False])
     # a different split this time only

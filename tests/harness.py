@@ -127,6 +127,11 @@ class Suite:
         self.page.evaluate('s=>document.querySelector(s).click()', selector)
         self.page.wait_for_timeout(wait)
 
+    def answer(self):
+        """Opens what Overview asks, if it asks something."""
+        if self.page.is_visible('#qst'):
+            self.tap('#qst', 100)
+
     def view(self, name):
         self.page.evaluate('n=>{location.hash="#/"+n}', name)
         self.page.wait_for_timeout(200)

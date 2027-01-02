@@ -1,5 +1,6 @@
 /* Overview as cards: puts them in the order and width someone chose, and tells when something there needs an answer.
    The pieces themselves are drawn by their own files; they are moved as they are, never copied. */
+import { countQuestions } from '../app/repeating.ts';
 import { $, $$, $dialog, closest, setHtml } from '../lib/dom.ts';
 import { plural } from '../lib/format.ts';
 import {
@@ -60,9 +61,7 @@ function isEmpty(element: HTMLElement) {
 }
 /** How many things on Overview wait for an answer or a look. */
 const countWaiting = () =>
-  Number(!$('#pdc').hidden) +
-  Number(!$('#blc').hidden) +
-  ($('#al-l').hidden ? 0 : $('#al-l').childElementCount);
+  (session.key && isLoaded() ? countQuestions() : 0) + ($('#al-l').hidden ? 0 : $('#al-l').childElementCount);
 
 function drawNumberParts(cards: DashCard[]) {
   const card = cards.find((c) => c.c === 'numbers');
@@ -227,7 +226,9 @@ export function initDashboard() {
   $('#at-j').addEventListener('click', () => {
     const warnings = fixed.get('attention')!;
     warnings.scrollIntoView({ block: 'center' });
-    warnings.querySelector<HTMLElement>('button,input')?.focus({ preventScroll: true });
+    [...warnings.querySelectorAll<HTMLElement>('button,input')]
+      .find((element) => element.getClientRects().length)
+      ?.focus({ preventScroll: true });
   });
   onViewChange(drawDashboard);
   let width = 0;

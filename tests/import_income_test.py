@@ -66,7 +66,7 @@ def steps(t):
     page.check('#p-vary')
     tap('#f-pay .pri', 700)
     t.visit('2026-12-20')
-    check('to start with', ['$525.00' in card('Savings'), page.is_visible('#pdc')], [True, True])
+    check('to start with', ['$525.00' in card('Savings'), page.is_visible('#qst')], [True, True])
 
     t.view('activity')
     choose(SAVINGS, 'Savings')
@@ -113,7 +113,7 @@ def steps(t):
     save(True)
     check('paid', ['$1,720.00' in card('Checking'), '$20.00' in card('Visa')], [True, True])
     t.view('overview')
-    check('nobody asks again', page.is_visible('#pdc'), False)
+    check('nobody asks again', page.is_visible('#qst'), False)
     check('take-home', text('#k-net'), '$950')
 
     # the card's own file

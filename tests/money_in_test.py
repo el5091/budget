@@ -99,6 +99,7 @@ def steps(t):
     # weekly on its own, and one that varies
     add('Interest', '', 'Savings', 'weekly', True)
     t.view('overview')
+    t.answer()
     check('asks how much', [page.is_visible('#pdc'), text('#pdc h2'), page.is_visible('#pd-gross')], [True, 'How much came in?', False])
     t.fits('#pdc, #pdc label', 'card')
     page.fill('#pd-net', '3.21')
@@ -106,6 +107,7 @@ def steps(t):
     check('answered', [page.is_visible('#pdc'), '$518.21' in card('Savings')], [False, True])
     t.visit('2026-12-24')
     check('two more dividends by themselves', '$543.21' in card('Savings'), True)
+    t.answer()
     check('and two questions', '1 more to enter' in text('#pdc'), True)
     tap('#pd-skip', 500)
     tap('#pd-skip', 500)

@@ -1,7 +1,6 @@
 /* Asks how much came in when a paycheck that varies is due. */
-import { countWaiting, waitingFor } from '../app/repeating.ts';
 import { shortDate } from '../lib/dates.ts';
-import { $, $button, $input, $select, accountOptions, esc, pauseButtons } from '../lib/dom.ts';
+import { $, $button, $input, $select, accountOptions, esc } from '../lib/dom.ts';
 import { numberOf } from '../lib/forms.ts';
 import { money } from '../lib/format.ts';
 import { numberBox, settleAll } from '../lib/numberBox.ts';
@@ -13,8 +12,7 @@ import { matchingPlan, savedPlans } from '../model/plans.ts';
 import { entryIdFor, isWeekend, paydayFor } from '../model/schedule.ts';
 import type { IsoDate, RepeatingPaycheck } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
-import { deleteRecord, isLoaded, saveRecord } from '../state/records.ts';
-import { session } from '../state/session.ts';
+import { deleteRecord, saveRecord } from '../state/records.ts';
 import { onLockScreen } from './lockScreen.ts';
 import { fillPlanSelect, pickedPlan } from './paycheckPlans.ts';
 import { SplitEditor } from './splitEditor.ts';
@@ -29,9 +27,13 @@ function clear() {
   drawnFor = '';
 }
 
-export function drawPaydayCard() {
+export interface Asked<Rule> {
+  rule: Rule;
+  scheduled: IsoDate;
+}
+/** Shown only for the question that was opened (`questions.ts`). */
+export function drawPaydayCard(due: Asked<RepeatingPaycheck> | null) {
   const card = $('#pdc');
-  const [due] = session.key && isLoaded() ? waitingFor('pay') : [];
   card.hidden = !due;
   if (!due) {
     if (drawnFor) {
@@ -45,10 +47,8 @@ export function drawPaydayCard() {
   if (key === drawnFor) {
     return;
   }
-  const isNext = !!drawnFor;
   drawnFor = key;
   const arrived = paydayFor(rule, scheduled);
-  const more = countWaiting('pay') - 1;
   const moved =
     arrived === scheduled
       ? ''
@@ -60,14 +60,11 @@ export function drawPaydayCard() {
   const fields = isOther
     ? `<label>Amount${amountInput('pd-net', net ? `about ${net}` : '0.00')}</label><label>Date it arrived<input id="pd-date" type="date" value="${arrived}"></label><label>Goes into<select id="pd-to">${into}</select></label>`
     : `<label>Take-home${amountInput('pd-net', net ? `about ${net}` : '0.00')}</label><label>Before taxes (optional)${amountInput('pd-gross', '0.00')}</label><label>Date it arrived<input id="pd-date" type="date" value="${arrived}"></label><label>Plan<select id="pd-plan"></select></label>${split.html(to)}`;
-  card.innerHTML = `<h2>${isOther ? 'How much came in?' : 'Payday. How much came in?'}</h2>
-    <p class="mute">${esc(nameOfPay(rule.t))} for ${shortDate(scheduled)}${moved}.${more > 0 ? ` ${more} more to enter after this.` : ''}</p>
+  card.innerHTML = `<h2 tabindex="-1">${isOther ? 'How much came in?' : 'Payday. How much came in?'}</h2>
+    <p class="mute">${esc(nameOfPay(rule.t))} for ${shortDate(scheduled)}${moved}.<span data-more></span></p>
     <div class="pdf">${fields}</div>
     <p class="neg" id="pd-e" role="alert"></p>
-    <div class="row"><button type="button" class="pri" id="pd-go">${isOther ? 'Add money in' : 'Add paycheck'}</button><button type="button" id="pd-skip">Skip this one</button></div>`;
-  if (isNext) {
-    pauseButtons(card);
-  }
+    <div class="row"><button type="button" class="pri" id="pd-go">${isOther ? 'Add money in' : 'Add paycheck'}</button><button type="button" id="pd-skip">Skip this one</button><button type="button" class="sg" data-later>Later</button></div>`;
   if (!isOther) {
     split.load(rule.t.split);
     fillPlanSelect($select('#pd-plan'), matchingPlan(rule.t.plan, net, savedPlans())?.id);

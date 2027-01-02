@@ -66,6 +66,9 @@ export const allWaiting = <K extends Repeating['kind']>(kind: K) =>
 export const countWaiting = (kind: Repeating['kind']) =>
   askedFor(kind).reduce((n, rule) => n + countUpTo(dueDates(rule), MAX_COUNTED), 0);
 
+/** Everything Overview has to ask. */
+export const countQuestions = () => countWaiting('pay') + countWaiting('exp');
+
 const paycheckFrom = (template: PaycheckTemplate): PaycheckTemplate => ({
   ...template,
   ...withSplit(splitAmounts(template.split, template.net)),

@@ -1,7 +1,6 @@
 /* Asks how much a bill was when one that varies is due. */
-import { countWaiting, waitingFor } from '../app/repeating.ts';
 import { shortDate } from '../lib/dates.ts';
-import { $, $button, $input, $select, accountOptions, esc, pauseButtons } from '../lib/dom.ts';
+import { $, $button, $input, $select, accountOptions, esc } from '../lib/dom.ts';
 import { numberOf } from '../lib/forms.ts';
 import { money } from '../lib/format.ts';
 import { numberBox, settleAll } from '../lib/numberBox.ts';
@@ -11,9 +10,9 @@ import { iousOfBill, partsOf, shareProblem } from '../model/sharedCosts.ts';
 import { alreadyLogged, expectedBill, lastLogged } from '../model/upcoming.ts';
 import type { Expense, IsoDate, RepeatingExpense } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
-import { deleteRecord, deleteRecords, isLoaded, records, saveRecords } from '../state/records.ts';
-import { session } from '../state/session.ts';
+import { deleteRecord, deleteRecords, records, saveRecords } from '../state/records.ts';
 import { onLockScreen } from './lockScreen.ts';
+import type { Asked } from './paydayCard.ts';
 import { toast } from './toast.ts';
 
 /** What the card was drawn for, so redrawing the screen does not wipe what is being typed. */
@@ -24,9 +23,9 @@ function clear() {
   drawnFor = '';
 }
 
-export function drawBillCard() {
+/** Shown only for the question that was opened (`questions.ts`). */
+export function drawBillCard(due: Asked<RepeatingExpense> | null) {
   const card = $('#blc');
-  const [due] = session.key && isLoaded() ? waitingFor('exp') : [];
   card.hidden = !due;
   if (!due) {
     if (drawnFor) {
@@ -36,29 +35,23 @@ export function drawBillCard() {
   }
   const { rule, scheduled } = due;
   const logged = alreadyLogged(rule, scheduled, records.exp);
-  const more = countWaiting('exp') - 1;
-  const key = JSON.stringify([rule, scheduled, more, logged, records.acct.map((a) => [a.id, a.name])]);
+  const key = JSON.stringify([rule, scheduled, logged, records.acct.map((a) => [a.id, a.name])]);
   if (key === drawnFor) {
     return;
   }
-  const isNext = !!drawnFor;
   drawnFor = key;
   const [last] = lastLogged(rule, records.exp);
   const { amount } = expectedBill(rule, records.exp);
   const before = last ? ` Last time it was ${money(last.amt)}.` : '';
   const split = rule.share?.length ? ` Split with ${esc(rule.share.map((p) => p.who).join(', '))}.` : '';
-  const next = more > 0 ? ` ${more} more to enter after this.` : '';
   const found = logged
     ? `<p class="fnd">You logged ${esc(logged.desc)} for <b>${money(logged.amt)}</b> on ${shortDate(logged.date)}. <button type="button" class="sg" id="bl-use">That was this bill</button></p>`
     : '';
   card.innerHTML = `<h2 tabindex="-1">How much was ${esc(rule.t.desc)}?</h2>
-    <p class="mute">Due ${shortDate(scheduled)}.${before}${split}${next}</p>${found}
+    <p class="mute">Due ${shortDate(scheduled)}.${before}${split}<span data-more></span></p>${found}
     <div class="pdf"><label>Amount${numberBox('bl-amt', { placeholder: amount ? `about ${amount}` : '0.00' })}</label><label>Date paid<input id="bl-date" type="date" value="${scheduled}"></label><label>Paid from<select id="bl-from"><option value="">Not tracked</option>${accountOptions(records.acct, rule.t.from)}</select></label></div>
     <p class="neg" id="bl-e" role="alert"></p>
-    <div class="row"><button type="button" class="pri" id="bl-go">Add bill</button><button type="button" id="bl-skip">Skip this one</button></div>`;
-  if (isNext) {
-    pauseButtons(card);
-  }
+    <div class="row"><button type="button" class="pri" id="bl-go">Add bill</button><button type="button" id="bl-skip">Skip this one</button><button type="button" class="sg" data-later>Later</button></div>`;
   $('#bl-go').addEventListener('click', () => void add(rule, scheduled));
   $('#bl-amt').addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
@@ -122,7 +115,7 @@ async function answer(
   }
   await saved;
   if (isTyping) {
-    const next = $('#blc').hidden ? $('#sts') : $('#blc h2');
+    const next = document.querySelector<HTMLElement>('.ask h2') ?? $<HTMLElement>('#sts');
     (next.getClientRects().length ? next : $('#de-go')).focus();
   }
   toast(message, () => {

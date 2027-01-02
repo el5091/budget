@@ -30,7 +30,10 @@ def steps(t):
         t.view('overview')
         return got
 
-    asked = lambda: text('#blc h2') if page.is_visible('#blc') else None
+    def asked():
+        t.answer()
+        return text('#blc h2') if page.is_visible('#blc') else None
+
     t.visit('2026-12-10')
     t.sign_up('bills@example.com')
     t.add_account('Checking', 'checking', '1000')
@@ -121,7 +124,7 @@ def steps(t):
     b.wait_for_selector('#lk-p1')
     b.fill('#lk-p1', t.PHRASE)
     b.click('#lk-go')
-    b.wait_for_selector('#blc h2')
+    b.click('#qst')
     context.set_offline(True)
     tap('#bl-use', 1200)
     b.fill('#bl-amt', '61.20')
@@ -136,6 +139,7 @@ def steps(t):
     # deleting it does not ask again, so start over from a new bill
     bill('Gaslight Two', '50', '2026-12-17')
     t.visit('2026-12-17')
+    t.answer()
     tap('#bl-skip', 800)
     check('skipped', [balance('Checking'), asked()], ['$816.30', None])
 
