@@ -19,6 +19,11 @@ import { setAside } from './trends.ts';
 
 const RECENT = 6;
 
+/** A number with nothing behind it yet stays away, rather than saying $0. */
+function showNumber(part: string, hasSomething: boolean) {
+  $(`.hero [data-n=${part}]`).hidden = !hasSomething;
+}
+
 export function drawSummary(stats: MonthStats) {
   const { ahead, isKnown, net } = wholePlan(viewedPeriod(), stats);
   const left = net - stats.spent;
@@ -32,6 +37,11 @@ export function drawSummary(stats: MonthStats) {
       ? ''
       : 'before your next paycheck';
   $('#k-rate').textContent = stats.net ? `${Math.round((setAside(stats) / stats.net) * 100)}%` : '—';
+  showNumber('worth', records.acct.length > 0);
+  showNumber('net', stats.net !== 0);
+  showNumber('spent', stats.spent !== 0);
+  showNumber('left', net !== 0 || !isKnown);
+  showNumber('rate', stats.net !== 0);
 }
 
 export function drawOverview(stats: MonthStats) {
@@ -49,6 +59,8 @@ export function drawOverview(stats: MonthStats) {
     return `<div class="ob"><div>${chip(color, name)}<span><b class="num${isOver ? ' neg' : ''}">${moneyWhole(spent)}</b>${of}</span></div><div class="trk"><div class="f" style="background:${color};width:${width}%"></div></div></div>`;
   });
   setHtml($('#ov-b'), bars.join(''));
+  const hasBars = BUCKETS.some(({ key }) => stats.byBucket[key] || total[key]);
+  $('#ov-b').toggleAttribute('data-empty', !hasBars);
 
   const isInside = within(viewedPeriod());
   const pay = [...stats.paychecks.filter((p) => !isExtra(p)), ...stats.extras];
@@ -77,4 +89,5 @@ export function drawOverview(stats: MonthStats) {
     $('#ov-r'),
     recent.map(recentRow).join('') || `<p class="mute">Nothing logged this ${periodWord()}.</p>`,
   );
+  $('#ov-r').toggleAttribute('data-empty', !records.exp.length && !records.pay.length);
 }

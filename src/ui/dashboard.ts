@@ -57,7 +57,10 @@ function isEmpty(element: HTMLElement) {
   if (dc === 'numbers') {
     return $$('#dash .hero [data-n]').every((part) => part.hidden || part.classList.contains('off'));
   }
-  return dc === 'upcoming' && $('#up').hidden;
+  if (dc === 'flow') {
+    return !$('#ske').hidden;
+  }
+  return dc === 'upcoming' ? $('#up').hidden : !!element.querySelector('[data-empty]');
 }
 /** How many things on Overview wait for an answer or a look. */
 const countWaiting = () =>
@@ -69,8 +72,9 @@ function drawNumberParts(cards: DashCard[]) {
   for (const part of $$('#dash .hero [data-n]')) {
     part.classList.toggle('off', !shown.includes(part.dataset.n!));
   }
-  const hasAny = (...parts: string[]) => parts.some((part) => shown.includes(part));
-  $('.hero').classList.toggle('no-safe', !hasAny('safe'));
+  const hasAny = (...parts: string[]) =>
+    parts.some((part) => shown.includes(part) && !$(`#dash .hero [data-n=${part}]`).hidden);
+  $('.hero').classList.toggle('no-safe', !shown.includes('safe'));
   $('.kg').classList.toggle('off', !hasAny('net', 'spent', 'left', 'rate'));
   $('.kg').classList.toggle('alone', !hasAny('safe', 'worth'));
 }

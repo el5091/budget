@@ -34,7 +34,7 @@ def steps(t):
     t.visit(DAY)
     t.sign_up('dash@example.com')
     page.wait_for_timeout(300)
-    check('an empty budget has the cards too', page.is_visible('#sk') and page.is_visible('#de-go'))
+    check('an empty budget can be arranged too', page.is_visible('#de-go'))
     tap('#sample', 1500)
     check('standard, warnings only when there are any', order(), STANDARD[1:])
 

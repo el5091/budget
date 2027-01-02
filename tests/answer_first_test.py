@@ -161,6 +161,46 @@ def offers_later(t):
     check('usable again', page.evaluate("document.querySelector('#ofr').inert"), False)
 
 
+def empty_things(t):
+    page, check, tap, text = t.page, t.check, t.tap, t.text
+    cards = lambda: page.evaluate("[...document.querySelectorAll('#dash > .dc')].filter(e=>e.getClientRects().length).map(e=>e.dataset.dc)")
+    numbers = lambda: page.evaluate("[...document.querySelectorAll('.hero [data-n]')].filter(e=>e.getClientRects().length).map(e=>e.dataset.n)")
+
+    t.visit('2027-01-13')
+    t.sign_up('empty@example.com')
+    page.wait_for_timeout(300)
+    check('a new budget shows no zeros', [cards(), page.is_visible('#chk'), page.is_visible('#sk')], [[], True, False])
+    check('its offer comes first', page.evaluate("[...document.querySelectorAll('#dash > *')].find(e=>e.getClientRects().length).id"), 'ofr')
+    tap('#de-go')
+    check('all can be arranged', len(cards()), 6)
+    tap('#de-no')
+    t.add_account('Chase', 'checking', '1500')
+    check('with an account', [cards(), numbers()], [['numbers', 'upcoming'], ['safe', 'worth']])
+    t.fits('#dash,.hero,.hero *', 'one-account')
+    page.set_viewport_size({'width': 390, 'height': 844})
+    tap('#nv-add', 80)
+    page.fill('#e-desc', 'Coffee')
+    page.fill('#e-amt', '4.50')
+    tap('#e-go', 800)
+    check('with an expense', [cards(), numbers()], [['numbers', 'flow', 'upcoming', 'buckets', 'latest'], ['safe', 'worth', 'spent']])
+    check('the chart fits the phone at once', page.evaluate("(()=>{const s=document.querySelector('#sk');return Math.abs(s.viewBox.baseVal.width-s.clientWidth)<2})()"))
+    tap('#xt tr[data-ed] button.x', 800)
+    check('gone again', cards(), ['numbers', 'upcoming'])
+    tap('#nv-add', 80)
+    tap('.tabs button[data-t=pay]', 80)
+    page.fill('#p-src', 'Work')
+    page.fill('#p-net', '1000')
+    page.fill('#p-date', '2027-01-13')
+    tap('#f-pay .pri', 800)
+    check('with a paycheck', numbers(), ['safe', 'worth', 'net', 'left', 'rate'])
+    tap('#prev', 300)
+    check('a month without entries says so', [cards(), text('#ov-r')], [['numbers', 'latest'], 'Nothing logged this month.'])
+    tap('#next', 300)
+    tap('#lockb')
+    t.unlock()
+    check('the same after unlocking', numbers(), ['safe', 'worth', 'net', 'left', 'rate'])
+
+
 serve()
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
@@ -168,7 +208,7 @@ with sync_playwright() as pw:
     suite = Suite(browser.new_context(viewport={'width': 1280, 'height': 900}), shots)
 
     def each_person(t):
-        for steps in (questions, offers, offers_later):
+        for steps in (questions, offers, offers_later, empty_things):
             person = Suite(browser.new_context(viewport={'width': 1280, 'height': 900}), shots)
             person.failures = t.failures
             steps(person)

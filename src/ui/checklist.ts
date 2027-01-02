@@ -73,7 +73,7 @@ export function drawChecklist() {
   const next = nextItem();
   $('#chk-go').dataset.chk = next?.key ?? '';
   $('#chk-t').textContent = next ? `Next: ${next.text}` : '';
-  $('#chk-n').textContent = `${done} of ${ITEMS.length} done`;
+  $('#chk-n').innerHTML = `${done} of ${ITEMS.length}<span class="vh"> done</span>`;
   $('#chk-hide').hidden = isEmpty;
   $('#empty').classList.toggle('show', isOpen && isEmpty);
   if (!isEmpty || progress.done) {
