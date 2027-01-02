@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (3897 checks, see Testing)
+- [x] App complete and tested (3998 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off (it must be on before inviting anyone, README step 9), and new sign-ups are off (checked Dec 22, 2026). People join by invitation (README step 9); sign-ups stay off, and `inviteOnly` in `config.js` hides the form.
@@ -62,8 +62,10 @@ npm test           # build, then every suite (about a minute and a half)
 
 Six views and the page of one stock, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/accounts`, `#/invest`, `#/me`. **+ Add** is last at every size. The bar is at the bottom at 760px and below, at the top above that. **+ Add** opens the `#add` dialog from anywhere (`data-add="exp|pay|in|owed|acct|hold"`). My account (`#/me`) holds all settings; don't put settings elsewhere.
 
-- **First-time setup** (`#su`): balances → paycheck → targets. Drafts stay in memory and save only at the end. Opens by itself once, only when the budget is empty and `cfg/setup.done` is unset.
-- **What to set up next** (`#chk`, `checklist.ts`): one line with the first step of `ITEMS` that is not done. It is one of the offers below. Progress lives in the encrypted record `cfg/setup`: `done`, `hide`, `backup` (last backup date).
+- **First-time setup** (`#su`, `setup.ts`): two questions, the balance of the account people spend from and the next payday. Answers stay in memory and are saved in one write at the end, under the fixed id `first`, so two devices that were both asked end up with one account and one paycheck. Opens by itself once, only when the budget is empty and `cfg/setup.done` is unset.
+  - It writes `cfg/setup.since`. **Only people who started with the two questions have it**; everything new about setting up (the extra step, the note on Plan, asking for the key) depends on it, so older accounts see no change.
+- **What to set up next** (`#chk`, `checklist.ts`): one line with the first of `steps()` that is not done. It is one of the offers below. Progress lives in the encrypted record `cfg/setup`: `done`, `hide`, `backup` (last backup date), `only` (said to have no other accounts), `sample` (how many entries are made up).
+  - **Recovery key** (`app/recoveryDue.ts`): new people are asked after five entries of their own or three days. That is worked out each time from what is in the budget, so nothing can lose it. It then goes before every other offer and cannot be put away until there is a key. Wait for `isRecoveryKeyKnown` before saying there is none.
 - **Parts of a tab** (`.parts` buttons, `showPart(id)` in `router.ts`): Activity has Expenses, Paychecks and Repeating; Plan has This month, Goals and Trends; My account has Account, Look, Your data and Help.
 
 ## Features (all tested)
@@ -88,7 +90,7 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
   - "Hide amounts" replaces every dollar amount, for showing someone the screen. New slides must use `amount()` or `about()`.
 - **Overview answers first:** what it asks is one line, and what it offers comes after the numbers.
   - **Questions** (`#qst`, `ui/questions.ts`): pay and bills that vary. One line, pay first, with how many more wait; a tap opens its card (`#pdc` or `#blc`), and answering goes on to the next. **Later** moves that rule behind the others until the app is locked. The cards are drawn by nobody else. Questions and warnings share the `attention` card, so neither can be hidden.
-  - **Offers** (`#ofr`, `ui/offers.ts`): one at a time. Order: what gets a budget going (an account, a paycheck, an expense), year in review, weekly check-in, budget by paycheck, then the other steps to set up. Once one was finished or put away, the next comes another day (`localStorage` `bt-offer:{uid}`). A new offer draws itself and goes in the list in `drawOffers`.
+  - **Offers** (`#ofr`, `ui/offers.ts`): one at a time. Order: what gets a budget going (an account, a paycheck, an expense), year in review, weekly check-in, budget by paycheck, then the other steps to set up. A recovery key that is due goes before all of them and stays. Once one was finished or put away, the next comes another day (`localStorage` `bt-offer:{uid}`). A new offer draws itself and goes in the list in `drawOffers`.
   - Offers stand inside the numbers card, so they follow it when it is moved. Without that card they are last.
   - **Nothing in it, not shown:** a number (`showNumber`) or a card (`isEmpty` in `dashboard.ts`) without anything behind it is hidden, except while arranging. An empty month still says so under Latest.
 - **Overview as cards** (`model/dashboard.ts`, `ui/dashboard.ts`, `ui/dashCards.ts`, `ui/editDashboard.ts`; `cfg/dash`): moved, resized, hidden and added by the person, or set from one of five layouts (`STARTS`). See `docs/customize-plan.md`.
@@ -293,7 +295,7 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
 
 `npm test` runs `tests/run_all.py`, which runs the suites side by side, each with its own ports. It needs Python with `playwright` and Chromium. `tests/harness.py` serves a copy of `dist/` next to `mock-server.js`, and its `Suite` class does the counting, signing up and width checks for new browser tests. To run one suite: `npm run build && python tests/sync_test.py`.
 
-- `model_test.js` (19): entry versions, and what is refused or tidied on load.
+- `model_test.js` (21): entry versions, and what is refused or tidied on load.
 - `settings_test.py` (21): private sorting words, clearing data, and that one save does not reopen every entry.
 - `schedule_test.js` (29): bank-holiday paydays and repeat-date math across month ends, leap years, DST and year wraps.
 - `sync_test.py` (41): two devices plus a third account against `mock-server.js`:
@@ -308,9 +310,10 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
 - `pdf_test.py` (43): real PDF files in the browser: review, warnings, files that cannot be read, lock, offline.
 - `import_test.py` (43): importing by hand: review, balances, undo, lock, phone sizes, 1000 rows.
 - `numbers_test.py` (48): sums in boxes by mouse, keyboard and touch, the paycheck form, deductions, emptied targets.
-- `onboarding_test.py` (37): setup and checklist at phone size, including locking halfway through.
+- `start_test.py` (106): the two questions, what comes after them, when the key is asked for and what ends it, samples, stopping halfway, two devices offline.
+- `onboarding_test.py` (28): setup and checklist at phone size, including locking halfway through.
 - `security_test.py` (58): forged, swapped and malformed records, missing key record, passphrase change across devices, password rules.
-- `paycheck_test.py` (40): splits, varying amounts, the payday card and early paydays, on a pretend clock.
+- `paycheck_test.py` (42): splits, varying amounts, the payday card and early paydays, on a pretend clock.
 - `invest_test.py` (55): holdings, balances, buying, selling, price failures, past months, privacy and sizes.
 - `transfer_test.py` (38): the Transfer tab: each direction, swapping, the saving tick, card payments, repeats, all widths.
 - `upcoming_test.js` (56): which dates count as coming, guesses for pay that varies, how low an account gets.

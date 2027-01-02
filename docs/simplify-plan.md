@@ -11,10 +11,10 @@ The releases keep the numbers they have further down. This is the order they go 
 | 1 | Customizable dashboard | 8 | Live |
 | 2 | Consistent styling, with the plainer words | 4, and two cuts from 5 and 7 | Live (c7acf67) |
 | 3 | Fair numbers before the next paycheck | 2 | Live |
-| 4 | The answer first, one question at a time | 1 | **Built on this branch, not published** |
-| 5 | A short Add window | 3 | **Built on this branch, not published** |
+| 4 | The answer first, one question at a time | 1 | Live |
+| 5 | A short Add window | 3 | Live |
 | – | *Two or three people try it* | | |
-| 6 | A two-question start | 5 | Not started |
+| 6 | A two-question start | 5 | **Built on this branch, not published** |
 | 7 | What you use | 6 | Not started |
 | 8 | Tidy Plan, Invest and My account | 7 | Not started |
 | | Free and paid | | On hold |
@@ -127,7 +127,7 @@ Sizes as in the customize plan: **S** is a few files and one test suite, **M** t
 | 2 | Fair numbers before the next paycheck | 2 | M | Live |
 | 3 | A short Add window | 3 | M | Built, not published |
 | 4 | Plainer words | 6 | S | Live, with the styling |
-| 5 | A two-question start | 4 | M | |
+| 5 | A two-question start | 4 | M | Built, not published |
 | 6 | What you use | 5 | L | |
 | 7 | Tidy Plan, Invest and My account | 7 | M | The donut is gone |
 | 8 | Arrange your dashboard (the customize plan) | | L | Live |
@@ -230,6 +230,24 @@ This changes the app's most important number, so it needs its own examples worke
 Only what people read changes. Names in the code and in saved records stay. The guide being written elsewhere should use the same words, so agree on this table first.
 
 ### 5. A two-question start
+
+*Built on Jan 2, 2027. Real screens of a made-up budget, before and after:*
+
+![Signing up before and after](simplify/release5.png)
+
+| Until the app, with nothing skipped | Before | After |
+|---|---|---|
+| Screens | 6 | 4 |
+| Boxes, menus and checkboxes | 25 | 9 |
+| Taps, filling in only what is needed | 13 | 11 |
+
+*What was decided while building:*
+
+- *The account is called Checking and the paycheck varies, so the app asks on payday. Both can be changed afterwards.*
+- *The steps after it: savings, cards and loans first, because a card that is missing makes "Safe to spend" too high. Then an expense, the split, a backup. Someone with one account taps ×, and only that step goes.*
+- *The recovery key goes before every other offer once it is asked for, and has no ×. So the weekly check-in and the year in review are not offered until there is a key. Both stay in My account.*
+- *Sample entries do not count toward the five.*
+- *New people still get the Standard layout of Overview. Simple was not part of what was decided.*
 
 1. How much is in the account you spend from?
 2. When is your next payday, how often, and about how much?
@@ -363,7 +381,7 @@ Look again when about 20 people have used it for two months and some ask for thi
 Decided:
 
 1. **The short Add window is for everyone** (Jan 1, 2027). "More options" stays open for people who leave it open.
-2. **New people are asked for the recovery key later**, after five entries or three days. This belongs to the two-question start (release 5). Until then it is asked for as it is now.
+2. **New people are asked for the recovery key later**, after five entries or three days. Built with the two-question start (release 5). People who were here before are not asked differently.
 3. Coming paychecks count in Plan and Safe to spend. No more "buckets", no donut, no tour, and an Add window that follows light or dark. Free and paid is on hold.
 
 Still open:

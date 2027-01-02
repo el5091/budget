@@ -76,14 +76,14 @@ In Supabase, open **Authentication → Sign In / Providers**:
 1. Open your app address.
 2. Tap **New here? Create your account** (if you see **I have an invitation** instead, remove `inviteOnly` from `public/config.js` for now) and enter your email and an **account password**. This is your sync login.
 3. Create your **passphrase**. This encrypts your budget. Use at least 12 characters; **Suggest a strong one** makes one for you.
-4. Follow the short setup: today's balances, your usual paycheck, and how you want to split it. You can skip any step.
+4. Answer two questions: what is in the account you spend from, and when your next payday is. You can skip both. Overview then names what is left to set up, one step at a time: savings, cards and loans, how you split your pay, and a backup.
 
 **You'll have two different secrets.** Keep both in your password manager:
 
 | | What it does | If you forget it |
 |---|---|---|
 | Account password | Signs a device in to sync | Tap **Forgot your password?** for a code by email (after step 9), or reset it from Supabase (Authentication → Users) |
-| Passphrase | Encrypts and decrypts your data | **Nobody can reset it for you.** Make a **recovery key** in My account and keep it on paper or in a password manager: it lets you set a new passphrase. Without one, your data can only be erased and started over, or restored from a backup made with a passphrase you remember |
+| Passphrase | Encrypts and decrypts your data | **Nobody can reset it for you.** After five entries or three days, the app asks you to make a **recovery key**; you can do it sooner in My account. Keep it on paper or in a password manager: it lets you set a new passphrase. Without one, your data can only be erased and started over, or restored from a backup made with a passphrase you remember |
 
 Now go back to Supabase → **Authentication → Sign In / Providers** and turn **off "Allow new users to sign up"**, then save. This stops anyone who finds your app's address from creating an account on your database. They couldn't see your data anyway, but they could use up your free storage.
 
