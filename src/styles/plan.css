@@ -1,8 +1,8 @@
 .brow {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 6px 14px;
-  padding-block: 14px;
+  gap: 6px 16px;
+  padding-block: 16px;
   border-top: 1px solid var(--line);
 }
 .brow .t {
@@ -17,7 +17,7 @@
 .trk {
   grid-column: 1/-1;
   position: relative;
-  height: 14px;
+  height: 8px;
   background: var(--soft);
   border-radius: 4px;
 }
@@ -61,7 +61,7 @@
   justify-content: space-between;
   gap: 6px;
   background: var(--soft);
-  border-radius: 14px;
+  border-radius: 10px;
   padding: 12px 10px;
 }
 .us .stp input {
@@ -85,11 +85,11 @@
 }
 .pp {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   align-content: start;
   background: var(--soft);
   border-radius: 16px;
-  padding: 16px;
+  padding: 20px;
 }
 .pp input,
 .pp select {
@@ -127,7 +127,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 4px 14px;
+  gap: 4px 16px;
   min-height: 44px;
   font-size: 14px;
 }

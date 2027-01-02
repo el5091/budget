@@ -213,7 +213,7 @@ button.more {
 
 /* Edit mode */
 #de-h {
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 #de-h h2:focus {
   outline: none;
@@ -390,7 +390,7 @@ button.more {
 #de-off:not([hidden]) {
   display: grid;
   gap: 8px;
-  margin-top: 28px;
+  margin-top: 24px;
 }
 #de-off div {
   display: flex;
@@ -398,7 +398,7 @@ button.more {
   justify-content: space-between;
   gap: 12px;
   padding: 8px 8px 8px 16px;
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--soft);
 }
 #de-off button {
@@ -427,7 +427,7 @@ button.more {
 #ds-l button {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   width: 100%;
   padding: 12px;
   text-align: left;

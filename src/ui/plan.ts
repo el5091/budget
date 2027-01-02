@@ -91,7 +91,7 @@ function drawRow(
 
   const left = (target ?? 0) - spent;
   const isOver = target !== null && !accountType && roundCents(left) < 0;
-  part('n').className = isOver && !isWaiting ? 'neg' : 'mute';
+  part('n').className = isOver && !isWaiting ? 'neg sm' : 'mute sm';
   part('n').textContent =
     target === null
       ? 'Add a paycheck to see what this comes to, or switch to $ amounts.'

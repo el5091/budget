@@ -37,7 +37,7 @@
   color: var(--mute);
 }
 .bds .trk {
-  height: 6px;
+  height: 8px;
 }
 /* Next to the bucket, in Activity */
 .sbn {
@@ -87,7 +87,7 @@ td > .chip:has(+ .sbn) {
 #ct-l .cat {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr) 44px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 .cat input {
   grid-column: 2 / 4;

@@ -107,7 +107,7 @@ dialog textarea {
     monospace;
 }
 .rpi {
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-radius: 10px;
   background: var(--soft);
   font-size: 14px;

@@ -3,7 +3,7 @@ import { calculate } from '../lib/arithmetic.ts';
 import { shortDate } from '../lib/dates.ts';
 import { $, $$, closest, esc, optionHtml, setHtml } from '../lib/dom.ts';
 import { money } from '../lib/format.ts';
-import { numberAttributes } from '../lib/numberBox.ts';
+import { numberAttributes, withCents } from '../lib/numberBox.ts';
 import { newId, roundCents } from '../lib/numbers.ts';
 import type { MonthStats } from '../model/balances.ts';
 import { isPlanned, nameOfPay } from '../model/moneyIn.ts';
@@ -67,7 +67,7 @@ function fillCard(card: HTMLElement, paycheck: Paycheck, plan: Plan) {
   const { net } = paycheck;
   for (const input of card.querySelectorAll<HTMLInputElement>('[data-ppb]')) {
     if (input !== document.activeElement) {
-      input.value = String(plan[input.dataset.ppb as Bucket]);
+      input.value = withCents(String(plan[input.dataset.ppb as Bucket]));
     }
   }
   const saved = matchingPlan(paycheck.plan, net, savedPlans());

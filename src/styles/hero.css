@@ -5,8 +5,8 @@
 .kg {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px 20px;
-  margin-top: 22px;
+  gap: 20px 20px;
+  margin-top: 24px;
   padding-top: 20px;
   border-top: 3px solid var(--ink);
 }
@@ -31,7 +31,7 @@
 #skb {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 18px;
+  gap: 4px 20px;
   margin-top: 16px;
   font-size: 14px;
   color: var(--mute);
@@ -58,9 +58,9 @@
   position: absolute;
   z-index: 5;
   width: min(280px, 100%);
-  padding: 14px 16px;
+  padding: 12px 16px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--bg);
   box-shadow: 0 10px 32px #0005;
   font-size: 14px;
@@ -128,8 +128,8 @@
   width: min(300px, 86%);
   text-align: center;
   background: var(--bg);
-  border-radius: 12px;
-  padding: 14px 18px;
+  border-radius: 10px;
+  padding: 12px 16px;
   font-weight: 600;
   box-shadow: 0 2px 14px #0002;
   z-index: 1;
@@ -157,7 +157,7 @@
   gap: 10px;
   text-align: left;
   background: var(--bg);
-  padding: 0 14px;
+  padding: 8px 16px;
   min-height: 48px;
 }
 #chk-l i {
@@ -168,7 +168,7 @@
   border: 2px solid var(--g);
   display: grid;
   place-items: center;
-  font: 700 13px/1 sans-serif;
+  font: 700 14px/1 sans-serif;
 }
 #chk-l button:disabled {
   color: var(--mute);
@@ -182,7 +182,7 @@
 #empty {
   display: none;
   margin-top: 12px;
-  gap: 4px 14px;
+  gap: 4px 16px;
   align-items: center;
   flex-wrap: wrap;
   font-size: 14px;
@@ -204,7 +204,7 @@
   gap: 2px;
   width: 100%;
   padding: 0;
-  margin-bottom: 26px;
+  margin-bottom: 24px;
   background: none;
   text-align: left;
   font-weight: 400;
@@ -226,7 +226,7 @@
 #sf dl {
   margin: 0;
   padding: 12px 16px;
-  border-radius: 14px;
+  border-radius: 10px;
   background: var(--soft);
 }
 #sf dl.low {
@@ -235,7 +235,7 @@
 #sf dl div {
   display: flex;
   justify-content: space-between;
-  gap: 14px;
+  gap: 16px;
   padding: 5px 0;
 }
 #sf dd {

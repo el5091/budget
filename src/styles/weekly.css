@@ -3,11 +3,11 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px 24px;
+  gap: 16px 24px;
   background: var(--soft);
   border-radius: 16px;
   padding: 20px;
-  margin-bottom: 28px;
+  margin-bottom: 24px;
 }
 .ofr h2 {
   font-size: 28px;
@@ -45,7 +45,7 @@
 #wk dl div {
   display: flex;
   justify-content: space-between;
-  gap: 14px;
+  gap: 16px;
   padding: 6px 0;
   border-top: 1px solid var(--line);
 }
@@ -66,7 +66,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 16px;
   width: 100%;
   min-height: 48px;
   text-align: left;
@@ -83,7 +83,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px 16px;
-  margin: 28px 0 8px;
+  margin: 24px 0 8px;
 }
 .prs label {
   flex: 1 1 220px;

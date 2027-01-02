@@ -24,7 +24,7 @@ def steps(t):
     log('pay', {'#p-date': '2027-01-08', '#p-src': 'Work', '#p-net': '2000'}, {'#p-rep': 'biweekly', '#p-to': 'Chase'})
     log('exp', {'#e-date': '2027-01-01', '#e-desc': 'Rent', '#e-amt': '1700'}, {'#e-cat': 'needs', '#e-from': 'Chase'})
     t.view('plan')
-    check('not over: the second check counts', [text('#b-needs-t'), text('#b-needs-n'), page.get_attribute('#b-needs-n', 'class')], ['of about $2,000', '$300 left, about $16 a day', 'mute'])
+    check('not over: the second check counts', [text('#b-needs-t'), text('#b-needs-n'), page.get_attribute('#b-needs-n', 'class')], ['of about $2,000', '$300 left, about $16 a day', 'mute sm'])
     check('says which', text('#b-sum'), 'Targets plan about $4,000 of about $4,000 take-home. Counts the paycheck due Jan 22.')
     t.fits('#b-sum,.brow,.brow *', 'fair-plan')
     t.view('overview')
@@ -39,7 +39,7 @@ def steps(t):
     tap('#sf-x')
     log('exp', {'#e-date': '2027-01-12', '#e-desc': 'Roof', '#e-amt': '500'}, {'#e-cat': 'needs', '#e-from': 'Chase'})
     t.view('plan')
-    check('really over is still over', [text('#b-needs-n'), page.get_attribute('#b-needs-n', 'class')], ['$200 over target', 'neg'])
+    check('really over is still over', [text('#b-needs-n'), page.get_attribute('#b-needs-n', 'class')], ['$200 over target', 'neg sm'])
     tap('#prev', 300)
     check('a month that is over counts nothing', text('#b-needs-t'), '')
 

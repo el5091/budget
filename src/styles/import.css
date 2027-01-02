@@ -2,7 +2,7 @@
 #im-r,
 #bi-r {
   display: grid;
-  gap: 14px;
+  gap: 16px;
 }
 #im-r[hidden],
 #bi-r[hidden],
@@ -13,8 +13,8 @@
   display: none;
 }
 #im-v {
-  padding: 12px 14px;
-  border-radius: 12px;
+  padding: 12px 16px;
+  border-radius: 10px;
   background: var(--soft);
   font-size: 14px;
 }
@@ -66,8 +66,8 @@
   opacity: 0.55;
 }
 #im-b {
-  padding: 14px;
-  border-radius: 12px;
+  padding: 12px 16px;
+  border-radius: 10px;
   background: var(--soft);
 }
 #im-b .flt {

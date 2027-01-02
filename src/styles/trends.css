@@ -1,7 +1,7 @@
 .tg {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 28px;
+  gap: 24px;
 }
 @media (min-width: 900px) {
   .tg {
@@ -40,5 +40,5 @@
   stroke-width: 4px;
 }
 #tr-sub {
-  margin: -10px 0 22px;
+  margin: -10px 0 24px;
 }

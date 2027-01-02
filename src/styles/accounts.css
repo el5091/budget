@@ -1,7 +1,7 @@
 .alloc {
   display: flex;
   height: 34px;
-  border-radius: 8px;
+  border-radius: 4px;
   overflow: hidden;
   margin-bottom: 10px;
   background: var(--soft);
@@ -15,7 +15,7 @@
 }
 .alloc.debt {
   height: 14px;
-  border-radius: 5px;
+  border-radius: 4px;
   margin-bottom: 24px;
   background: none;
 }
@@ -41,7 +41,7 @@
 .alab {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 18px;
+  gap: 6px 20px;
   margin-bottom: 24px;
 }
 .cards {

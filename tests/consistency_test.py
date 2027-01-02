@@ -69,6 +69,27 @@ def steps(t):
     page.emulate_media(color_scheme='light')
     page.set_viewport_size({'width': 1280, 'height': 900})
 
+    # sizes of what is on each page. The header has to fit its words, and pictures are drawn by the charts
+    sizes = '''v=>{const q=s=>[...document.querySelectorAll(`[data-v=${v}] `+s)].filter(e=>e.getClientRects().length&&!e.closest('svg,.dcb'));
+      const size=e=>Math.round(parseFloat(getComputedStyle(e).fontSize)),words=e=>[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());
+      const isHead=e=>getComputedStyle(e).fontFamily.includes('Sofia');
+      const all=q('*').filter(words),bad=(l,ok)=>[...new Set(l.filter(e=>!ok.includes(size(e))).map(e=>`${e.tagName}.${e.className}#${e.id} ${size(e)}`))];
+      const big=all.filter(e=>isHead(e)&&size(e)>36);
+      return {text:bad(all.filter(e=>!isHead(e)&&!e.closest('button.x,.icb,.stp')),[12,14,16]),
+        heads:bad(all.filter(e=>isHead(e)&&size(e)<=36),[20,22,28,36]),big:big.length>1?big.map(e=>e.id):[],
+        orange:q('.hd .pri').map(e=>e.textContent),
+        corners:[...new Set(q('*').map(e=>getComputedStyle(e).borderTopLeftRadius).filter(r=>r.endsWith('px')&&!['0px','2px','3px','4px','7px','8px','10px','16px'].includes(r)))]}}'''
+    for width in (390, 1280):
+        page.set_viewport_size({'width': width, 'height': 900})
+        for view, part in PAGES:
+            t.view(view)
+            if part:
+                tap(f'[data-v={view}] .parts [data-s={part}]')
+            check(f'one set of sizes and corners: {view} {part} {width}', js(sizes, view), {'text': [], 'heads': [], 'big': [], 'orange': [], 'corners': []})
+    t.view('activity')
+    tap('[data-v=activity] .parts [data-s=paychecks]')
+    check('money in is green, with a plus', js('''[...document.querySelectorAll('#pt .b b')].every(e=>e.className==='up'&&e.textContent[0]==='+')'''), True)
+
 
 serve()
 with sync_playwright() as pw:
