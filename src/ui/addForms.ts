@@ -98,6 +98,8 @@ let taken = NOTHING_READ;
 let hasChosenBucket = false;
 /** Whether the description told which kind it is. */
 let hasGuessedBucket = false;
+/** Whether the kind was chosen by answering "need or want". */
+let hasAnswered = false;
 let hasChosenSubcategory = false;
 /** The bucket the destination was last offered for: a new bucket gets a new suggestion. */
 let destinationFor = '';
@@ -281,6 +283,9 @@ function readName() {
   const typed = textOf('#e-desc');
   if (!typed) {
     taken = NOTHING_READ;
+    if (hasAnswered) {
+      hasAnswered = hasChosenBucket = false; // it was about that name
+    }
   }
   const given = {
     amount: byHand.has('e-amt'),
@@ -336,7 +341,7 @@ function tidyName() {
 const isKindMissing = () =>
   !hasOptionsOpen('exp') && !!reading.desc && !hasChosenBucket && !hasChosenSubcategory && !hasGuessedBucket;
 function chooseKind(kind: string) {
-  hasChosenBucket = true;
+  hasAnswered = hasChosenBucket = true;
   $select('#e-cat').value = kind;
   drawDestination();
   drawSubcategory();
@@ -398,7 +403,8 @@ function resetExpenseForm({ keepsDate }: { keepsDate: boolean }) {
   pastTo = '';
   $select('#e-to').value = '';
   byHand.clear();
-  hasChosenBucket = hasGuessedBucket = hasChosenSubcategory = isCategoryAccount = false;
+  hasChosenBucket = hasGuessedBucket = hasAnswered = false;
+  hasChosenSubcategory = isCategoryAccount = false;
   destinationFor = '';
   $input('#e-back').checked = $input('#e-vary').checked = $input('#e-sh').checked = false;
   people.reset();

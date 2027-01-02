@@ -104,6 +104,17 @@
   gap: 8px;
   grid-column: 1/-1;
 }
+/* room for the + − × ÷ strip, so it does not cover the line under the amount. It goes away a moment later than the
+   strip, or what is being tapped would move from under the finger */
+@media (pointer: coarse) {
+  .frm .amt {
+    transition: margin-bottom 0s 0.3s;
+  }
+  .frm .amt:focus-within {
+    margin-bottom: 56px;
+    transition: none;
+  }
+}
 /* what is under More options, as if it were not in a box of its own */
 .opts:not([hidden]) {
   display: contents;

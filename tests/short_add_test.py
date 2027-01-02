@@ -339,13 +339,42 @@ def ways_in(t):
     close()
 
 
+def touch(t):
+    """On a phone the + − × ÷ strip hangs under the amount; it must not cover the guess or the question."""
+    page, check, text = t.page, t.check, t.text
+    setup(t, 'touch@example.com')
+    below = lambda selector: page.evaluate("s=>document.querySelector(s).getBoundingClientRect().top>=document.querySelector('#calc').getBoundingClientRect().bottom", selector)
+    for width in (320, 390):
+        page.set_viewport_size({'width': width, 'height': 740})
+        page.tap('#nv-add')
+        page.fill('#e-desc', 'Zorbix')
+        page.tap('#e-amt')
+        page.keyboard.type('8')
+        check(f'the question is in sight {width}', [page.is_visible('#calc'), below('#e-ask'), below('#f-exp .smy')], [True, True, True])
+        page.tap('#e-ask [data-kind=wants]')
+        page.wait_for_timeout(500)
+        check(f'one tap answers it {width}', [page.is_visible('#e-ask'), text('#f-exp .smy b')], [False, 'Wants'])
+        page.fill('#e-desc', '')
+        page.fill('#e-amt', '')
+        page.tap('#add-x')
+    page.tap('#nv-add')
+    page.fill('#e-desc', 'Coffee')
+    page.tap('#e-amt')
+    page.keyboard.type('4')
+    page.tap('#calc [data-key="+"]')
+    page.keyboard.type('1.50')
+    page.tap('#e-go')
+    page.wait_for_timeout(600)
+    check('a sum, and one tap to add', ['$5.50' in text('#xt'), page.is_visible('#add')], [True, False])
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
-    steps = [expense, income, ways_in]
+    steps = [expense, income, ways_in, touch]
     def everyone(t):
         for i, part in enumerate(steps):
             if i:
-                context = browser.new_context(viewport={'width': 1280, 'height': 900})
+                context = browser.new_context(viewport={'width': 1280, 'height': 900}, has_touch=part is touch, is_mobile=part is touch)
                 context.set_default_timeout(6000)
                 t.context, t.page = context, context.new_page()
                 t.page.on('pageerror', lambda e: t.errors.append(str(e)[:200]))
