@@ -71,13 +71,12 @@
   display: block;
   text-align: right;
   font-weight: 600;
+}
+.cm b:not(.up) {
   color: var(--ink);
 }
-.cm .up {
-  color: var(--ok);
-}
 .card .num {
-  font-size: 34px;
+  font-size: 28px;
 }
 .card .row {
   display: flex;

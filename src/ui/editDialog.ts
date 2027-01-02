@@ -16,7 +16,7 @@ import {
 } from '../lib/dom.ts';
 import { numberOf } from '../lib/forms.ts';
 import { formatShares, money } from '../lib/format.ts';
-import { PRECISE_DIGITS, numberBox, settleAll } from '../lib/numberBox.ts';
+import { PRECISE_DIGITS, numberBox, settleAll, withCents } from '../lib/numberBox.ts';
 import { newId, roundCents, roundShares } from '../lib/numbers.ts';
 import {
   detailedType,
@@ -555,7 +555,7 @@ function controlHtml(id: string, control: Control, value: string) {
     case 'frequency':
       return select(frequencyOptions(value));
     case 'money':
-      return numberBox(id, { value });
+      return numberBox(id, { value: withCents(value) });
     case 'precise':
       return numberBox(id, { value, digits: PRECISE_DIGITS });
     default:

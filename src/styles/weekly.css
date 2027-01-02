@@ -22,7 +22,7 @@
   background: var(--bg);
 }
 #wk .big {
-  font-size: 48px;
+  font-size: var(--big);
   line-height: 1;
   margin-right: 4px;
 }

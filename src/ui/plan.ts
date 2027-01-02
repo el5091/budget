@@ -25,7 +25,7 @@ import { toast } from './toast.ts';
 const rowHtml = ({ key, name, color }: BucketInfo) =>
   `<div class="brow"><div class="t">${chip(color, name)}<span><span class="num" id="b-${key}-a">$0</span> <span class="mute" id="b-${key}-t"></span></span></div>
    <div class="trk"><div class="f" id="b-${key}-f" style="background:${color}"></div><div class="tk" id="b-${key}-k"></div></div>
-   <p class="mute" id="b-${key}-n" style="grid-column:1/-1;font-size:14px"></p></div>`;
+   <p class="mute sm" id="b-${key}-n" style="grid-column:1/-1"></p></div>`;
 
 const usualHtml = ({ key, name, color }: BucketInfo) =>
   `<div class="us">${chip(color, name)}<span class="pct">${stepper(`id="t-${key}" aria-label="${name} target"`, name)}<span class="mute" id="b-${key}-u">%</span></span></div>`;

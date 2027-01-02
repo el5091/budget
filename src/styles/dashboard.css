@@ -106,7 +106,7 @@
   border-radius: 3px;
 }
 .mc .num {
-  font-size: clamp(20px, 15cqi, 34px);
+  font-size: clamp(20px, 15cqi, 28px);
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
@@ -144,9 +144,6 @@
     display: block;
     text-align: left;
   }
-}
-.mcn .up {
-  color: var(--ok);
 }
 .mci {
   font-weight: 600;

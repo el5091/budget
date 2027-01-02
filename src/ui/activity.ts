@@ -81,7 +81,7 @@ function paycheckRow(paycheck: Paycheck) {
   const { gross, tax, ded, net } = paycheck;
   const deductions = ded ? `<small class="mute"> + ${money(ded)} deductions</small>` : '';
   const onPhone = (label: string) => `<span class="mo">${label} </span>`;
-  return `<tr data-ed="${ref}">${dateCell(paycheck)}<td class="a"><b>${esc(paycheck.src || 'Paycheck')}</b></td><td class="r m">${onPhone('Gross')}${money(gross)}</td><td class="r m">${onPhone('Taxes')}${money(tax)}${deductions}</td><td class="r b"><b>${money(net)}</b></td><td class="r m">${gross ? taxRate(tax, gross) : '—'}</td><td class="m mute">${accounts ? onPhone('→') : ''}${accounts}</td>${deleteCell(ref)}</tr>`;
+  return `<tr data-ed="${ref}">${dateCell(paycheck)}<td class="a"><b>${esc(paycheck.src || 'Paycheck')}</b></td><td class="r m">${onPhone('Gross')}${money(gross)}</td><td class="r m">${onPhone('Taxes')}${money(tax)}${deductions}</td><td class="r b"><b class="up">+${money(net)}</b></td><td class="r m">${gross ? taxRate(tax, gross) : '—'}</td><td class="m mute">${accounts ? onPhone('→') : ''}${accounts}</td>${deleteCell(ref)}</tr>`;
 }
 function extraRow(entry: Paycheck) {
   const ref = refTo('pay', entry);
@@ -174,4 +174,4 @@ export interface RecentEntry {
   amount: string;
 }
 export const recentRow = ({ ref, date, name, kind, icon, amount }: RecentEntry) =>
-  `<div class="rc" data-ed="${ref}"><span><b>${esc(name)}</b><small>${shortDate(date)} · ${iconHtml(icon)}${esc(kind)}</small></span><span class="num">${amount}</span></div>`;
+  `<div class="rc" data-ed="${ref}"><span><b>${esc(name)}</b><small>${shortDate(date)} · ${iconHtml(icon)}${esc(kind)}</small></span><span class="num${amount.startsWith('+') ? ' up' : ''}">${amount}</span></div>`;

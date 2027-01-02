@@ -55,9 +55,6 @@
   display: block;
   color: var(--mute);
 }
-.imr .num {
-  font-size: 18px;
-}
 .ims {
   display: grid;
   gap: 6px;

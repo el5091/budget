@@ -77,7 +77,7 @@ function detailsOf(item: Coming) {
 function rowHtml(item: Coming) {
   const when = item.due ? `${shortDate(item.due)}, waiting for the amount` : shortDate(item.date);
   const details = [when, ...detailsOf(item)].filter(Boolean).join(' · ');
-  return `<div class="rc" data-ed="${refTo(item.ref.collection, item.ref)}"><span><b>${esc(item.name)}</b><small>${details}</small></span><span class="num${item.kind === 'pay' ? ' in' : ''}">${amountOf(item)}</span></div>`;
+  return `<div class="rc" data-ed="${refTo(item.ref.collection, item.ref)}"><span><b>${esc(item.name)}</b><small>${details}</small></span><span class="num${item.kind === 'pay' ? ' up' : ''}">${amountOf(item)}</span></div>`;
 }
 
 const hasRepeatingExpense = () => records.rec.some((r) => r.kind === 'exp' && r.active);

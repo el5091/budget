@@ -46,6 +46,7 @@
   --mute: light-dark(#686462, #a39a95);
   --line: light-dark(#e7e3e0, #2e2521);
   --soft: light-dark(#f4f2f0, #1d1613);
+  --big: clamp(44px, 7vw, 76px);
   /* what you type in, the same on a page, a card and a window */
   --field: light-dark(#fff, #120d0b);
   /* the app's own color: buttons, focus and the like. Chosen in My account (look.ts), with the text that reads on it */
@@ -134,6 +135,18 @@ figcaption {
   font-size: 22px;
   overflow-wrap: anywhere;
 }
+/* amounts: this size in a row, 28px in a card, and one big one on a page */
+.num,
+.lst .b b {
+  font-family: 'Sofia Sans Condensed', 'Arial Narrow', sans-serif;
+  font-weight: 800;
+  font-size: 20px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.up {
+  color: var(--ok);
+}
 h2 {
   font-size: clamp(28px, 3.4vw, 36px);
 }
@@ -146,6 +159,7 @@ p {
 .neg {
   color: var(--bad);
 }
+small,
 .sm {
   font-size: 14px;
 }

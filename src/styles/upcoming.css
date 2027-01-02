@@ -22,7 +22,7 @@
   overflow-wrap: anywhere;
 }
 .ua .num {
-  font-size: 22px;
+  font-size: 20px;
 }
 .ua p + p {
   font-size: 14px;
@@ -34,9 +34,6 @@
 .ua.short p + p {
   color: var(--ink);
   font-weight: 600;
-}
-#up-l .in {
-  color: var(--savings);
 }
 #up .sg {
   margin-top: 6px;

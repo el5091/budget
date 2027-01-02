@@ -12,7 +12,7 @@
   flex-wrap: wrap;
 }
 .brow .t .num {
-  font-size: 26px;
+  font-size: 28px;
 }
 .trk {
   grid-column: 1/-1;
@@ -130,7 +130,7 @@
   color: var(--mute);
 }
 .pph .num {
-  font-size: 26px;
+  font-size: 28px;
 }
 .ppb {
   display: grid;

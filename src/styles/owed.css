@@ -4,7 +4,7 @@
   gap: 24px;
 }
 .ow .num {
-  font-size: clamp(44px, 7vw, 76px);
+  font-size: var(--big);
   overflow-wrap: anywhere;
 }
 tr.paid td {

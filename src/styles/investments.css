@@ -1,8 +1,5 @@
-.up {
-  color: var(--ok);
-}
 #iv-v {
-  font-size: clamp(44px, 6vw, 72px);
+  font-size: var(--big);
   overflow-wrap: anywhere;
 }
 #iv-d {
@@ -203,7 +200,6 @@ button.hh[aria-pressed='true'] {
 }
 .hr > .num {
   grid-column: 5;
-  font-size: 26px;
   text-align: right;
 }
 /* how much of all your shares this one is */
@@ -526,7 +522,7 @@ button.hh[aria-pressed='true'] {
 }
 #st-h .num {
   margin-top: 10px;
-  font-size: clamp(40px, 6vw, 64px);
+  font-size: var(--big);
 }
 #st-h .hl {
   position: static;
