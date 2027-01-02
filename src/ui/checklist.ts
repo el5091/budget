@@ -12,7 +12,6 @@ import { openRecovery } from './recovery.ts';
 import { goTo, showPart } from './router.ts';
 import { closeSetupIfOpen, offerSetup, openSetup } from './setup.ts';
 import { toast } from './toast.ts';
-import { startTour } from './tour.ts';
 
 interface Item {
   key: string;
@@ -91,6 +90,4 @@ export function initChecklist() {
     void saveSetupProgress({ hide: true });
     toast('Checklist hidden', () => saveSetupProgress({ hide: false }));
   });
-  $('#chk-tour').addEventListener('click', startTour);
-  $('#me-tour').addEventListener('click', startTour);
 }

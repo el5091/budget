@@ -22,7 +22,6 @@ import { SplitEditor } from './splitEditor.ts';
 import { stepper } from './stepper.ts';
 import { toast } from './toast.ts';
 import { offerRecovery } from './recovery.ts';
-import { startTour } from './tour.ts';
 
 interface DraftAccount {
   id: string;
@@ -350,16 +349,9 @@ async function finish() {
   goTo('overview');
   if (done.accounts) {
     toast('Your budget is ready');
-    const tour = () => {
-      if (session.key && !setupProgress().tour) {
-        startTour();
-      }
-    };
     setTimeout(() => {
       if (session.key && !recoveryKeyDate()) {
-        offerRecovery(tour);
-      } else {
-        tour();
+        offerRecovery();
       }
     }, 500);
   }

@@ -142,10 +142,6 @@ def steps(t):
     check('bills open in a window', [page.is_visible('#uw #up-l'), 'Rent' in t.text('#uw')], [True, True])
     tap('#uw-x')
     check('and go back', page.evaluate("document.querySelector('#up').parentElement.dataset.dc"), 'upcoming')
-    page.evaluate("document.querySelector('#chk-tour').click()")
-    page.wait_for_timeout(200)
-    check('the tour starts with what is there', t.text('#tour-h'), 'Your dashboard')
-    tap('#tour-x')
     check('warnings come first', order()[0], 'attention')
 
     # the month before: nothing to say there

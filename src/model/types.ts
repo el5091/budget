@@ -227,7 +227,6 @@ export interface Goal extends Saved {
 export interface SetupProgress {
   done?: IsoDate;
   backup?: IsoDate;
-  tour?: IsoDate;
   hide?: boolean;
 }
 
