@@ -117,7 +117,6 @@ body.locked {
 #lock .sgv {
   color: var(--dkt);
 }
-.sg,
 #lock .sg {
   justify-self: start;
   background: none;

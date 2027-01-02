@@ -484,23 +484,82 @@ textarea {
 .spr .x {
   min-height: 44px;
 }
-.sgu {
-  display: flex;
-  background: var(--soft);
-  border-radius: 10px;
-  padding: 3px;
-}
-.sgu button {
-  min-height: 38px;
-  width: 34px;
+/* small extras: underlined text, as a button or a link */
+.sg,
+.lnk,
+.lk,
+.more {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
   padding: 0;
   background: none;
-  border-radius: 8px;
-  color: var(--mute);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
+.sg,
+.lnk,
+.more {
+  color: var(--ink);
+}
+.lnk {
+  min-height: 32px;
+  margin-right: 12px;
+}
+/* one of a few choices */
+.rng,
+.seg,
+.sgu {
+  display: flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--soft);
+}
+.rng button,
+.seg button,
+.sgu button {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: none;
+  color: var(--mute);
+  font-size: 14px;
+}
+.seg button,
+.sgu button {
+  width: 34px;
+  padding: 0;
+}
+.rng button[aria-pressed='true'],
+.seg button[aria-pressed='true'],
 .sgu button[aria-pressed='true'] {
   background: var(--ink);
   color: var(--bg);
+}
+/* small ones in a row or card look 36px high, and can be tapped 44px high */
+.card button,
+.rrow button,
+#owed td button,
+.lnk,
+button.x {
+  position: relative;
+}
+.card button::after,
+.rrow button::after,
+#owed td button::after,
+button.x::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+.lnk::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
 }
 .hsw {
   display: flex;

@@ -20,8 +20,3 @@
 #al-l button > span:first-child {
   overflow-wrap: anywhere;
 }
-#al-l .lk {
-  font-size: 14px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}

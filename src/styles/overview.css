@@ -1,12 +1,3 @@
-.more {
-  color: var(--ink);
-  font-weight: 600;
-  font-size: 14px;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  text-underline-offset: 3px;
-}
 .ob {
   display: grid;
   gap: 8px;

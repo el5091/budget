@@ -40,24 +40,6 @@
   align-items: center;
   gap: 6px;
 }
-.seg {
-  display: flex;
-  background: var(--soft);
-  border-radius: 10px;
-  padding: 3px;
-}
-.seg button {
-  min-height: 34px;
-  width: 34px;
-  padding: 0;
-  background: none;
-  border-radius: 8px;
-  color: var(--mute);
-}
-.seg button[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--bg);
-}
 #plans {
   border-top: 1px solid var(--line);
 }

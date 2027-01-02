@@ -246,7 +246,7 @@ function watchedHtml() {
             { text: 'Price', sort: 'worth' },
           ]
         : [];
-      const actions = `<button class="lnk" data-list="${esc(id)}" aria-label="Edit ${esc(name)}">Edit list</button> <button class="lnk" data-list-add="${esc(id)}" aria-label="Add a stock to ${esc(name)}">Add stock</button>`;
+      const actions = `<button class="lnk" data-list="${esc(id)}" aria-label="Edit ${esc(name)}">Edit watchlist</button> <button class="lnk" data-list-add="${esc(id)}" aria-label="Add a stock to ${esc(name)}">Add stock</button>`;
       const rows = watched.map(watchedRow).join('') || '<p class="hr mute">Nothing on this list yet.</p>';
       return groupHtml(esc(name), actions, columns, rows);
     })

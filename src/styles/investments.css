@@ -333,20 +333,6 @@ button.hh[aria-pressed='true'] {
   position: static;
   clip-path: none;
 }
-.lnk {
-  min-height: 32px;
-  margin-right: 12px;
-  padding: 0;
-  background: none;
-  color: var(--mute);
-  font-size: 14px;
-  font-weight: 400;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.lnk:hover {
-  color: var(--ink);
-}
 /* the ticker in a row opens its page, by keyboard too */
 .sb {
   min-height: 0;
@@ -380,9 +366,6 @@ button.hh[aria-pressed='true'] {
 }
 .note:not(:has(button:not([hidden]))):has(> span:first-child:empty) {
   display: none;
-}
-.rng button {
-  padding-inline: 12px;
 }
 .ivs small {
   display: block;

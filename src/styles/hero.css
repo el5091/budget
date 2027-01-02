@@ -215,10 +215,6 @@
 }
 #sts .lk {
   margin-top: 6px;
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .has-sts:not(.no-safe) #k-nw {
   font-size: 28px;

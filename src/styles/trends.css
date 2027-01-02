@@ -39,22 +39,6 @@
   stroke: var(--bg);
   stroke-width: 4px;
 }
-.rng {
-  display: flex;
-  background: var(--soft);
-  border-radius: 10px;
-  padding: 3px;
-}
-.rng button {
-  min-height: 38px;
-  background: none;
-  font-size: 14px;
-  color: var(--mute);
-}
-.rng button[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--bg);
-}
 #tr-sub {
   margin: -10px 0 22px;
 }
