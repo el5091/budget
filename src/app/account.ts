@@ -8,6 +8,7 @@ import { session, userId } from '../state/session.ts';
 import type { User } from '../sync/remote.ts';
 import { deleteLocalCopy } from '../sync/syncStore.ts';
 import { removeDeviceUnlock } from './deviceUnlock.ts';
+import { forgetDeviceSettings } from './deviceSettings.ts';
 import { forgetLookCopy } from './look.ts';
 import { openWith } from './vault.ts';
 
@@ -123,6 +124,7 @@ async function wipeDevice() {
   removeDeviceUnlock();
   forgetEmailChange();
   forgetAutoLock();
+  forgetDeviceSettings();
   forgetLookCopy(userId());
   removeLocal(WAS_SIGNED_OUT);
   await session.store?.wipe();
