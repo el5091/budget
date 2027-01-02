@@ -1,6 +1,6 @@
 import sys
 from playwright.sync_api import sync_playwright
-from harness import WEB,serve
+from harness import WEB,serve,keep_options_open
 serve()
 # Owed to me and Accounts: nothing overlaps, and the bars match the words under them.
 P=F=0;fails=[]
@@ -11,7 +11,7 @@ def ck(name,got,want):
 PHRASE='maple tugboat crimson fern'
 try:
   with sync_playwright() as pw:
-    br=pw.chromium.launch();ctx=br.new_context(viewport={'width':1280,'height':900},color_scheme='dark');ctx.set_default_timeout(6000);p=ctx.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)[:200]))
+    br=pw.chromium.launch();ctx=br.new_context(viewport={'width':1280,'height':900},color_scheme='dark');keep_options_open(ctx);ctx.set_default_timeout(6000);p=ctx.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)[:200]))
     J=lambda s,a=None:p.evaluate(s,a);W=lambda ms=400:p.wait_for_timeout(ms);T=lambda s:J("s=>document.querySelector(s).click()",s)
     p.goto(WEB);p.click('#au-sw');p.fill('#au-e','look@example.com');p.fill('#au-p','velvet otter lantern quilt');p.click('#au-go');p.wait_for_selector('#lk-p2');p.fill('#lk-p1',PHRASE);p.fill('#lk-p2',PHRASE);p.click('#lk-go');p.wait_for_selector('#su-go');W(600)
     J("document.querySelectorAll('dialog[open]').forEach(d=>d.close())")

@@ -1,6 +1,6 @@
 import datetime,json,re,sys
 from playwright.sync_api import sync_playwright
-from harness import API,UNCONFIGURED_WEB,WEB,serve,serve_unconfigured
+from harness import API,UNCONFIGURED_WEB,WEB,serve,serve_unconfigured,keep_options_open
 serve_unconfigured()
 serve()
 P=F=0;fails=[]
@@ -11,7 +11,7 @@ def ck(n,g,w):
 with sync_playwright() as pw:
  br=pw.chromium.launch();errs=[]
  def dev():
-   c=br.new_context(viewport={'width':1100,'height':900},accept_downloads=True);p=c.new_page();p.on('pageerror',lambda e:errs.append(str(e)[:200]));p.goto(WEB);p.wait_for_timeout(2500);return c,p
+   c=br.new_context(viewport={'width':1100,'height':900},accept_downloads=True);keep_options_open(c);p=c.new_page();p.on('pageerror',lambda e:errs.append(str(e)[:200]));p.goto(WEB);p.wait_for_timeout(2500);return c,p
  J=lambda p,s,a=None:p.evaluate(s,a)
  T_=lambda p,s:J(p,f"document.querySelector({json.dumps(s)}).click()")
  V=lambda p,s:J(p,f"document.querySelector({json.dumps(s)}).textContent.trim()")

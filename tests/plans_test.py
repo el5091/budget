@@ -1,7 +1,7 @@
 """A plan for each paycheck, plans kept by name, and picking one while logging, on a pretend clock."""
 import sys
 from playwright.sync_api import sync_playwright
-from harness import WEB, serve
+from harness import WEB, keep_options_open, serve
 
 serve()
 SHOTS = sys.argv[1] if len(sys.argv) > 1 else None
@@ -22,6 +22,7 @@ def check(name, got, want=True):
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
     context = browser.new_context(viewport={'width': 1280, 'height': 900})
+    keep_options_open(context)
     context.set_default_timeout(6000)
     page = context.new_page()
     errors = []

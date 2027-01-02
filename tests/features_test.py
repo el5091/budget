@@ -1,6 +1,6 @@
 import datetime,json,os,re,sys,time
 from playwright.sync_api import sync_playwright
-from harness import API,APP,WEB,serve
+from harness import API,APP,WEB,serve,keep_options_open
 serve()
 P=F=0;fails=[]
 def ck(name,got,want):
@@ -8,7 +8,7 @@ def ck(name,got,want):
     if got==want: P+=1
     else: F+=1;fails.append(f"{name}: got {got!r} want {want!r}")
 with sync_playwright() as pw:
-  br=pw.chromium.launch();ctx=br.new_context(viewport={"width":1280,"height":900});ctx.set_default_timeout(5000);page=ctx.new_page()
+  br=pw.chromium.launch();ctx=br.new_context(viewport={"width":1280,"height":900});keep_options_open(ctx);ctx.set_default_timeout(5000);page=ctx.new_page()
   errs=[];page.on("pageerror",lambda e:errs.append("uncaught "+str(e)[:300]))
   page.on("console",lambda m:errs.append("console "+m.text[:300]) if m.type=="error" else None);hosts=set();ctx.on("request",lambda r:hosts.add(r.url.split("/")[2]) if r.url.startswith("http") else None)
   def go(pg=None):

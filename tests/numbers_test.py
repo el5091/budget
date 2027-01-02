@@ -1,7 +1,7 @@
 # Sums in number boxes, the paycheck form with a split and deductions, and targets that must not turn into 0.
 import datetime,sys
 from playwright.sync_api import sync_playwright
-from harness import WEB,serve
+from harness import WEB,serve,keep_options_open
 serve()
 LAST_MONTH=(datetime.date.today().replace(day=1)-datetime.timedelta(1)).strftime('%b')
 SIGN='velvet otter lantern quilt';PHRASE='maple tugboat crimson fern'
@@ -13,7 +13,7 @@ def ck(name,got,want):
 SHOTS=sys.argv[1] if len(sys.argv)>1 else None
 try:
   with sync_playwright() as pw:
-    b=pw.chromium.launch();c=b.new_context(viewport={'width':1100,'height':900});c.set_default_timeout(6000);p=c.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)[:300]))
+    b=pw.chromium.launch();c=b.new_context(viewport={'width':1100,'height':900});keep_options_open(c);c.set_default_timeout(6000);p=c.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)[:300]))
     W=lambda ms=250:p.wait_for_timeout(ms);J=lambda s,a=None:p.evaluate(s,a);T=lambda s:J("s=>document.querySelector(s).click()",s)
     val=lambda s:p.input_value(s);label=lambda s:J("s=>document.querySelector(s).selectedOptions[0].textContent",s);err=lambda:p.inner_text('#add-e')
     shot=lambda n:SHOTS and p.screenshot(path=f'{SHOTS}/N-{n}.png')
@@ -67,7 +67,7 @@ try:
 
     # phones have no + on the number pad
     d={k:v for k,v in pw.devices['iPhone 17'].items() if k!='default_browser_type'}
-    c2=b.new_context(**d);c2.set_default_timeout(6000);p=c2.new_page();p.on('pageerror',lambda e:errs.append(str(e)[:300]))
+    c2=b.new_context(**d);keep_options_open(c2);c2.set_default_timeout(6000);p=c2.new_page();p.on('pageerror',lambda e:errs.append(str(e)[:300]))
     p.goto(WEB);p.fill('#au-e','n@example.com');p.fill('#au-p',SIGN);p.tap('#au-go');p.wait_for_selector('#lk-p1');p.fill('#lk-p1',PHRASE);p.tap('#lk-go');p.wait_for_selector('#lock',state='hidden');W(900)
     p.tap('#nv-add');W();p.fill('#e-desc','Phone sum');p.tap('#e-amt');ck('keys appear',p.locator('#calc button:visible').count(),6);p.keyboard.type('12');p.tap('#calc [data-key="+"]');p.keyboard.type('3');p.tap('#calc [data-key="×"]');p.keyboard.type('2')
     ck('keys type into the box',[val('#e-amt'),p.inner_text('#calc output')],['12+3×2','= 18']);ck('and it keeps the cursor',J("document.activeElement.id"),'e-amt');shot('phone')

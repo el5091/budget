@@ -1,6 +1,6 @@
 import datetime,json,sys,time
 from playwright.sync_api import sync_playwright
-from harness import WEB,serve
+from harness import WEB,serve,keep_options_open
 serve()
 P=F=0;fails=[]
 def ck(name,got,want):
@@ -8,7 +8,7 @@ def ck(name,got,want):
     if got==want: P+=1
     else: F+=1;fails.append(f"{name}: got {got!r} want {want!r}")
 with sync_playwright() as pw:
-  br=pw.chromium.launch();ctx=br.new_context(viewport={"width":390,"height":800});ctx.set_default_timeout(5000);page=ctx.new_page()
+  br=pw.chromium.launch();ctx=br.new_context(viewport={"width":390,"height":800});keep_options_open(ctx);ctx.set_default_timeout(5000);page=ctx.new_page()
   errs=[];page.on("pageerror",lambda e:errs.append("uncaught "+str(e)[:300]))
   page.on("console",lambda m:errs.append("console "+m.text[:300]) if m.type=="error" else None);hosts=set();ctx.on("request",lambda r:hosts.add(r.url.split("/")[2]) if r.url.startswith("http") else None)
   def go(pg=None):
@@ -60,7 +60,7 @@ with sync_playwright() as pw:
   ck('expense ticks off',V('#chk-n'),'4 of 6 done');page.click('[data-chk=rk]');fr.fill('#rk-p','maple tugboat crimson fern');page.click('#rk-go');until("document.querySelector('#rk-k').textContent");fr.fill('#rk-c',V('#rk-k')[-4:]);page.click('#rk-go');until("!document.querySelector('#rk').open");page.click('[data-chk=bk]');T('#bk-cp');W(2200);T('#bk-c');ck('checklist leaves when finished',until("document.querySelector('#chk').hidden"),True)
   W(800);fr=go();until("document.querySelector('#lock').hidden");W(1000);ck('nothing pops up next time',J("document.querySelectorAll('dialog[open]').length"),0)
   # a phone: our sheets, never the system pickers
-  ph=br.new_context(viewport={'width':390,'height':760},has_touch=True,is_mobile=True);ph.set_default_timeout(5000);m=ph.new_page();m.on('pageerror',lambda e:errs.append('phone '+str(e)[:300]))
+  ph=br.new_context(viewport={'width':390,'height':760},has_touch=True,is_mobile=True);keep_options_open(ph);ph.set_default_timeout(5000);m=ph.new_page();m.on('pageerror',lambda e:errs.append('phone '+str(e)[:300]))
   m.goto(WEB);m.wait_for_selector('#au-e');m.fill('#au-e','new@example.com');m.fill('#au-p','velvet otter lantern quilt');m.tap('#au-go');m.wait_for_selector('#lk-p1',state='visible');m.fill('#lk-p1','maple tugboat crimson fern');m.tap('#lk-go');m.wait_for_selector('#lock',state='hidden');m.wait_for_timeout(900)
   def tapc(sel):
     m.locator(sel).scroll_into_view_if_needed();b=m.locator(sel).bounding_box();m.touchscreen.tap(b['x']+b['width']/2,b['y']+b['height']/2);m.wait_for_timeout(350)
