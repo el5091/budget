@@ -1,6 +1,27 @@
 # Plan: make the app simpler and less intimidating
 
-Planned Jan 1, 2027, from `main` at ac678ad. Nothing here is built. The sketches are rough and every number in them is made up.
+Planned Jan 1, 2027, from `main` at ac678ad, and updated the same day with the agreed order. What people see below was counted in that version, before the dashboard. The sketches are rough and every number in them is made up.
+
+## Where this stands
+
+The releases keep the numbers they have further down. This is the order they go in:
+
+| Order | What | Release | State on Jan 1, 2027 |
+|---|---|---|---|
+| 1 | Customizable dashboard | 8 | On `main` (577adfa). GitHub was still testing it, so not confirmed as live |
+| 2 | Consistent styling, with the plainer words | 4, and two cuts from 5 and 7 | Next, in the session "Make the UI consistent" |
+| 3 | Fair numbers before the next paycheck | 2 | Built on branch `fair-numbers` (15bc05b), not published. **Do not build it again** |
+| 4 | The answer first, one question at a time | 1 | Not started |
+| 5 | A short Add window | 3 | Not started |
+| – | *Two or three people try it* | | |
+| 6 | A two-question start | 5 | Not started |
+| 7 | What you use | 6 | Not started |
+| 8 | Tidy Plan, Invest and My account | 7 | Not started |
+| | Free and paid | | On hold |
+
+**Goes ahead unless the owner objects**, all with the styling work: no more "buckets", the donut on Plan and the tour go, and the Add window follows light or dark.
+
+**Still the owner's to answer:** short Add for everyone or only new people, when the recovery key is asked for, whether saved plans are used, and typed share prices for testers. See "Decisions for the owner".
 
 ## In short
 
@@ -10,7 +31,7 @@ The features are not the problem. **The app shows all of them to everyone, from 
 2. Early in a month, the app can say you failed when you did not.
 3. The Add window shows 21 things to tap or fill in, and two are needed.
 
-The fix is to show less until it matters, not to rebuild. I suggest eight small releases. The first two would help the most, also for someone who already uses everything. Almost nothing is deleted.
+The fix is to show less until it matters, not to rebuild. I suggest eight releases. Releases 1 and 2 would help the most, also for someone who already uses everything. Almost nothing is deleted.
 
 On free and paid: **not now.** Keep it all free, learn from about five people first, and settle only what can never be charged for.
 
@@ -102,21 +123,24 @@ One smaller thing: without a price key, Invest tells people to set `TWELVEDATA_K
 
 Sizes as in the customize plan: **S** is a few files and one test suite, **M** touches several screens, **L** changes something many screens rely on.
 
-| Order | Release | Fixes | Size |
-|---|---|---|---|
-| 1 | The answer first, one question at a time | 1 | M |
-| 2 | Fair numbers before the next paycheck | 2 | M |
-| 3 | A short Add window | 3 | M |
-| – | *Let two or three people try it* | | |
-| 4 | Plainer words | 6 | S |
-| 5 | A two-question start | 4 | M |
-| 6 | What you use | 5 | L |
-| 7 | Tidy Plan, Invest and My account | 7 | M |
-| 8 | Arrange your dashboard (the customize plan) | | L |
+| Release | | Fixes | Size | State |
+|---|---|---|---|---|
+| 1 | The answer first, one question at a time | 1 | M | |
+| 2 | Fair numbers before the next paycheck | 2 | M | Built, not published |
+| 3 | A short Add window | 3 | M | |
+| 4 | Plainer words | 6 | S | Moved to the styling work |
+| 5 | A two-question start | 4 | M | |
+| 6 | What you use | 5 | L | |
+| 7 | Tidy Plan, Invest and My account | 7 | M | The donut moved to the styling work |
+| 8 | Arrange your dashboard (the customize plan) | | L | On `main` |
+
+The numbers are names, not the order. The order is in "Where this stands".
 
 Each can go live alone. None changes saved entries.
 
 ### 1. The answer first, one question at a time
+
+*Builds on the dashboard: Overview is cards now. Its offers (`#ofr`, placed in `src/ui/dashboard.ts`) still come right after the warnings, above the numbers. People can move cards, so "below the number" needs an answer for a layout where the numbers are last or hidden.*
 
 - **Questions shrink to one line:** "Payday: how much came in?" with a button that opens today's card. At most one shows, with "2 more" beside it. They stay above the number because the number depends on them.
 - **Warnings stay as they are**, always visible. They are rare and already short.
@@ -126,6 +150,8 @@ Each can go live alone. None changes saved entries.
 - **Empty things stay hidden:** no gray flow chart, no row of $0, no "Saved + invested —" until there is something to show.
 
 ### 2. Fair numbers before the next paycheck
+
+*Built on branch `fair-numbers`, not published: `src/model/payAhead.ts`, used by Plan, Overview, safe to spend and alerts. It follows the suggestion below, including the spread over the days left. The branch started before the dashboard, so when they are joined, any card that shows a target must use `wholePlan` too.*
 
 - Plan, Overview and Safe to spend count paychecks that are scheduled in this budget, as the warnings already do. Amounts that include one say "about", with "Counts the paycheck due Jan 22".
 - When the size of a check is not known, keep today's careful way, but say "waiting for your next paycheck" instead of "over".
@@ -144,6 +170,8 @@ This changes the app's most important number, so it needs its own examples worke
 - **Tabs:** Expense, Income, Transfer, More (account, stock, owed to me). Income is one tab: take-home, where it went, and "It's my paycheck", with taxes and deductions under "Add details". Underneath, paychecks and other income stay different, as they must.
 
 ### 4. Plainer words
+
+*Moved to "Make the UI consistent", which renames things once for both plans. Dropping "buckets" goes ahead unless the owner objects. The table is a suggestion for the rest.*
 
 | Now | Suggested |
 |---|---|
@@ -169,9 +197,9 @@ Only what people read changes. Names in the code and in saved records stay. The 
 1. How much is in the account you spend from?
 2. When is your next payday, how often, and about how much?
 
-Then the real Overview, with a real number on it. Savings, cards, loans and the split come later as "Next" lines. The split starts at 50 / 30 / 10 / 10, as today, and says so when it is first shown. "I have a backup to restore" stays on the first step. The tour goes; "Next" and the guide replace it.
+Then the real Overview, with a real number on it. Savings, cards, loans and the split come later as "Next" lines. The split starts at 50 / 30 / 10 / 10, as today, and says so when it is first shown. "I have a backup to restore" stays on the first step. The tour goes (with the styling work, so before this release); "Next" and the guide replace it.
 
-**The recovery key moves, it does not get weaker.** Ask after five entries or three days, when there is something to lose. From then on it stays as the "Next" line until done, and cannot be hidden. Until then, the passphrase screen says plainly that nobody can reset it. This is a real trade: someone who forgets it in the first days starts over. That is decision 3.
+**The recovery key moves, it does not get weaker.** Ask after five entries or three days, when there is something to lose. From then on it stays as the "Next" line until done, and cannot be hidden. Until then, the passphrase screen says plainly that nobody can reset it. This is a real trade: someone who forgets it in the first days starts over. That is decision 2.
 
 Two secrets remain. One could do both jobs (some password managers work this way), but that redesigns sign-in, reset and the protection of the key. It belongs in the security review, not here.
 
@@ -199,8 +227,8 @@ A new group in My account with switches: Savings goals, Investments, Owed to me,
 
 | Cut | Why | What is lost |
 |---|---|---|
-| The donut on Plan | The bars under it say the same, more precisely | A picture |
-| The tour | Explains places before they matter | Nothing |
+| The donut on Plan (with the styling work) | The bars under it say the same, more precisely | A picture |
+| The tour (with the styling work) | Explains places before they matter | Nothing |
 | "Did you know?" on Invest | Not about your money | A tip |
 | "Moving the most" on Invest | Repeats the list and the news | A shortcut |
 | General news on Invest | Keep it on each stock's page | One list |
@@ -214,14 +242,15 @@ Not to cut: the flow chart. It is the most distinctive thing here. It just shoul
 
 They answer different questions. **What you use** decides which features exist for you. **Edit my dashboard** decides where their cards sit.
 
-- A feature that is off has no card on offer. Turning it on offers its card; it does not rearrange anything.
-- **Do releases 1 and 6 before "Edit my dashboard".** That plan turns three bands into cards, and this one decides which cards there are. The other way round, the same code is written twice.
-- Its **Simple** layout (attention, safe to spend, coming up, latest) is the right one for newcomers. It should be what new people get, not one of five choices to find in edit mode. Its "Standard" stays for everyone already here.
-- One change to that plan: it keeps offers at the top. They should go below the main number.
-- Its first two releases (light or dark, colors) do not depend on any of this and can go any time.
-- The work on setting money aside for big bills adds to Overview and Add too. Releases 1 and 3 should start after it is merged. Its question, if it has one, joins the single line.
+- The dashboard came first, so releases 1 and 6 build on its cards.
+- **A feature that is off offers no card.** Turning it on offers its card; it does not rearrange anything. What happens to a card someone already placed when they turn its feature off is still to be worked out in release 6. Suggested: hide it, keep its place.
+- **Offers go below the main number** (release 1). Today they follow the warnings.
+- **Its Simple layout** (attention, safe to spend, coming up, latest) **can become what new people get**, in release 5. No saved layout means Standard today, so a new budget would have to save Simple when it is set up. People already here keep what they have.
+- Setting money aside for big bills is on `main` as well, so releases 1 and 3 no longer wait for it. Its question, if it has one, joins the single line.
 
 ## Free and paid: a thought, not a decision
+
+*On hold. The note on share prices for testers below still matters before anyone is invited.*
 
 ### What must always be free
 
@@ -294,13 +323,18 @@ Look again when about 20 people have used it for two months and some ask for thi
 
 ## Decisions for the owner
 
-1. **Should coming paychecks count in Plan and Safe to spend?** Suggested: yes, marked "about". It is a change to the number you trust most.
-2. **Short Add window for everyone, or only new people?** Suggested: everyone. "More options" stays open if you leave it open.
-3. **May the recovery key wait until there are five entries or three days?** Suggested: yes.
-4. **Which of the cuts are fine?** Above all: do you use saved plans?
-5. **Do you agree with the words?** "Buckets" is the big one, since it is everywhere.
-6. **Share prices for testers:** typed by hand, or pay for a plan? Suggested: by hand.
-7. **Free and paid:** leave it until about 20 people use it? Suggested: yes.
+Still open:
+
+1. **Short Add window for everyone, or only new people?** Suggested: everyone. "More options" stays open if you leave it open. Needed before release 3.
+2. **May the recovery key wait until there are five entries or three days?** Suggested: yes. Needed before release 5.
+3. **Do you use saved plans?** If not, they can go. Needed before release 7.
+4. **Share prices for testers:** typed by hand, or pay for a plan? Suggested: by hand. Needed before the first tester.
+
+Goes ahead unless you object: no more "buckets", no donut, no tour, and an Add window that follows light or dark.
+
+Settled for now: coming paychecks count in Plan and Safe to spend (built, and can still be looked over before it is published). Free and paid is on hold.
+
+The smaller cuts on Invest and the rest of the words were not answered one by one. They can be looked at when their release comes up.
 
 ## How to know it worked
 
