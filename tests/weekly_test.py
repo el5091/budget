@@ -58,7 +58,7 @@ def steps(t):
     page.click('#wk-ok')
     tap('#undo') if page.is_visible('#undo') else None
     expense('Tickets', '40', '2026-12-30')
-    t.view('me')
+    t.view('me', 'mp-dt')
     page.click('.me [data-week]')
     page.click('.wkb button:has-text("Checking")')
     check('the same balance in both', [page.input_value('#ed-bal'), '$735.00 because' in text('#ed-n')], ['775', True])
@@ -92,12 +92,12 @@ def steps(t):
     t.unlock()
 
     # my account
-    t.view('me')
+    t.view('me', 'mp-dt')
     page.click('#me-wkt')
     page.wait_for_timeout(500)
     t.view('overview')
     check('turned off', shown(), False)
-    t.view('me')
+    t.view('me', 'mp-dt')
     check('says so', [text('#me-wkt'), text('#me-wk').startswith('Off.')], ['Turn on', True])
     page.click('.me [data-week]')
     check('can still be opened', page.is_visible('#wk'))

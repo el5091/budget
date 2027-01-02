@@ -89,7 +89,7 @@ def steps(t):
     check('let go in place', [order(), page.locator('.dragged').count()], [now, 0])
 
     # away and back
-    t.view('me')
+    t.view('me', 'mp-lk')
     tap('#lo-de')
     check('an unfinished draft is kept', order(), now)
 
@@ -220,7 +220,7 @@ def steps(t):
     tap(button('numbers', 'options'))
     t.fits('#dash .dce,#dash .dcb,#dash .dco,#de-b', 'editing')
     tap('#de-no')
-    t.view('me')
+    t.view('me', 'mp-lk')
     check('reset is in My account', page.is_visible('#lo-dr'))
     tap('#lo-dr')
     t.view('overview')

@@ -625,247 +625,259 @@
               <p id="me-em" style="font-weight: 600; overflow-wrap: anywhere"></p>
               <p class="mute" id="me-sy"></p>
             </div>
-            <div>
-              <h3>Sign-in</h3>
-              <div class="set" data-accounts>
-                <div>
-                  <b>Email</b>
-                  <p class="mute">What you sign in with.</p>
-                </div>
-                <button id="me-ml">Change email</button>
-              </div>
-              <div class="set">
-                <div>
-                  <b>Account password</b>
-                  <p class="mute">Signs your devices in. It does not open your budget.</p>
-                </div>
-                <button id="me-pw">Change password</button>
-              </div>
+            <div class="flt parts" role="group" aria-label="Show">
+              <button data-s="mp-ac" aria-pressed="true">Account</button
+              ><button data-s="mp-lk" aria-pressed="false">Look</button
+              ><button data-s="mp-dt" aria-pressed="false">Your data</button
+              ><button data-s="mp-hp" aria-pressed="false">Help</button>
             </div>
-            <div>
-              <h3>Look</h3>
-              <div class="set">
-                <div>
-                  <b>Light or dark</b>
-                  <p class="mute">Automatic follows each device.</p>
-                </div>
-                <div class="rng" id="lo-th" role="group" aria-label="Light or dark">
-                  <button data-th="" aria-pressed="true">Automatic</button
-                  ><button data-th="light" aria-pressed="false">Light</button
-                  ><button data-th="dark" aria-pressed="false">Dark</button>
-                </div>
-              </div>
-              <div class="set">
-                <div>
-                  <b>Open the app on</b>
-                  <p class="mute">A dot on Overview tells you when something there needs an answer.</p>
-                </div>
-                <select id="lo-st" aria-label="Open the app on"></select>
-              </div>
-              <div class="set">
-                <div>
-                  <b>Overview</b>
-                  <p class="mute">Move, hide and add cards.</p>
-                </div>
-                <button id="lo-de">Edit my dashboard</button>
-                <button id="lo-dr" hidden>Reset to standard</button>
-              </div>
-              <div class="set">
-                <div>
-                  <b>Icons</b>
-                  <p class="mute">
-                    A small picture in front of categories and accounts. Change one under Categories, or where
-                    you edit an account.
-                  </p>
-                </div>
-                <button id="ic-all">Use suggested icons</button>
-                <button id="ic-none" hidden>Remove all icons</button>
-              </div>
-              <div class="set sw">
-                <div>
-                  <b>Colors</b>
-                  <p class="mute">
-                    Tap one to change it everywhere. Warnings and debts always stay vermilion.
-                  </p>
-                </div>
-                <div class="lo" id="lo-b"></div>
-                <details id="lo-cd">
-                  <summary>Colors of categories</summary>
-                  <div class="lo" id="lo-c"></div>
-                </details>
-              </div>
-              <div class="set">
-                <div>
-                  <b>Easier to tell apart</b>
-                  <p class="mute">
-                    Colors for Needs, Wants, Savings and Investments, checked for people who see red and green
-                    alike.
-                  </p>
-                </div>
-                <button id="lo-cb">Use these</button>
-              </div>
-              <div class="set" id="lo-rw" hidden>
-                <div>
-                  <b>Standard colors</b>
-                  <p class="mute">Puts every color back to how it was.</p>
-                </div>
-                <button id="lo-r">Reset colors</button>
-              </div>
-            </div>
-            <div>
-              <h3>Security</h3>
-              <div class="set">
-                <div>
-                  <b>Lock automatically</b>
-                  <p class="mute">Locks after this long without use. Applies to this device.</p>
-                </div>
-                <select id="al" aria-label="Lock automatically after">
-                  <option value="5">After 5 minutes</option>
-                  <option value="15">After 15 minutes</option>
-                  <option value="60">After 1 hour</option>
-                  <option value="1440">After 1 day</option>
-                  <option value="0">Never</option>
-                </select>
-              </div>
-              <div class="set">
-                <div>
-                  <b>Lock now</b>
-                  <p class="mute">This device will ask you to unlock next time.</p>
-                </div>
-                <button id="lockf">Lock this device</button>
-              </div>
-              <div class="set">
-                <div>
-                  <b>Passphrase</b>
-                  <p class="mute">Encrypts your budget. Nobody can reset it for you.</p>
-                </div>
-                <button id="cpb">Change passphrase</button>
-              </div>
-              <div class="set">
-                <div>
-                  <b id="pk-n"></b>
-                  <p class="mute" id="pk-m"></p>
-                </div>
-                <button id="pk-on" hidden>Turn on</button><button id="pk-off" hidden>Turn off</button>
-              </div>
-              <div class="set">
-                <div>
-                  <b>Recovery key</b>
-                  <p class="mute" id="rk-m"></p>
-                </div>
-                <div class="row">
-                  <button id="rk-on">Make a recovery key</button><button id="rk-off" hidden>Remove</button>
-                </div>
-              </div>
-            </div>
-            <div>
-              <h3>Your data</h3>
-              <div class="set sw">
-                <div>
-                  <b>Shops to recognize</b>
-                  <p class="mute">
-                    Names of shops and bills, separated by commas, so they are sorted the way you want. Only
-                    you can read them.
-                  </p>
-                </div>
-                <div class="edf" id="sw-l"></div>
-              </div>
-              <div class="set sw">
-                <div>
-                  <b>Categories</b>
-                  <p class="mute">
-                    One list for Needs and Wants. Tie one to Needs, Wants or an account, and choosing it fills
-                    those in. A new name also changes past expenses.
-                  </p>
-                </div>
-                <details id="ct">
-                  <summary>Change categories</summary>
-                  <div id="ct-l"></div>
-                </details>
-              </div>
-              <div class="set">
-                <div>
-                  <b>Weekly check-in</b>
-                  <p class="mute" id="me-wk"></p>
-                </div>
-                <div class="row">
-                  <button data-week>Look at last week</button><button id="me-wkt"></button>
-                </div>
-              </div>
-              <div class="set">
-                <div>
-                  <b>Year in review</b>
-                  <p class="mute" id="me-yrn"></p>
-                </div>
-                <div class="row" id="me-yr" role="group" aria-label="Year in review"></div>
-              </div>
-              <div class="set">
-                <div>
-                  <b>Backup &amp; restore</b>
-                  <p class="mute" id="me-bk"></p>
-                </div>
-                <button id="bkb">Backup &amp; restore</button>
-              </div>
-              <div class="set">
-                <div>
-                  <b>Export to a spreadsheet</b>
-                  <p class="mute">Your entries as a CSV file, for taxes or your own records.</p>
-                </div>
-                <button id="exb">Export</button>
-              </div>
-              <p class="mute" id="store">Encrypted on your device before it syncs.</p>
-            </div>
-            <div>
-              <h3>Help</h3>
-              <div class="set">
-                <div>
-                  <b>Guide</b>
-                  <p class="mute">How everything works, on one page.</p>
-                </div>
-                <button id="me-gd">Open guide</button>
-              </div>
-              <div class="set">
-                <div>
-                  <b>Something wrong?</b>
-                  <p class="mute">You see the whole report before it goes anywhere.</p>
-                </div>
-                <button id="me-rp">Report a problem</button>
-              </div>
-              <p class="mute" id="me-legal" data-accounts>
-                <a href="privacy.html" target="_blank" rel="noopener">Privacy and terms</a>
-              </p>
-            </div>
-            <div>
-              <h3>This device</h3>
-              <div class="set">
-                <div>
-                  <b>Sign out</b>
-                  <p class="mute">
-                    Removes the budget from this device. It stays on your sync server and your other devices.
-                  </p>
-                </div>
-                <button id="sob">Sign out</button>
-              </div>
-            </div>
-            <div>
-              <h3 class="neg">Danger zone</h3>
-              <div class="dz">
-                <div class="set">
-                  <div>
-                    <b>Clear all data</b>
-                    <p class="mute">
-                      Erases every account and entry on all your devices. Make a backup first.
-                    </p>
-                  </div>
-                  <button id="clear">Clear all data</button>
-                </div>
+            <div class="mp" id="mp-ac">
+              <div>
+                <h3>Sign-in</h3>
                 <div class="set" data-accounts>
                   <div>
-                    <b>Delete account</b>
-                    <p class="mute">Removes your sign-in and your whole budget from the server.</p>
+                    <b>Email</b>
+                    <p class="mute">What you sign in with.</p>
                   </div>
-                  <button id="me-del">Delete account</button>
+                  <button id="me-ml">Change email</button>
                 </div>
+                <div class="set">
+                  <div>
+                    <b>Account password</b>
+                    <p class="mute">Signs your devices in. It does not open your budget.</p>
+                  </div>
+                  <button id="me-pw">Change password</button>
+                </div>
+              </div>
+              <div>
+                <h3>Security</h3>
+                <div class="set">
+                  <div>
+                    <b>Lock automatically</b>
+                    <p class="mute">Locks after this long without use. Applies to this device.</p>
+                  </div>
+                  <select id="al" aria-label="Lock automatically after">
+                    <option value="5">After 5 minutes</option>
+                    <option value="15">After 15 minutes</option>
+                    <option value="60">After 1 hour</option>
+                    <option value="1440">After 1 day</option>
+                    <option value="0">Never</option>
+                  </select>
+                </div>
+                <div class="set">
+                  <div>
+                    <b>Lock now</b>
+                    <p class="mute">This device will ask you to unlock next time.</p>
+                  </div>
+                  <button id="lockf">Lock this device</button>
+                </div>
+                <div class="set">
+                  <div>
+                    <b>Passphrase</b>
+                    <p class="mute">Encrypts your budget. Nobody can reset it for you.</p>
+                  </div>
+                  <button id="cpb">Change passphrase</button>
+                </div>
+                <div class="set">
+                  <div>
+                    <b id="pk-n"></b>
+                    <p class="mute" id="pk-m"></p>
+                  </div>
+                  <button id="pk-on" hidden>Turn on</button><button id="pk-off" hidden>Turn off</button>
+                </div>
+                <div class="set">
+                  <div>
+                    <b>Recovery key</b>
+                    <p class="mute" id="rk-m"></p>
+                  </div>
+                  <div class="row">
+                    <button id="rk-on">Make a recovery key</button><button id="rk-off" hidden>Remove</button>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <h3>This device</h3>
+                <div class="set">
+                  <div>
+                    <b>Sign out</b>
+                    <p class="mute">
+                      Removes the budget from this device. It stays on your sync server and your other
+                      devices.
+                    </p>
+                  </div>
+                  <button id="sob">Sign out</button>
+                </div>
+              </div>
+              <div>
+                <h3 class="neg">Danger zone</h3>
+                <div class="dz">
+                  <div class="set">
+                    <div>
+                      <b>Clear all data</b>
+                      <p class="mute">
+                        Erases every account and entry on all your devices. Make a backup first.
+                      </p>
+                    </div>
+                    <button id="clear">Clear all data</button>
+                  </div>
+                  <div class="set" data-accounts>
+                    <div>
+                      <b>Delete account</b>
+                      <p class="mute">Removes your sign-in and your whole budget from the server.</p>
+                    </div>
+                    <button id="me-del">Delete account</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="mp" id="mp-lk" hidden>
+              <div>
+                <div class="set">
+                  <div>
+                    <b>Light or dark</b>
+                    <p class="mute">Automatic follows each device.</p>
+                  </div>
+                  <div class="rng" id="lo-th" role="group" aria-label="Light or dark">
+                    <button data-th="" aria-pressed="true">Automatic</button
+                    ><button data-th="light" aria-pressed="false">Light</button
+                    ><button data-th="dark" aria-pressed="false">Dark</button>
+                  </div>
+                </div>
+                <div class="set">
+                  <div>
+                    <b>Open the app on</b>
+                    <p class="mute">A dot on Overview tells you when something there needs an answer.</p>
+                  </div>
+                  <select id="lo-st" aria-label="Open the app on"></select>
+                </div>
+                <div class="set">
+                  <div>
+                    <b>Overview</b>
+                    <p class="mute">Move, hide and add cards.</p>
+                  </div>
+                  <button id="lo-de">Edit my dashboard</button>
+                  <button id="lo-dr" hidden>Reset to standard</button>
+                </div>
+                <div class="set">
+                  <div>
+                    <b>Icons</b>
+                    <p class="mute">
+                      A small picture in front of categories and accounts. Change one under Your data, or
+                      where you edit an account.
+                    </p>
+                  </div>
+                  <button id="ic-all">Use suggested icons</button>
+                  <button id="ic-none" hidden>Remove all icons</button>
+                </div>
+                <div class="set sw">
+                  <div>
+                    <b>Colors</b>
+                    <p class="mute">
+                      Tap one to change it everywhere. Warnings and debts always stay vermilion.
+                    </p>
+                  </div>
+                  <div class="lo" id="lo-b"></div>
+                  <details id="lo-cd">
+                    <summary>Colors of categories</summary>
+                    <div class="lo" id="lo-c"></div>
+                  </details>
+                </div>
+                <div class="set">
+                  <div>
+                    <b>Easier to tell apart</b>
+                    <p class="mute">
+                      Colors for Needs, Wants, Savings and Investments, checked for people who see red and
+                      green alike.
+                    </p>
+                  </div>
+                  <button id="lo-cb">Use these</button>
+                </div>
+                <div class="set" id="lo-rw" hidden>
+                  <div>
+                    <b>Standard colors</b>
+                    <p class="mute">Puts every color back to how it was.</p>
+                  </div>
+                  <button id="lo-r">Reset colors</button>
+                </div>
+              </div>
+            </div>
+            <div class="mp" id="mp-dt" hidden>
+              <div>
+                <div class="set">
+                  <div>
+                    <b>Backup &amp; restore</b>
+                    <p class="mute" id="me-bk"></p>
+                  </div>
+                  <button id="bkb">Backup &amp; restore</button>
+                </div>
+                <div class="set">
+                  <div>
+                    <b>Export to a spreadsheet</b>
+                    <p class="mute">Your entries as a CSV file, for taxes or your own records.</p>
+                  </div>
+                  <button id="exb">Export</button>
+                </div>
+                <div class="set sw">
+                  <div>
+                    <b>Categories</b>
+                    <p class="mute">
+                      One list for Needs and Wants. Tie one to Needs, Wants or an account, and choosing it
+                      fills those in. A new name also changes past expenses.
+                    </p>
+                  </div>
+                  <details id="ct">
+                    <summary>Change categories</summary>
+                    <div id="ct-l"></div>
+                  </details>
+                </div>
+                <div class="set sw">
+                  <div>
+                    <b>Shops to recognize</b>
+                    <p class="mute">
+                      Names of shops and bills, separated by commas, so they are sorted the way you want. Only
+                      you can read them.
+                    </p>
+                  </div>
+                  <div class="edf" id="sw-l"></div>
+                </div>
+                <div class="set">
+                  <div>
+                    <b>Weekly check-in</b>
+                    <p class="mute" id="me-wk"></p>
+                  </div>
+                  <div class="row">
+                    <button data-week>Look at last week</button><button id="me-wkt"></button>
+                  </div>
+                </div>
+                <div class="set">
+                  <div>
+                    <b>Year in review</b>
+                    <p class="mute" id="me-yrn"></p>
+                  </div>
+                  <div class="row" id="me-yr" role="group" aria-label="Year in review"></div>
+                </div>
+                <p class="mute" id="store">Encrypted on your device before it syncs.</p>
+              </div>
+            </div>
+            <div class="mp" id="mp-hp" hidden>
+              <div>
+                <div class="set">
+                  <div>
+                    <b>Guide</b>
+                    <p class="mute">How everything works, on one page.</p>
+                  </div>
+                  <button id="me-gd">Open guide</button>
+                </div>
+                <div class="set">
+                  <div>
+                    <b>Something wrong?</b>
+                    <p class="mute">You see the whole report before it goes anywhere.</p>
+                  </div>
+                  <button id="me-rp">Report a problem</button>
+                </div>
+                <p class="mute" id="me-legal" data-accounts>
+                  <a href="privacy.html" target="_blank" rel="noopener">Privacy and terms</a>
+                </p>
               </div>
             </div>
           </div>

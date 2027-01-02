@@ -87,7 +87,7 @@ def steps(t):
     page.fill('#h-sh', '1')
     page.select_option('#h-acct', label='Fidelity')
     tap('#f-hold .pri', 700)
-    t.view('me')
+    t.view('me', 'mp-lk')
     tap('#ic-all', 400)
     stock()
     tap('#dv-add')

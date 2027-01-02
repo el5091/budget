@@ -96,7 +96,7 @@ Now go back to Supabase → **Authentication → Sign In / Providers** and turn 
 ## Step 8 — Bring over your data from the Claude version
 
 1. In the **old tracker on Claude**, unlock it → **Backup & restore** → **Download backup**, or **Copy backup text** and paste it into a note.
-2. In the **new app** → **My account** → **Backup & restore** → choose the file (or paste the text) → enter the passphrase you used **in the old tracker** → **Restore**.
+2. In the **new app** → **My account** → **Your data** → **Backup & restore** → choose the file (or paste the text) → enter the passphrase you used **in the old tracker** → **Restore**.
 3. Check that your accounts and balances look right. You can then stop using the Claude version.
 
 ## Step 9 — Invite other people (optional)

@@ -24,12 +24,13 @@ def steps(t):
     page.wait_for_timeout(300)
     tap('#sample', 1500)
     check('nobody gets them unasked', everywhere(), 0)
-    t.view('me')
+    t.view('me', 'mp-lk')
     check('only adding is offered', [page.is_visible('#ic-all'), page.is_visible('#ic-none')], [True, False])
 
     # one
+    t.view('me', 'mp-dt')
     page.evaluate("document.querySelector('#ct').open=true")
-    tap('[data-cti][data-name=Groceries]')
+    page.click('[data-cti][data-name=Groceries]')
     check('the window', [t.text('#ic-t'), page.is_visible('#ic-n')], ['Icon for Groceries', False])
     for nonsense in ('', 'food', '🛒🛒', '<b>x</b>'):
         page.fill('#ic-o', nonsense)
@@ -48,6 +49,7 @@ def steps(t):
     check('none again', face('Groceries'), '')
 
     # all
+    t.view('me', 'mp-lk')
     tap('#ic-all')
     check('suggested', [face('Groceries'), face('Travel'), page.is_visible('#ic-all'), page.is_visible('#ic-none')], ['🛒', '✈️', False, True])
     t.view('accounts')
@@ -103,7 +105,7 @@ def steps(t):
     check('search goes by name', page.locator('#xt tr').count() > 0)
     page.fill('#xq', '')
     with page.expect_download() as file:
-        t.view('me')
+        t.view('me', 'mp-dt')
         page.evaluate("document.querySelector('#exb').click()")
         page.wait_for_timeout(200)
         page.evaluate("[...document.querySelectorAll('dialog[open] button')].find(b=>/save|download/i.test(b.textContent))?.click()")
@@ -127,7 +129,7 @@ def steps(t):
     t.fits('#dash .dc', 'icons-overview')
 
     # locking
-    t.view('me')
+    t.view('me', 'mp-dt')
     tap('[data-cti][data-name=Travel]')
     tap('#lockb')
     check('locked', [page.is_visible('#ic'), t.text('#ic-t'), t.text('#ic-l'), everywhere()], [False, '', '', 0])

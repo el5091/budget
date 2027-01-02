@@ -91,7 +91,7 @@ def steps(t):
         page.set_viewport_size({'width': 1280, 'height': 900})
 
     # a name of your own is only text
-    t.view('me')
+    t.view('me', 'mp-dt')
     page.evaluate("document.querySelector('#ct').open=true")
     box = page.locator('[data-ctn][data-name="Groceries"]')
     box.fill('<b>Food</b> & everything')

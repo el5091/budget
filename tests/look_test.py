@@ -24,7 +24,7 @@ def steps(t):
     check('nothing is saved or changed by itself', [copy(), color('main'), theme()], [[], VERMILION, 'light'])
 
     # light or dark
-    t.view('me')
+    t.view('me', 'mp-lk')
     t.tap('#lo-th [data-th=dark]')
     check('dark at once', [theme(), t.text('#toast span'), t.text('#lo-th [aria-pressed=true]')], ['dark', 'Always dark', 'Dark'])
     page.emulate_media(color_scheme='dark')
@@ -58,7 +58,7 @@ def steps(t):
     check('debts keep theirs', page.evaluate("getComputedStyle(document.querySelector('#debt div')).borderTopColor"), VERMILION)
 
     # a color of your own
-    t.view('me')
+    t.view('me', 'mp-lk')
     t.tap('[data-lo=needs]')
     page.evaluate("document.querySelector('#lc-o').open=true")
     page.fill('#lc-c', 'nope')
@@ -130,7 +130,7 @@ def steps(t):
     check('a change arrives', color('main'), VERMILION)
 
     # easier to tell apart, and back to standard
-    t.view('me')
+    t.view('me', 'mp-lk')
     t.tap('#lo-cb')
     check('four clear colors', [color('savings'), page.is_hidden('#lo-cb')], ['rgb(69, 231, 122)', True])
     t.tap('#lo-r')
@@ -150,10 +150,10 @@ def steps(t):
     t.unlock()
 
     # signing out leaves nothing
-    t.view('me')
+    t.view('me', 'mp-lk')
     t.tap('#lo-th [data-th=dark]')
     other.page.wait_for_timeout(1000)
-    other.view('me')
+    other.view('me', 'mp-ac')
     other.page.on('dialog', lambda d: d.accept())
     other.tap('#sob', 200)
     other.tap('#sob', 1500)

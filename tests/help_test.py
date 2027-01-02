@@ -16,7 +16,7 @@ def steps(t):
     t.visit('2026-12-21')
     t.sign_up('ann@example.com')
     t.add_account('SecretBank', 'checking', '4321')
-    t.view('me')
+    t.view('me', 'mp-hp')
 
     tap('#lo-th [data-th=dark]', 500)
     tap('#me-rp')
@@ -49,7 +49,7 @@ def steps(t):
     page.wait_for_timeout(300)
     check('empty when locked', page.input_value('#rp-m'), '')
     t.unlock()
-    t.view('me')
+    t.view('me', 'mp-hp')
 
     with page.context.expect_page() as opened:
         page.click('#me-gd')

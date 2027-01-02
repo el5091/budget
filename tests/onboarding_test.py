@@ -63,11 +63,11 @@ with sync_playwright() as pw:
   ph=br.new_context(viewport={'width':390,'height':760},has_touch=True,is_mobile=True);ph.set_default_timeout(5000);m=ph.new_page();m.on('pageerror',lambda e:errs.append('phone '+str(e)[:300]))
   m.goto(WEB);m.wait_for_selector('#au-e');m.fill('#au-e','new@example.com');m.fill('#au-p','velvet otter lantern quilt');m.tap('#au-go');m.wait_for_selector('#lk-p1',state='visible');m.fill('#lk-p1','maple tugboat crimson fern');m.tap('#lk-go');m.wait_for_selector('#lock',state='hidden');m.wait_for_timeout(900)
   def tapc(sel):
-    m.locator(sel).scroll_into_view_if_needed();b=m.locator(sel).bounding_box();m.touchscreen.tap(b['x']+b['width']/2,b['y']+b['height']/2);m.wait_for_timeout(350)
+    m.locator(sel).evaluate("e=>e.scrollIntoView({block:'center'})");b=m.locator(sel).bounding_box();m.touchscreen.tap(b['x']+b['width']/2,b['y']+b['height']/2);m.wait_for_timeout(350)
   pop=lambda: m.evaluate("(()=>{const d=document.querySelector('#dd');if(!d)return null;const r=d.getBoundingClientRect();return [d.className.includes('sheet'),Math.round(innerHeight-r.bottom),Math.round(r.width)]})()")
   m.tap('#nv-add');tapc('#e-cat');ck('phone dropdown is a bottom sheet',pop(),[True,0,390]);m.tap('#dd [data-i="1"]');ck('phone picks from the sheet',[m.input_value('#e-cat'),pop()],['wants',None])
   tapc('#e-date');ck('phone calendar is a sheet',pop(),[True,0,390]);m.tap('#dd [data-cm="-1"]');lab=m.text_content('#dd .ch b');m.touchscreen.tap(195,60);m.wait_for_timeout(350);ck('tap outside closes only the sheet',[pop(),m.evaluate("document.querySelector('#add').open")],[None,True])
-  m.tap('#add-x');m.tap('#meb');tapc('#al');ck('setting outside a label opens too',pop(),[True,0,390]);m.tap('#dd [data-i="1"]');ck('auto-lock changed from the sheet',m.evaluate("document.querySelector('#al').value"),'15');ph.close()
+  m.tap('#add-x');m.tap('#meb');m.wait_for_timeout(300);tapc('#al');ck('setting outside a label opens too',pop(),[True,0,390]);m.tap('#dd [data-i="1"]');ck('auto-lock changed from the sheet',m.evaluate("document.querySelector('#al').value"),'15');ph.close()
   ck('no script or page errors',errs,[])
   print(f"\nRESULT {P} passed, {F} failed");[print(' -',f) for f in fails];print('errors:',errs[:5])
 

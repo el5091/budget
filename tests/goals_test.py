@@ -146,7 +146,7 @@ def steps(t):
     t.view('plan')
     tap('#pv [data-s=goals]')
     check('its account is gone', 'Its account was deleted' in text('#gl-l'))
-    t.view('me')
+    t.view('me', 'mp-ac')
     page.click('#clear')
     page.click('#clear')
     page.wait_for_timeout(400)

@@ -57,7 +57,7 @@ def steps(t):
     t.visit('2026-12-24')
     t.sign_up(EMAIL)
     t.add_account('Checking', 'checking', '5000')
-    t.view('me')
+    t.view('me', 'mp-ac')
     check('offered, off at first', [page.is_visible('#pk-on'), page.is_visible('#pk-off'), saved()], [True, False, None])
 
     turn_on(page, 'wrong passphrase here')
@@ -127,7 +127,7 @@ def steps(t):
         tab.fill('#lk-p1', t.PHRASE)
         tab.click('#lk-go')
         until(tab, lambda q: not locked(q))
-    t.view('me')
+    t.view('me', 'mp-ac')
     page.click('#cpb')
     page.fill('#cp-o', t.PHRASE)
     page.fill('#cp-n', 'copper lantern meadow violin')
@@ -188,7 +188,7 @@ def steps(t):
     t.unlock()
 
     # cancelling and locking while it is being set up
-    t.view('me')
+    t.view('me', 'mp-ac')
     page.click('#pk-off')
     page.click('#pk-off')
     turn_on(page)
@@ -214,7 +214,7 @@ def steps(t):
     tap_unlock()
     check('someone else stays out', [locked(), 'passphrase' in text('#lk-err')], [True, True])
     t.unlock()
-    t.view('me')
+    t.view('me', 'mp-ac')
     page.click('#sob')
     page.click('#sob')
     page.wait_for_selector('#au-e')

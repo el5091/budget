@@ -7,7 +7,8 @@ from playwright.sync_api import sync_playwright
 from harness import Suite, serve
 
 PAGES = [('overview', ''), ('activity', 'expenses'), ('activity', 'paychecks'), ('activity', 'repeats'), ('plan', 'month'),
-         ('plan', 'goals'), ('plan', 'trends'), ('accounts', ''), ('invest', ''), ('me', '')]
+         ('plan', 'goals'), ('plan', 'trends'), ('accounts', ''), ('invest', ''),
+         ('me', 'mp-ac'), ('me', 'mp-lk'), ('me', 'mp-dt'), ('me', 'mp-hp')]
 # these look different on purpose: full screen, and the first steps
 SPECIAL = ('yr', 'su')
 # words with another name now; "bucket" stays only in the code
@@ -86,13 +87,18 @@ def steps(t):
             if part:
                 tap(f'[data-v={view}] .parts [data-s={part}]')
             check(f'one set of sizes and corners: {view} {part} {width}', js(sizes, view), {'text': [], 'heads': [], 'big': [], 'orange': [], 'corners': []})
-    t.view('me')
     row = '''[...document.querySelectorAll('[data-v=me] .set:not(.sw)')].filter(s=>s.getClientRects().length).map(s=>{
       const r=s.getBoundingClientRect().right,c=[...s.querySelectorAll('button,select')].filter(b=>b.getClientRects().length&&!b.closest('#me-yr')||innerWidth>600&&b.getClientRects().length).map(b=>b.getBoundingClientRect().right);
       return c.length&&Math.abs(r-Math.max(...c))>4?s.querySelector('b').textContent:''}).filter(Boolean)'''
+    for width in (320, 360, 390):
+        page.set_viewport_size({'width': width, 'height': 900})
+        check(f'every tab of My account fits {width}', js('''()=>{const p=document.querySelector('.me .parts');return p.scrollWidth<=p.clientWidth+1}'''), True)
     for width in (390, 1280):
         page.set_viewport_size({'width': width, 'height': 900})
-        check(f'every button in My account ends at the right edge {width}', js(row), [])
+        for part in ('mp-ac', 'mp-lk', 'mp-dt', 'mp-hp'):
+            t.view('me', part)
+            check(f'one part of My account at a time {part} {width}', js('''()=>[...document.querySelectorAll('.mp')].filter(e=>e.getClientRects().length).map(e=>e.id)'''), [part])
+            check(f'every button there ends at the right edge {part} {width}', js(row), [])
     check('the years have their button', page.locator('#me-yr button').count() > 0)
     t.view('activity')
     tap('[data-v=activity] .parts [data-s=paychecks]')

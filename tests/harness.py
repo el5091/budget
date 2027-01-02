@@ -132,9 +132,11 @@ class Suite:
         if self.page.is_visible('#qst'):
             self.tap('#qst', 100)
 
-    def view(self, name):
+    def view(self, name, part=None):
         self.page.evaluate('n=>{location.hash="#/"+n}', name)
         self.page.wait_for_timeout(200)
+        if part:
+            self.page.click(f'[data-v={name}] .parts [data-s={part}]')
 
     def lose_answer(self, path):
         """The next call reaches the server, but its answer never arrives."""

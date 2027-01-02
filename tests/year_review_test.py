@@ -165,7 +165,7 @@ def steps(t):
     check('done after the last one', [page.is_visible('#yr'), offered()], [False, False])
     t.visit('2027-01-10')
     check('still done in January', offered(), False)
-    t.view('me')
+    t.view('me', 'mp-dt')
     check('always in My account', t.texts('#me-yr button'), ['2026'])
     page.click('#me-yr button')
     check('the year is over now', 'so far' in slide(), False)
@@ -186,7 +186,7 @@ def steps(t):
     page.fill('#h-cost', '150')
     page.wait_for_timeout(600)
     tap('#f-hold .pri', 1500)
-    t.view('me')
+    t.view('me', 'mp-dt')
     page.emulate_media(reduced_motion='reduce')
     for width, height in ((320, 568), (390, 844), (1280, 800)):
         page.set_viewport_size({'width': width, 'height': height})

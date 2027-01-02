@@ -1,7 +1,16 @@
 .me {
   max-width: 760px;
+}
+.me,
+.mp {
   display: grid;
   gap: 36px;
+}
+.mp[hidden] {
+  display: none;
+}
+.me .parts {
+  margin-bottom: -12px;
 }
 .me h2 {
   margin-bottom: 4px;
@@ -56,6 +65,20 @@
   .set > .row {
     flex: 0 1 auto;
     justify-content: flex-end;
+  }
+}
+/* all four fit, or nobody sees that there is a last one */
+@media (max-width: 430px) {
+  .me .parts {
+    gap: 6px;
+  }
+  .me .parts button {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .me .parts button {
+    padding-inline: 6px;
   }
 }
 @media (max-width: 600px) {

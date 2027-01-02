@@ -18,7 +18,7 @@ def steps(t):
     until = lambda p, test: next((True for _ in range(80) if test(p) or p.wait_for_timeout(100)), False)
 
     def make(phrase=None):
-        t.view('me')
+        t.view('me', 'mp-ac')
         page.click('#rk-on')
         page.fill('#rk-p', phrase or t.PHRASE)
         page.click('#rk-go')
@@ -56,7 +56,7 @@ def steps(t):
     t.add_account('Checking', 'checking', '5000')
     t.view('overview')
     check('one step of setting up is done', text('#chk-n'), '1 of 6 done')
-    t.view('me')
+    t.view('me', 'mp-ac')
     check('says what is at stake', ['lost for good' in text('#rk-m'), page.is_visible('#rk-off')], [True, False])
     tap('#lockb')
     check('no key, no button', page.is_visible('#lk-rec'), False)
@@ -130,7 +130,7 @@ def steps(t):
     t.unlock()
 
     # a backup opens with it, also in a brand-new account
-    t.view('me')
+    t.view('me', 'mp-dt')
     page.click('#bkb')
     page.click('#bk-cp')
     backup = page.input_value('#bk-x')
@@ -176,7 +176,7 @@ def steps(t):
     for name, data in (('empty', {}), ('text', 'x'), ('half', {**good, 'made': None}), ('foreign', {**good, 'made': good['wk']})):
         post(data)
         page.wait_for_timeout(2000)
-        check(f'{name} row is no key', ['You have none' in text('#rk-m'), page.is_visible('#rk-off') if t.view('me') is None else 0, text('#chk-n')], [True, False, '2 of 6 done'])
+        check(f'{name} row is no key', ['You have none' in text('#rk-m'), page.is_visible('#rk-off') if t.view('me', 'mp-ac') is None else 0, text('#chk-n')], [True, False, '2 of 6 done'])
     before = len(dump())
     tap('#nv-add', 50)
     page.fill('#e-quick', 'tea 3')
@@ -185,7 +185,7 @@ def steps(t):
     post(good)
     page.wait_for_timeout(2000)
     check('the right one counts again', 'Made Dec 24, 2026.' in text('#rk-m'))
-    t.view('me')
+    t.view('me', 'mp-ac')
     page.click('#rk-on')
     page.fill('#rk-p', NEW)
     page.press('#rk-p', 'Enter')
@@ -196,7 +196,7 @@ def steps(t):
     page.click('#rk-x')
 
     # removing, and erasing everything
-    t.view('me')
+    t.view('me', 'mp-ac')
     page.click('#rk-off')
     page.click('#rk-off')
     page.wait_for_timeout(800)

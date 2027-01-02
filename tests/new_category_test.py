@@ -107,13 +107,13 @@ def steps(t):
     page.wait_for_selector('#im', state='hidden')
     page.wait_for_timeout(400)
     check('refund saved with it', page.evaluate("[...document.querySelectorAll('#xt tr')].find(r=>r.textContent.includes('Qqz Toys Refund')).textContent.includes('Toys')"))
-    t.view('me')
+    t.view('me', 'mp-dt')
     names = page.evaluate("[...document.querySelectorAll('[data-ctn]')].map(e=>e.value)")
     check('in your list', [n in names for n in ('Pets', 'Vet', 'Toys')], [True, True, True])
 
     # tied to a bucket and an account
     t.add_account('Chase', 'credit', '0')
-    t.view('me')
+    t.view('me', 'mp-dt')
     page.evaluate("document.querySelector('#ct').open=true")
     tie = lambda name, kind, label: (page.locator(f'[{kind}][data-name="{name}"]').select_option(label=label), page.wait_for_timeout(400))
     tie('Groceries', 'data-cto', 'Always Wants')

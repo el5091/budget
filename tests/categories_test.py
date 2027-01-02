@@ -107,7 +107,7 @@ def steps(t):
     page.wait_for_timeout(300)
 
     # your own list
-    t.view('me')
+    t.view('me', 'mp-dt')
     page.click('#ct summary')
     page.fill('#ct-new', 'Kids <b>')
     page.press('#ct-new', 'Enter')
@@ -127,7 +127,7 @@ def steps(t):
     page.click('#undo')
     page.wait_for_timeout(500)
     check('undo renames back', slices()[0], 'Groceriesusually $300$105')
-    t.view('me')
+    t.view('me', 'mp-dt')
     box = page.locator('[data-ctn]').nth(1)
     box.fill('health')
     box.press('Tab')
@@ -170,7 +170,7 @@ def steps(t):
     save()
     t.view('plan')
     t.fits('#bd .bds,#bd .slt,#bd .hd', 'breakdown')
-    t.view('me')
+    t.view('me', 'mp-dt')
     t.fits('#ct-l input,#ct-l div,#ct-l form', 'settings')
     page.evaluate("document.querySelector('#ct').open=true")
     page.locator('[data-ctn]').first.fill('Secret')
