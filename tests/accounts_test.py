@@ -113,6 +113,9 @@ def steps(t):
     # changing the password
     t.view('me')
     tap('#me-pw')
+    page.fill('#my-p', NEW)
+    check('emptied as it closes, not a moment later', page.evaluate("(document.querySelector('#my-x').click(), document.querySelector('#my-p').value)"), '')
+    tap('#me-pw')
     check('its own words', [text('#my-h'), page.is_visible('#my-m'), page.is_visible('#my-c1')], ['Change account password', False, False])
     page.fill('#my-p', NEW)
     page.fill('#my-n', t.PHRASE)

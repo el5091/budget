@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (3595 checks, see Testing)
+- [x] App complete and tested (3598 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off (it must be on before inviting anyone, README step 9), and new sign-ups are off (checked Dec 22, 2026). People join by invitation (README step 9); sign-ups stay off, and `inviteOnly` in `config.js` hides the form.
@@ -291,7 +291,7 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
 - `import_test.py` (43): importing by hand: review, balances, undo, lock, phone sizes, 1000 rows.
 - `numbers_test.py` (48): sums in boxes by mouse, keyboard and touch, the paycheck form, deductions, emptied targets.
 - `onboarding_test.py` (46): setup, tour and checklist at phone size, including locking halfway through.
-- `security_test.py` (56): forged, swapped and malformed records, missing key record, passphrase change across devices, password rules.
+- `security_test.py` (58): forged, swapped and malformed records, missing key record, passphrase change across devices, password rules.
 - `paycheck_test.py` (40): splits, varying amounts, the payday card and early paydays, on a pretend clock.
 - `invest_test.py` (55): holdings, balances, buying, selling, price failures, past months, privacy and sizes.
 - `transfer_test.py` (38): the Transfer tab: each direction, swapping, the saving tick, card payments, repeats, all widths.
@@ -328,7 +328,7 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
 - `safe_test.js` (51) / `safe_test.py` (37): what counts and until when; the number, its explanation, hiding and locking.
 - `quick_test.js` (33) / `quick_test.py` (32): reading a line; filling in the form.
 - `search_test.py` (45): every month, long results, the parts of Plan.
-- `accounts_test.py` (108): codes, invitations, password and email changes, deleting, storage limits, the privacy page.
+- `accounts_test.py` (109): codes, invitations, password and email changes, deleting, storage limits, the privacy page.
 - `sessions_test.py` (20): two people in one browser, a device signed out from elsewhere, lost answers, interrupted steps, entries that are too long.
 - `supabase_test.py` (11): what the real library sends to Supabase for all of that.
 - `prices_test.js` (56): the Supabase function (prices, search, past prices, news, facts, crypto), run in Node with stand-ins.
