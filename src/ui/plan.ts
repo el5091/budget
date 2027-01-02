@@ -166,7 +166,7 @@ export function initPlan() {
       const old = getTargets();
       if (targets[key] !== old[key]) {
         void saveRecord('cfg', targets);
-        toast('Usual plan saved', () => saveRecord('cfg', old));
+        toast('Saved how you split your pay', () => saveRecord('cfg', old));
       }
     });
   }

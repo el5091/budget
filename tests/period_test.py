@@ -40,7 +40,7 @@ def steps(t):
     t.fits('#prc,#prc *', 'offer')
     tap('#prc-y', 600)
     check('one budget', [label(), text('#k-net'), text('#k-sp')], ['Dec 24 – Jan 6', '$1,600', '$100'])
-    check('words', page.evaluate("[...document.querySelectorAll('[data-tp]')].map(e=>e.textContent)"), ['this pay period'] * 2)
+    check('words', page.evaluate("[...document.querySelectorAll('[data-tp]')].map(e=>e.textContent)"), ['this pay period'] * 3)
     check('not offered again', page.is_visible('#prc'), False)
     t.fits('.top,.mon,#mlabel,.mon button,#meb,.kg>*', 'overview-paydays')
     t.view('plan')

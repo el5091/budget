@@ -11,7 +11,7 @@ PAGES = [('overview', ''), ('activity', 'expenses'), ('activity', 'paychecks'), 
 # these look different on purpose: full screen, and the first steps
 SPECIAL = ('yr', 'su')
 # words with another name now; "bucket" stays only in the code
-OLD_WORDS = r'bucket|log it|left to assign|allocated|sorting words|recognise|this tracker|the tracker|where the money sits|deposit to|deposited to|went into|moves into|paid back\b(?! to)|new list|delete list|show me around'
+OLD_WORDS = r'bucket|log it|usual plan|left to assign|allocated|sorting words|recognise|this tracker|the tracker|where the money sits|deposit to|deposited to|went into|moves into|paid back\b(?! to)|new list|delete list|show me around'
 
 # every text that can be read, also in attributes, and in what is not on screen right now
 WORDS = """()=>{const out=[];const walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
