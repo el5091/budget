@@ -351,19 +351,6 @@ button.more {
   display: grid;
   gap: 4px;
 }
-.dcp .ck {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  font-size: 15px;
-  color: var(--ink);
-}
-.dcp input {
-  width: 22px;
-  min-height: 22px;
-  accent-color: var(--main);
-}
 .picked,
 .dragged {
   outline: 3px solid var(--main);

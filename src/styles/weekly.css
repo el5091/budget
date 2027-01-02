@@ -90,9 +90,6 @@
   flex: 1 1 220px;
   max-width: 320px;
 }
-.prs select {
-  color: var(--ink);
-}
 .prs p {
   flex-basis: 100%;
 }

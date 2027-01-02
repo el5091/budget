@@ -122,17 +122,6 @@ body.locked {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-#lock .ck {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  font-size: 15px;
-}
-#lock .ck input {
-  width: 22px;
-  min-height: 22px;
-  accent-color: var(--main);
-}
 #lock #lk-err,
 #lock .lkerr {
   color: #ff8a6b;

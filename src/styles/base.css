@@ -46,6 +46,8 @@
   --mute: light-dark(#686462, #a39a95);
   --line: light-dark(#e7e3e0, #2e2521);
   --soft: light-dark(#f4f2f0, #1d1613);
+  /* what you type in, the same on a page, a card and a window */
+  --field: light-dark(#fff, #120d0b);
   /* the app's own color: buttons, focus and the like. Chosen in My account (look.ts), with the text that reads on it */
   --main: #ff4a1c;
   --on-main: #fff;
@@ -156,7 +158,8 @@ p {
 }
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   font-size: 16px;
   color: inherit;
@@ -186,13 +189,19 @@ button.x {
   font-size: 20px;
 }
 input,
-select {
+select,
+textarea {
   min-height: 44px;
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 0 12px;
-  background: var(--bg);
+  background: var(--field);
+  color: var(--ink);
+}
+::placeholder {
+  color: var(--mute);
+  opacity: 0.8;
 }
 select {
   appearance: none;
@@ -298,7 +307,7 @@ input:-webkit-autofill,
 input:-webkit-autofill:focus {
   -webkit-text-fill-color: var(--ink);
   caret-color: var(--main);
-  box-shadow: inset 0 0 0 60px var(--bg);
+  box-shadow: inset 0 0 0 60px var(--field);
 }
 #lock input:-webkit-autofill,
 #lock input:-webkit-autofill:focus {
@@ -515,17 +524,6 @@ textarea {
     grid-column: 1/-1;
   }
 }
-#p-rx .ck,
-#f-exp .ck,
-#f-in .ck:not([hidden]),
-#f-move .ck:not([hidden]),
-#f-hold .ck:not([hidden]) {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 15px;
-  padding: 6px 0;
-}
 #bad {
   margin-top: 20px !important;
   padding: 14px 16px;
@@ -730,7 +728,7 @@ textarea {
   border: 1px solid var(--line);
   border-radius: 10px;
   overflow: hidden;
-  background: var(--bg);
+  background: var(--field);
 }
 .stp input {
   width: 54px !important;
@@ -763,9 +761,17 @@ textarea {
 label {
   display: grid;
   gap: 4px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--mute);
   font-weight: 500;
+}
+label.ck {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 16px;
+  color: var(--ink);
 }
 .scroll {
   overflow-x: auto;

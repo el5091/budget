@@ -68,6 +68,7 @@ import { drawTrends, initTrends } from './ui/trends.ts';
 import { initUpcoming } from './ui/upcoming.ts';
 import { initWatchlists } from './ui/watchlists.ts';
 import { initWeekly } from './ui/weekly.ts';
+import { initWindows } from './ui/windows.ts';
 import { initYearReview } from './ui/yearReview.ts';
 
 const MINUTE_MS = 60_000;
@@ -87,6 +88,7 @@ initBackup();
 initExportCsv();
 initNewCategory();
 initIouReminder();
+initWindows();
 initPicker();
 initCalculator();
 initTooltip();

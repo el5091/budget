@@ -1,8 +1,4 @@
 /* Import from bank, and from a broker */
-#im,
-#bi {
-  width: min(640px, 94vw);
-}
 #im-r,
 #bi-r {
   display: grid;
@@ -49,11 +45,6 @@
   padding: 10px 0;
   border-top: 1px solid var(--line);
 }
-.imr input {
-  width: 22px;
-  min-height: 22px;
-  accent-color: var(--main);
-}
 .imr label {
   display: block;
   color: var(--ink);
@@ -91,9 +82,9 @@
 }
 .imf {
   position: sticky;
-  bottom: -24px;
-  padding: 12px 0 24px;
-  margin-bottom: -24px;
+  bottom: calc(0px - var(--end));
+  padding: 12px 0 var(--end);
+  margin-bottom: calc(0px - var(--end));
   background: var(--bg);
 }
 @media (max-width: 560px) {
@@ -123,14 +114,4 @@
 #bi summary {
   cursor: pointer;
   min-height: 32px;
-}
-#bi .ck:not([hidden]),
-#dv .ck:not([hidden]) {
-  display: flex;
-  gap: 10px;
-  align-items: start;
-}
-#bi .ck input,
-#dv .ck input {
-  flex: none;
 }

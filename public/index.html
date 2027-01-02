@@ -871,10 +871,7 @@
       </div>
     </main>
     <dialog id="add" aria-labelledby="add-h">
-      <div class="hd">
-        <h2 id="add-h">Add</h2>
-        <button class="x" id="add-x" aria-label="Close">×</button>
-      </div>
+      <h2 id="add-h">Add</h2>
       <div class="tabs" role="tablist">
         <button role="tab" data-t="exp" aria-selected="true">Expense</button
         ><button role="tab" data-t="pay" aria-selected="false">Paycheck</button
@@ -1067,7 +1064,8 @@
         /></label>
         <div class="acts"><button class="pri" type="submit">Add account</button></div>
       </form>
-      <p class="err" role="alert" id="add-e" role="alert"></p>
+      <p class="err" role="alert" id="add-e"></p>
+      <button type="button" class="x wx" id="add-x" aria-label="Close">×</button>
     </dialog>
 
     <div id="lock" hidden>
@@ -1158,10 +1156,10 @@
       <div class="dg">
         <h2 id="ed-t">Edit</h2>
         <div class="edf" id="ed-f"></div>
-        <p class="mute" id="ed-n" style="font-size: 14px"></p>
+        <p class="mute" id="ed-n"></p>
         <p class="err" role="alert" id="ed-e"></p>
         <div class="row">
-          <button class="pri" id="ed-s">Save</button><button id="ed-c">Cancel</button
+          <button class="pri" id="ed-s">Save</button><button id="ed-c" data-cancel>Cancel</button
           ><button id="ed-mv" hidden>Make it money in</button
           ><button id="ed-sp" hidden>Split with others</button><button id="ed-d" class="dang">Delete</button>
         </div>
@@ -1190,7 +1188,7 @@
         <div id="sf-l"></div>
         <p id="sf-h"></p>
         <div class="row">
-          <button type="button" class="pri" id="sf-x">Got it</button
+          <button type="button" class="pri" id="sf-x" data-cancel>Got it</button
           ><button type="button" id="sf-add" hidden></button>
         </div>
       </div>
@@ -1224,20 +1222,21 @@
         <label>Current passphrase<input id="cp-o" type="password" autocomplete="current-password" /></label>
         <label>New passphrase<input id="cp-n" type="password" autocomplete="new-password" /></label>
         <label>New passphrase again<input id="cp-n2" type="password" autocomplete="new-password" /></label>
-        <p class="mute" style="font-size: 14px">
+        <p class="mute">
           Takes effect everywhere at once. Devices you left unlocked stay unlocked — use Lock this device on
           any you want to secure.
         </p>
         <p class="err" role="alert" id="cp-e"></p>
         <div class="row">
-          <button class="pri" id="cp-s">Change passphrase</button><button id="cp-c">Cancel</button>
+          <button class="pri" id="cp-s">Change passphrase</button
+          ><button id="cp-c" data-cancel>Cancel</button>
         </div>
       </div>
     </dialog>
     <dialog id="my" aria-labelledby="my-h">
       <form class="dg" id="my-f">
         <h2 id="my-h"></h2>
-        <p class="mute" id="my-t" style="font-size: 14px; overflow-wrap: anywhere"></p>
+        <p class="mute" id="my-t"></p>
         <label id="my-pl"
           >Current account password<input id="my-p" type="password" autocomplete="current-password"
         /></label>
@@ -1261,7 +1260,7 @@
         /></label>
         <p class="err" role="alert" id="my-er"></p>
         <div class="row">
-          <button class="pri" id="my-go"></button><button type="button" id="my-x">Cancel</button
+          <button class="pri" id="my-go"></button><button type="button" id="my-x" data-cancel>Cancel</button
           ><button type="button" class="sg" id="my-re">Start over</button>
         </div>
       </form>
@@ -1269,19 +1268,20 @@
     <dialog id="pk">
       <form class="dg" id="pk-f">
         <h2 id="pk-h"></h2>
-        <p class="mute" id="pk-t" aria-live="polite" style="font-size: 14px"></p>
+        <p class="mute" id="pk-t" aria-live="polite"></p>
         <input type="text" autocomplete="username" value="Budget tracker" hidden aria-hidden="true" />
         <label id="pk-l">Passphrase<input id="pk-p" type="password" autocomplete="current-password" /></label>
         <p class="err" role="alert" id="pk-e"></p>
         <div class="row">
-          <button class="pri" id="pk-go">Continue</button><button type="button" id="pk-c">Cancel</button>
+          <button class="pri" id="pk-go">Continue</button
+          ><button type="button" id="pk-c" data-cancel>Cancel</button>
         </div>
       </form>
     </dialog>
     <dialog id="rk">
       <form class="dg" id="rk-f">
         <h2>Recovery key</h2>
-        <p class="mute" id="rk-t" style="font-size: 14px" aria-live="polite"></p>
+        <p class="mute" id="rk-t" aria-live="polite"></p>
         <div id="rk-1">
           <input type="text" autocomplete="username" value="Budget tracker" hidden aria-hidden="true" />
           <label>Passphrase<input id="rk-p" type="password" autocomplete="current-password" /></label>
@@ -1304,7 +1304,8 @@
         </div>
         <p class="err" role="alert" id="rk-e"></p>
         <div class="row">
-          <button class="pri" id="rk-go">Continue</button><button type="button" id="rk-x">Cancel</button>
+          <button class="pri" id="rk-go">Continue</button
+          ><button type="button" id="rk-x" data-cancel>Cancel</button>
         </div>
       </form>
     </dialog>
@@ -1313,17 +1314,17 @@
         <h2>New category</h2>
         <label>Name<input id="nc-n" enterkeyhint="done" /></label>
         <label>Kind<select id="nc-b"></select></label>
-        <p class="mute" style="font-size: 14px">You can change it later in My account.</p>
+        <p class="mute">You can change it later in My account.</p>
         <p class="err" role="alert" id="nc-e"></p>
         <div class="row">
-          <button class="pri">Add category</button><button type="button" id="nc-x">Cancel</button>
+          <button class="pri">Add category</button><button type="button" id="nc-x" data-cancel>Cancel</button>
         </div>
       </form>
     </dialog>
     <dialog id="ex">
       <div class="dg">
         <h2>Export to a spreadsheet</h2>
-        <p class="mute" style="font-size: 14px">
+        <p class="mute">
           This makes a CSV file for Excel, Numbers or Google Sheets. It is not encrypted: anyone who opens the
           file can read it, so keep it somewhere safe. To move or restore your budget, use a backup.
         </p>
@@ -1331,7 +1332,7 @@
         <p class="mute" id="ex-n" role="status"></p>
         <p class="err" role="alert" id="ex-e"></p>
         <div class="row">
-          <button class="pri" id="ex-go">Save file</button><button id="ex-x">Cancel</button>
+          <button class="pri" id="ex-go">Save file</button><button id="ex-x" data-cancel>Cancel</button>
         </div>
       </div>
     </dialog>
@@ -1339,17 +1340,17 @@
       <div class="dg">
         <h2 id="rm-t"></h2>
         <label>Message<textarea id="rm-m"></textarea></label>
-        <p class="mute" style="font-size: 14px">Change it as you like. You send it yourself.</p>
+        <p class="mute">Change it as you like. You send it yourself.</p>
         <div class="row">
           <button class="pri" id="rm-cp">Copy</button><button id="rm-sh" hidden>Share</button
-          ><button id="rm-x">Cancel</button>
+          ><button id="rm-x" data-cancel>Cancel</button>
         </div>
       </div>
     </dialog>
     <dialog id="bk">
       <div class="dg">
         <h2>Backup &amp; restore</h2>
-        <p class="mute" style="font-size: 14px">
+        <p class="mute">
           A backup is one encrypted file holding everything. It opens only with the passphrase you have when
           you make it.
         </p>
@@ -1374,12 +1375,14 @@
             type="password"
             autocomplete="current-password"
         /></label>
-        <p class="mute" style="font-size: 14px">
+        <p class="mute">
           Restoring adds back anything missing and overwrites entries that exist in both. Nothing else is
           removed.
         </p>
         <p class="err" role="alert" id="bk-e"></p>
-        <div class="row"><button class="pri" id="bk-r">Restore</button><button id="bk-c">Close</button></div>
+        <div class="row">
+          <button class="pri" id="bk-r">Restore</button><button id="bk-c" data-cancel>Close</button>
+        </div>
       </div>
     </dialog>
     <dialog id="sx" aria-labelledby="sx-t">
@@ -1387,13 +1390,13 @@
         <h2 id="sx-t">Split with others</h2>
         <p class="mute" id="sx-n"></p>
         <div id="sx-p"></div>
-        <p class="mute" style="font-size: 14px">
+        <p class="mute">
           Leave an amount empty to split equally. Each part goes under Owed to me, and only your share counts
           as spent.
         </p>
         <p class="err" role="alert" id="sx-e"></p>
         <div class="row">
-          <button class="pri">Split it</button><button type="button" id="sx-x">Cancel</button>
+          <button class="pri">Split it</button><button type="button" id="sx-x" data-cancel>Cancel</button>
         </div>
       </form>
     </dialog>
@@ -1413,7 +1416,7 @@
             <button class="pri">Use this color</button>
           </form>
         </details>
-        <button type="button" id="lc-x">Close</button>
+        <button type="button" id="lc-x" data-cancel>Close</button>
       </div>
     </dialog>
     <dialog id="ic" aria-labelledby="ic-t">
@@ -1425,14 +1428,14 @@
           <label>Or your own emoji<input id="ic-o" maxlength="40" /></label><button>Use it</button>
         </form>
         <p class="err" role="alert" id="ic-e"></p>
-        <button type="button" id="ic-x">Close</button>
+        <button type="button" id="ic-x" data-cancel>Close</button>
       </div>
     </dialog>
     <dialog id="da" aria-labelledby="da-t">
       <div class="dg">
         <h2 id="da-t">Add a card</h2>
         <div id="da-l"></div>
-        <button type="button" id="da-x">Close</button>
+        <button type="button" id="da-x" data-cancel>Close</button>
       </div>
     </dialog>
     <dialog id="ds" aria-labelledby="ds-t">
@@ -1440,13 +1443,13 @@
         <h2 id="ds-t">Start over from</h2>
         <p class="mute">This replaces what you have on Overview. You can still cancel.</p>
         <div id="ds-l"></div>
-        <button type="button" id="ds-x">Close</button>
+        <button type="button" id="ds-x" data-cancel>Close</button>
       </div>
     </dialog>
     <dialog id="uw" aria-label="Coming up">
       <div class="dg">
         <div id="uw-b"></div>
-        <button type="button" id="uw-x">Close</button>
+        <button type="button" id="uw-x" data-cancel>Close</button>
       </div>
     </dialog>
     <dialog id="rp" aria-labelledby="rp-t">
@@ -1459,18 +1462,18 @@
             placeholder="What you did, what you expected, and what happened instead"
           ></textarea>
         </label>
-        <p class="mute" style="font-size: 14px">
+        <p class="mute">
           Leave out names, amounts and passwords. Only this is added, nothing from your budget:
         </p>
         <p class="rpi" id="rp-i"></p>
-        <p class="mute" style="font-size: 14px">
+        <p class="mute">
           Copy it and send it to the person who invited you, or post it on GitHub. That needs a GitHub
           account, and everyone can read it there.
         </p>
         <p class="err" role="alert" id="rp-e"></p>
         <div class="row">
           <button class="pri" id="rp-cp">Copy</button><button id="rp-gh">Post on GitHub</button
-          ><button id="rp-x">Cancel</button>
+          ><button id="rp-x" data-cancel>Cancel</button>
         </div>
       </div>
     </dialog>
@@ -1483,12 +1486,12 @@
         <label class="ck" id="dv-cw"
           ><input type="checkbox" id="dv-c" checked /><span id="dv-ct"></span
         ></label>
-        <p class="mute" id="dv-cn" style="font-size: 14px">
+        <p class="mute" id="dv-cn">
           Untick it if it bought more shares, or if the balance already includes it.
         </p>
         <p class="err" role="alert" id="dv-e"></p>
         <div class="row">
-          <button class="pri">Add dividend</button><button type="button" id="dv-x">Cancel</button>
+          <button class="pri">Add dividend</button><button type="button" id="dv-x" data-cancel>Cancel</button>
         </div>
       </form>
     </dialog>
@@ -1498,7 +1501,7 @@
         <label>Name<input id="wl-n" enterkeyhint="done" placeholder="Chip makers" /></label>
         <p class="err" role="alert" id="wl-e"></p>
         <div class="row">
-          <button class="pri" id="wl-s"></button><button type="button" id="wl-x">Cancel</button
+          <button class="pri" id="wl-s"></button><button type="button" id="wl-x" data-cancel>Cancel</button
           ><button type="button" id="wl-d">Delete</button>
         </div>
       </form>
@@ -1506,7 +1509,7 @@
     <dialog id="bi">
       <div class="dg">
         <h2>Import from broker</h2>
-        <p class="mute" style="font-size: 14px">
+        <p class="mute">
           Choose the CSV file from your broker. It is read on this device and never uploaded.
         </p>
         <details>
@@ -1536,14 +1539,14 @@
         </div>
         <p class="err" role="alert" id="bi-e"></p>
         <div class="row imf">
-          <button class="pri" id="bi-go" disabled></button><button id="bi-x">Cancel</button>
+          <button class="pri" id="bi-go" disabled></button><button id="bi-x" data-cancel>Cancel</button>
         </div>
       </div>
     </dialog>
     <dialog id="im">
       <div class="dg">
         <h2>Import from bank</h2>
-        <p class="mute" style="font-size: 14px">
+        <p class="mute">
           Download your transactions from your bank’s website: a CSV file is the most reliable, a PDF
           statement works too. It is read on this device and never uploaded.
         </p>
@@ -1572,7 +1575,7 @@
         </div>
         <p class="err" role="alert" id="im-e"></p>
         <div class="row imf">
-          <button class="pri" id="im-go" disabled></button><button id="im-x">Cancel</button>
+          <button class="pri" id="im-go" disabled></button><button id="im-x" data-cancel>Cancel</button>
         </div>
       </div>
     </dialog>

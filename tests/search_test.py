@@ -31,7 +31,7 @@ def steps(t):
     check('says it looked everywhere', text('#xt'), 'Nothing matches, in any month.')
     page.fill('#xq', 'coffee')
     tap('#xf [data-f=needs]')
-    check('with a bucket', text('#xt'), 'Nothing matches in this bucket, in any month.')
+    check('with a bucket', text('#xt'), 'Nothing matches in Needs, in any month.')
     tap('#xf [data-f=all]')
     page.locator('#xt tr', has_text='Jul 4').locator('b').first.click()
     check('opens one from another month', page.input_value('#ed-date'), '2026-07-04')

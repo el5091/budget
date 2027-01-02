@@ -112,8 +112,6 @@
 }
 .pp input,
 .pp select {
-  color: var(--ink);
-  background-color: var(--bg);
   width: 100%;
 }
 .pph {
