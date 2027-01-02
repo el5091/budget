@@ -70,6 +70,13 @@ function firstMatch(patterns: [Category, RegExp][], text: string): Guess | null 
 export const guessCategory = (description: string) =>
   guessOwn(description) ?? firstMatch(COMMON_WORDS, description);
 
+/** Whether this is no more than a word the app sorts by, like "coffee" or "groceries". */
+export function isSortWord(name: string) {
+  const text = name.toLowerCase();
+  const word = guessCategory(name)?.word.toLowerCase();
+  return !!word && (text === word || (!text.includes(' ') && text.startsWith(word)));
+}
+
 /** Moving your own money, as banks write it. Paying a card is not spending: its purchases already are. */
 const BANK_TRANSFER =
   /\b(credit (card|crd)|card (payment|pmt|autopay)|crcardpmt|cardmember serv|payment to .*card|transfer (to|from)|(online|internal|funds) transfer|gsbank)|^(?!.*mortgage).*\b(discover|amex|american express|citi|chase|capital one|barclay\w*|synchrony)\b.*\b(e-?payment|epay|autopay|pymt|pmt|payment)\b/i;

@@ -1,5 +1,5 @@
-/* Reads an expense typed in one line, like "coffee 4.50 yesterday with visa". Whatever is not recognized stays in
-   the description, where it can be seen and fixed. */
+/* Reads what is typed under "What was it?", which may be a whole line, like "coffee 4.50 yesterday with visa".
+   Whatever is not recognized stays in the description, where it can be seen and fixed. */
 import { calculate } from '../lib/arithmetic.ts';
 import { MONTHS, addDays, isIsoDate, parseDate, yearOf } from '../lib/dates.ts';
 import { roundCents } from '../lib/numbers.ts';
@@ -12,7 +12,11 @@ export interface QuickEntry {
   /** The account's id. */
   from: string | null;
   isRefund: boolean;
+  /** The amount was written as money: with $, cents or =. A plain number can also be part of a name. */
+  isSure: boolean;
 }
+/** What was filled in by hand, and so is not looked for. */
+export type Given = Partial<Record<'amount' | 'date' | 'from' | 'isRefund', boolean>>;
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 /** Dates further ahead than this are taken to be last year's. */
@@ -123,25 +127,38 @@ function takeAccount(text: string, accounts: Account[]) {
   return { from: null, rest: text };
 }
 
+const WRITTEN_AS_MONEY = /[$=]|\.\d{2}\b/;
 /** A price: one with $ or cents if there is any, else the last number. */
 function takeAmount(text: string) {
   const found = [...text.matchAll(/(?:^|(?<=\s))[$=]?[\d.(][\d.,+*/()$-]*(?=\s|$)/g)]
     .filter((match) => !/^\d+(\/\d+|(-\d+){2,}|(\/\d+){2,})$/.test(match[0])) // a date that does not exist, or a half
     .map((match) => ({ match, amount: calculate(match[0].replace(/,$/, '')) }))
     .filter(({ amount }) => amount !== null && amount > 0);
-  const best = found.findLast(({ match }) => /[$=]|\.\d{2}\b/.test(match[0])) ?? found.at(-1);
+  const best = found.findLast(({ match }) => WRITTEN_AS_MONEY.test(match[0])) ?? found.at(-1);
   return best
-    ? { amount: roundCents(best.amount!), rest: without(text, best.match) }
-    : { amount: null, rest: text };
+    ? {
+        amount: roundCents(best.amount!),
+        rest: without(text, best.match),
+        isSure: WRITTEN_AS_MONEY.test(best.match[0]),
+      }
+    : { amount: null, rest: text, isSure: false };
 }
 
 const REFUND = /(?:^|\s)refund(?:ed)?(?:\s+(?:for|of|from))?(?=\s|$)/i;
 const LOOSE_ENDS = /^(?:(?:for|at|on|-|,)\s+)+|(?:\s+(?:for|at|on|-)|\s*,)+$/gi;
 
-export function readQuickEntry(text: string, today: IsoDate, accounts: Account[]): QuickEntry {
-  let rest = text.replace(/\s+/g, ' ').trim();
+const oneSpace = (text: string) => text.replace(/\s+/g, ' ').trim();
+const startsUpper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+export function readQuickEntry(
+  text: string,
+  today: IsoDate,
+  accounts: Account[],
+  given: Given = {},
+): QuickEntry {
+  let rest = oneSpace(text);
   let date: IsoDate | null = null;
-  for (const [pattern, read, needsPrice] of DATES) {
+  for (const [pattern, read, needsPrice] of given.date ? [] : DATES) {
     const match = rest.match(pattern);
     const isDate = match && (!needsPrice || takeAmount(without(rest, match)).amount !== null);
     date = isDate ? read(match, today) : null;
@@ -150,16 +167,50 @@ export function readQuickEntry(text: string, today: IsoDate, accounts: Account[]
       break;
     }
   }
-  const account = takeAccount(rest, accounts);
+  const account = given.from ? { from: null, rest } : takeAccount(rest, accounts);
   const price = takeAmount(account.rest);
-  const refund = price.rest.match(REFUND);
-  const words = (refund ? without(price.rest, refund) : price.rest).replace(/\s+/g, ' ').trim();
+  const refund = given.isRefund ? null : price.rest.match(REFUND);
+  const words = oneSpace(refund ? without(price.rest, refund) : price.rest);
   const desc = words.replace(LOOSE_ENDS, '').trim() || (refund ? 'Refund' : '');
   return {
-    desc: desc.charAt(0).toUpperCase() + desc.slice(1),
+    desc: startsUpper(desc),
     amount: price.amount,
     date,
     from: account.from,
     isRefund: !!refund,
+    isSure: price.isSure,
+  };
+}
+
+/** Clear even in a name, as long as they are at one end of it. */
+const DAYS_BACK = /^(?:yesterday|(\d{1,2}) days? ago)(?=\s)|\s(?:yesterday|(\d{1,2}) days? ago)$/i;
+const REFUND_OUTSIDE = /^refund(?:ed)?(?:\s+(?:for|of|from))?(?=\s)|\srefund(?:ed)?$/i;
+
+/** Reads the box for the description. "Route 66" and "Black Friday" are names, so a plain number only counts after
+   something already known, and most dates and accounts only next to an amount. */
+export function readDescription(
+  text: string,
+  today: IsoDate,
+  accounts: Account[],
+  { isKnown, given = {} }: { isKnown: (name: string) => boolean; given?: Given },
+): QuickEntry {
+  const typed = oneSpace(text);
+  if (!given.amount && !isKnown(typed)) {
+    const line = readQuickEntry(typed, today, accounts, given);
+    if (line.amount !== null && (line.isSure || isKnown(line.desc))) {
+      return line;
+    }
+  }
+  const back = given.date ? null : typed.match(DAYS_BACK);
+  const undated = back ? oneSpace(without(typed, back)) : typed;
+  const refund = given.isRefund ? null : undated.match(REFUND_OUTSIDE);
+  const desc = refund ? oneSpace(without(undated, refund)) : undated;
+  return {
+    desc: back || refund ? startsUpper(desc) : typed,
+    amount: null,
+    date: back ? addDays(today, -Number(back[1] ?? back[2] ?? 1)) : null,
+    from: null,
+    isRefund: !!refund,
+    isSure: false,
   };
 }
