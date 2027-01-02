@@ -9,7 +9,7 @@ const HEADER = [
   'Date',
   'Type',
   'Description',
-  'Bucket',
+  'Kind',
   'Category',
   'Money in',
   'Money out',

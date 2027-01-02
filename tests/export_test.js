@@ -19,9 +19,9 @@ const line = (more) => {
   return Object.fromEntries(head.map((name, i) => [name, row[i]]).filter(([, v]) => v !== '' && v !== null));
 };
 const base = { Date: '2026-12-05' };
-eq('expense', line({ exp: [exp({ sub: 'Groceries' })] }), { ...base, Type: 'Expense', Description: 'Thing', Bucket: 'Needs', Category: 'Groceries', 'Money out': 10, From: 'Checking' });
-eq('refund', line({ exp: [exp({ amt: -4, cat: 'wants' })] }), { ...base, Type: 'Refund', Description: 'Thing', Bucket: 'Wants', 'Money in': 4, To: 'Checking' });
-eq('saving is not spent', line({ exp: [exp({ cat: 'savings', to: 's' })] }), { ...base, Type: 'Saving', Description: 'Thing', Bucket: 'Savings', Moved: 10, From: 'Checking', To: 'Savings' });
+eq('expense', line({ exp: [exp({ sub: 'Groceries' })] }), { ...base, Type: 'Expense', Description: 'Thing', Kind: 'Needs', Category: 'Groceries', 'Money out': 10, From: 'Checking' });
+eq('refund', line({ exp: [exp({ amt: -4, cat: 'wants' })] }), { ...base, Type: 'Refund', Description: 'Thing', Kind: 'Wants', 'Money in': 4, To: 'Checking' });
+eq('saving is not spent', line({ exp: [exp({ cat: 'savings', to: 's' })] }), { ...base, Type: 'Saving', Description: 'Thing', Kind: 'Savings', Moved: 10, From: 'Checking', To: 'Savings' });
 eq('transfer', line({ exp: [exp({ cat: 'xfer', from: 's', to: 'c' })] }), { ...base, Type: 'Transfer', Description: 'Thing', Moved: 10, From: 'Savings', To: 'Checking' });
 eq('paycheck', line({ pay: [pay()] }), { ...base, Type: 'Paycheck', Description: 'Job', 'Money in': 750, To: 'Checking', 'Gross pay': 1000, Taxes: 200, Deductions: 50 });
 eq('split paycheck', line({ pay: [pay({ split: [{ to: 's', amt: 150 }] })] }).To, 'Checking 600.00 + Savings 150.00');

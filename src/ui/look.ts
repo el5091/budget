@@ -250,7 +250,7 @@ export function initLook() {
     }
   });
   $('#lo-cb').addEventListener('click', () =>
-    change({ colors: withClearBuckets() }, 'The buckets are easier to tell apart now'),
+    change({ colors: withClearBuckets() }, 'The colors are easier to tell apart now'),
   );
   $('#lo-r').addEventListener('click', () => change({ main: '', colors: {} }, 'Standard colors are back'));
 

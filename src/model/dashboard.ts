@@ -31,7 +31,7 @@ export const KINDS: Record<string, Kind> = {
   numbers: { name: 'Your numbers', widths: ANY, w: 2, isStandard: true },
   flow: { name: 'Where money went', widths: [3, 4, 6], w: 4, isStandard: true },
   upcoming: { name: 'Coming up', widths: ANY, w: 6, isStandard: true },
-  buckets: { name: 'Buckets', widths: ANY, w: 3, isStandard: true },
+  buckets: { name: 'Plan', widths: ANY, w: 3, isStandard: true },
   latest: { name: 'Latest', widths: ANY, w: 3, isStandard: true },
   number: { name: 'One number', widths: ANY, w: 2, isSmall: true },
   goal: { name: 'Goal', widths: ANY, w: 2, isSmall: true },

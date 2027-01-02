@@ -1,4 +1,4 @@
-/* Buckets against their targets. */
+/* Plan: what went to Needs, Wants, Savings and Investments, against their targets. */
 import { daysBetween } from '../lib/dates.ts';
 import { calculate } from '../lib/arithmetic.ts';
 import { $, $$, $input, closest } from '../lib/dom.ts';
@@ -32,7 +32,7 @@ const usualHtml = ({ key, name, color }: BucketInfo) =>
 
 export function drawPlan(stats: MonthStats) {
   const targets = periodTargets();
-  $('#pv [data-s=month]').textContent = viewedName();
+  $('#pv [data-s=month]').textContent = $('#b-h').textContent = viewedName();
   const month = wholePlan(viewedPeriod(), stats);
   for (const bucket of BUCKETS) {
     const isAmount = isAmountTarget(targets, bucket.key);
@@ -145,7 +145,7 @@ function setUnits(unit: 'pct' | 'amt') {
   }
   const income = planningIncome() * periodsPerMonth(); // dollar targets are saved for a month
   if (unit === 'amt' && !income) {
-    toast('Enter a dollar amount for each bucket');
+    toast('Enter a dollar amount for each');
   }
   void saveRecord('cfg', convertTargets(targets, unit, income));
 }

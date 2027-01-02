@@ -318,7 +318,7 @@ function bucketControls(expense: Expense, index: number) {
   const sub = isSplitBucket(expense.cat)
     ? `<select id="im-s${index}" data-im="sub" aria-label="Category">${subcategoryOptions(expense.cat, expense.sub)}</select>`
     : '';
-  return `<select id="im-c${index}" data-im="cat" aria-label="Bucket">${categoryOptions(expense.cat, isRefund(expense) ? REFUNDABLE : CATEGORIES)}</select>${sub}${destination}`;
+  return `<select id="im-c${index}" data-im="cat" aria-label="Kind">${categoryOptions(expense.cat, isRefund(expense) ? REFUNDABLE : CATEGORIES)}</select>${sub}${destination}`;
 }
 function draw() {
   $('#im-r').hidden = !file;

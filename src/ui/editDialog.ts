@@ -95,7 +95,7 @@ const FIELDS = {
   desc: { label: 'Description', control: 'text', wide: true },
   amt: { label: 'Amount', control: 'money' },
   back: { label: 'This is a refund: the money came back', control: 'check' },
-  cat: { label: 'Bucket', control: 'category' },
+  cat: { label: 'Kind', control: 'category' },
   sub: { label: 'Category', control: 'subcategory' },
   from: { label: 'Paid from', control: 'account', wide: true },
   to: { label: 'Moves into or pays down', control: 'account', wide: true },
@@ -246,7 +246,7 @@ const expense: Editor<Expense> = {
   values: (e) => ({ ...e, amt: Math.abs(e.amt), back: isRefund(e) }),
   note: (e) =>
     isRefund(e) && bucketInfo(e.cat)?.accountType
-      ? notARefund('untick it and pick the bucket Transfer')
+      ? notARefund('untick it and pick Transfer as its kind')
       : othersShare(e)
         ? `${shareText(e)} To change it, edit the IOU under Owed to me.`
         : loggedByRule(e),

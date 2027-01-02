@@ -187,7 +187,7 @@
                   <svg
                     id="sk"
                     role="group"
-                    aria-label="Money flow from gross pay through taxes into buckets and categories"
+                    aria-label="Money flow from gross pay through taxes into Needs, Wants, Savings and Investments, and their categories"
                   ></svg>
                   <div id="skc" hidden></div>
                   <figcaption id="skb"></figcaption>
@@ -209,9 +209,9 @@
                   <button class="sg" data-add="exp" data-repeat="monthly">Add a bill</button>
                 </div>
               </section>
-              <section class="dc" data-dc="buckets" aria-label="Buckets">
+              <section class="dc" data-dc="buckets" aria-label="Plan">
                 <div class="hd">
-                  <h2>Buckets</h2>
+                  <h2>Plan</h2>
                   <a class="more" href="#/plan">See plan</a>
                 </div>
                 <div id="ov-b"></div>
@@ -254,7 +254,7 @@
                 <tr>
                   <th>Date</th>
                   <th>Description</th>
-                  <th>Bucket</th>
+                  <th>Kind</th>
                   <th>Account</th>
                   <th class="r">Amount</th>
                   <th></th>
@@ -330,7 +330,7 @@
           <section class="band" id="buckets">
             <div class="wrap">
               <div class="hd">
-                <h2>Buckets vs. targets</h2>
+                <h2 id="b-h">This month</h2>
                 <p class="mute" id="b-sum"></p>
               </div>
               <div id="bars"></div>
@@ -413,8 +413,8 @@
                 <svg id="tr-nw" role="img" aria-label="Net worth by month"></svg>
               </figure>
               <figure>
-                <figcaption>Spending by bucket <span>· dot = take-home</span></figcaption>
-                <svg id="tr-sp" role="img" aria-label="Spending by bucket by month"></svg>
+                <figcaption>Where it went <span>· dot = take-home</span></figcaption>
+                <svg id="tr-sp" role="img" aria-label="Needs, Wants, Savings and Investments by month"></svg>
               </figure>
             </div>
           </div>
@@ -695,7 +695,10 @@
               <div class="set">
                 <div>
                   <b>Easier to tell apart</b>
-                  <p class="mute">Bucket colors checked for people who see red and green alike.</p>
+                  <p class="mute">
+                    Colors for Needs, Wants, Savings and Investments, checked for people who see red and green
+                    alike.
+                  </p>
                 </div>
                 <button id="lo-cb">Use these</button>
               </div>
@@ -768,7 +771,7 @@
                 <div>
                   <b>Categories</b>
                   <p class="mute">
-                    One list for Needs and Wants. Tie one to a bucket or an account, and choosing it fills
+                    One list for Needs and Wants. Tie one to Needs, Wants or an account, and choosing it fills
                     those in. A new name also changes past expenses.
                   </p>
                 </div>
@@ -902,7 +905,7 @@
           ><span id="e-aml">Amount</span
           ><input id="e-amt" data-num="2" inputmode="decimal" placeholder="0.00"
         /></label>
-        <label>Bucket<select id="e-cat"></select></label>
+        <label>Kind<select id="e-cat"></select></label>
         <label>Category<select id="e-sub"></select></label>
         <label
           ><span id="e-frl">Paid from</span
@@ -1308,7 +1311,7 @@
       <form class="dg" id="nc-f" autocomplete="off">
         <h2>New category</h2>
         <label>Name<input id="nc-n" enterkeyhint="done" /></label>
-        <label>Counts as<select id="nc-b"></select></label>
+        <label>Kind<select id="nc-b"></select></label>
         <p class="mute" style="font-size: 14px">You can change it later in My account.</p>
         <p class="err" role="alert" id="nc-e"></p>
         <div class="row">

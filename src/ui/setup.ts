@@ -183,7 +183,7 @@ const targetTotal = (d: Draft) => sumBy(BUCKETS, (b) => d.targets[b.key]);
 const targetsStep: Step = {
   name: 'targets',
   title: 'How do you want to split it?',
-  intro: () => 'Pick a share of your take-home for each bucket. You can change these any time in Plan.',
+  intro: () => 'Pick a share of your take-home for each. You can change these any time in Plan.',
   html: (d) =>
     `${BUCKETS.map(({ key, name, color }) => {
       const attributes = `id="su-t-${key}" max="100" aria-label="${name}, percent of take-home" value="${d.targets[key]}"`;

@@ -65,7 +65,7 @@ function tie(name: string, { dataset, value, selectedOptions }: HTMLSelectElemen
   if (dataset.cto !== undefined) {
     const done = value
       ? `${name}: ${label.replace('Always', 'always')} from now on. Past expenses stay`
-      : `${name} can be in either bucket`;
+      : `${name} can be in Needs or Wants`;
     apply({ ...tieCategory(name, { only: value as SplitBucket | '' }), done });
   } else {
     apply({

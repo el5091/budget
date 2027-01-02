@@ -23,6 +23,7 @@ import { dateCell, deleteCell, emptyRow, refTo } from './entryRow.ts';
 const MAX_REMEMBERED = 60;
 /** Search results are shown this many at a time. */
 const RESULTS = 100;
+const CHOICES = [{ key: 'all', name: 'All' }, ...BUCKETS, { key: 'xfer', name: 'Transfers' }];
 let resultsShown = RESULTS;
 let filter = 'all';
 /** Only this category; '' for expenses without one, null for all. */
@@ -58,7 +59,7 @@ export function drawExpenses() {
   const shown = search ? found.slice(0, resultsShown) : found;
   const isFiltered = filter !== 'all' || subFilter !== null;
   const nothing = search
-    ? `Nothing matches${isFiltered ? ' in this bucket' : ''}, in any month.`
+    ? `Nothing matches${filter === 'all' ? '' : ` in ${filterName()}`}, in any month.`
     : `No expenses${isFiltered ? ' match' : ''} this ${periodWord()}.`;
   $('#x-more').hidden = shown.length === found.length;
   $('#x-more').textContent = `Show more (${found.length - shown.length} left)`;
@@ -114,6 +115,7 @@ export function drawPaychecks(stats: MonthStats) {
   $('#i-ytd').textContent = extras.length ? `${year} so far: ${money(sumBy(extras, (p) => p.net))} ·` : '';
 }
 
+const filterName = () => CHOICES.find((c) => c.key === filter)?.name;
 const filterButtons = () => $$('#xf button[data-f]');
 function setFilter(bucket: string, sub: string | null) {
   filter = bucket;
@@ -134,12 +136,11 @@ export function showExpenses(bucket: string, sub: string | null) {
 }
 
 export function initActivity() {
-  const choices = [{ key: 'all', name: 'All' }, ...BUCKETS, { key: 'xfer', name: 'Transfers' }];
   $('#x-sub').insertAdjacentHTML(
     'beforebegin',
-    choices
-      .map(({ key, name }) => `<button aria-pressed="${key === filter}" data-f="${key}">${name}</button>`)
-      .join(''),
+    CHOICES.map(
+      ({ key, name }) => `<button aria-pressed="${key === filter}" data-f="${key}">${name}</button>`,
+    ).join(''),
   );
   for (const button of filterButtons()) {
     button.addEventListener('click', () => {
