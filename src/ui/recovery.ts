@@ -41,6 +41,12 @@ function reset() {
   $('#rk-2').hidden = true;
   $('#rk-go').textContent = 'Continue';
 }
+/** The same window, when it is the app that asks. */
+export function offerRecovery() {
+  openRecovery();
+  $('#rk-t').textContent = `Nobody can reset your passphrase for you. ${$('#rk-t').textContent}`;
+  $('#rk-x').textContent = 'Not now';
+}
 export function openRecovery() {
   reset();
   $('#rk-x').textContent = 'Cancel';

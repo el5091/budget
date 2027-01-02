@@ -8,6 +8,9 @@ import { withSubcategory } from '../model/subcategories.ts';
 import type { Account, AccountType, Category, Collection, RecordOf } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
 import { saveRecords } from '../state/records.ts';
+import type { Entry } from '../state/records.ts';
+import { SETUP_ID, setupProgress } from '../state/setupProgress.ts';
+import { entryCount } from '../app/recoveryDue.ts';
 import { toast } from './toast.ts';
 
 const ACCOUNTS = {
@@ -133,12 +136,22 @@ function buildSample() {
   return entries;
 }
 
+/** Notes how many entries are made up: those are nothing to lose. */
+const asSample = (sample: number): Entry => ({
+  collection: 'cfg',
+  record: { ...setupProgress(), sample, id: SETUP_ID },
+});
 export function initSampleData() {
   const button = $button('#sample');
   button.addEventListener('click', async () => {
     button.disabled = true;
-    await saveRecords(buildSample());
+    const entries = buildSample();
+    const { since } = setupProgress();
+    await saveRecords(since ? [...entries, asSample(entries.length)] : entries);
     await logRepeating();
+    if (since) {
+      await saveRecords([asSample(entryCount())]);
+    }
     button.disabled = false;
     toast('Sample data loaded — clear it any time in My account');
   });

@@ -24,6 +24,12 @@
 .ofr > button:first-child:has(+ [hidden]) {
   padding-right: 16px;
 }
+#chk-w {
+  flex-basis: 100%;
+}
+#chk-w:empty {
+  display: none;
+}
 .ofr .x {
   width: 44px;
   min-height: 44px;

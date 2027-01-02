@@ -1,5 +1,6 @@
 /* What to set up next, on Overview. */
 import { recoveryKeyDate } from '../app/recovery.ts';
+import { isRecoveryKeyDue } from '../app/recoveryDue.ts';
 import { $, $button } from '../lib/dom.ts';
 import { isExtra } from '../model/moneyIn.ts';
 import { TARGETS_ID } from '../model/targets.ts';
@@ -9,7 +10,7 @@ import { session } from '../state/session.ts';
 import { hasNoData, saveSetupProgress, setupProgress } from '../state/setupProgress.ts';
 import { openAddDialog } from './addDialog.ts';
 import { openBackup } from './backup.ts';
-import { openRecovery } from './recovery.ts';
+import { offerRecovery, openRecovery } from './recovery.ts';
 import { goTo, showPart } from './router.ts';
 import { closeSetupIfOpen, offerSetup, openSetup } from './setup.ts';
 import { toast } from './toast.ts';
@@ -56,7 +57,7 @@ const STEPS = {
     key: 'rk',
     text: 'Save a recovery key',
     isDone: () => !!recoveryKeyDate(),
-    open: openRecovery,
+    open: () => (isRecoveryKeyDue() ? offerRecovery() : openRecovery()),
   },
   bk: { key: 'bk', text: 'Save a backup', isDone: () => !!setupProgress().backup, open: openBackup },
   more: {
@@ -68,11 +69,17 @@ const STEPS = {
   },
 } satisfies Record<string, Item>;
 const { acct, pay, plan, exp, rk, bk, more } = STEPS;
-/** Who started with the two questions is asked for the rest here. */
+/** Who started with the two questions is asked for the rest here, and for the key once there is something to lose. */
 const steps = (): Item[] =>
   setupProgress().since ? [acct, pay, more, exp, plan, rk, bk] : [acct, pay, plan, exp, rk, bk];
 
-const nextItem = (): Item | undefined => steps().find((item) => !item.isDone());
+function nextItem(): Item | undefined {
+  if (isRecoveryKeyDue()) {
+    return rk;
+  }
+  const isWaiting = (item: Item) => item === rk && !!setupProgress().since;
+  return steps().find((item) => !item.isDone() && !isWaiting(item));
+}
 /** Without these there is not much of a budget yet. The others improve or protect what is there. */
 export const isStarting = () => [acct, pay, exp].some((item) => !item.isDone());
 
@@ -81,13 +88,17 @@ export function drawChecklist() {
   const isOpen = !!session.key && isLoaded();
   const isEmpty = hasNoData();
   const next = nextItem();
-  const isUseful = isEmpty || (!progress.hide && !!next);
+  const isKeyDue = isRecoveryKeyDue();
+  const isUseful = isEmpty || isKeyDue || (!progress.hide && !!next);
   $('#chk').hidden = !(isOpen && isUseful);
   $('#chk-go').dataset.chk = next?.key ?? '';
   $('#chk-t').textContent = next ? `Next: ${next.text}` : '';
   const done = steps().filter((item) => item.isDone()).length;
   $('#chk-n').innerHTML = `${done} of ${steps().length}<span class="vh"> done</span>`;
-  $('#chk-hide').hidden = isEmpty;
+  $('#chk-w').textContent = isKeyDue
+    ? 'Nobody can reset your passphrase. With a key, forgetting it does not lose your budget.'
+    : '';
+  $('#chk-hide').hidden = isEmpty || isKeyDue;
   $('#chk-hide').ariaLabel = $('#chk-hide').dataset.tip = next?.skip?.label ?? 'Hide these steps';
   $('#empty').classList.toggle('show', isOpen && isEmpty);
   if (!isEmpty || progress.done) {

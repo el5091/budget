@@ -232,6 +232,8 @@ export interface SetupProgress {
   since?: IsoDate;
   /** Said to have no other accounts than the first. */
   only?: boolean;
+  /** How many of the entries are made up, to look around with. */
+  sample?: number;
 }
 
 /** The weekly check-in: the last day of the newest week that was looked at or skipped. */

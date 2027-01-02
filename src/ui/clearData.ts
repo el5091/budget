@@ -1,6 +1,7 @@
 import { $button, confirmTwice } from '../lib/dom.ts';
 import type { Collection } from '../model/types.ts';
 import { deleteRecord, records } from '../state/records.ts';
+import { saveSetupProgress, setupProgress } from '../state/setupProgress.ts';
 import { toast } from './toast.ts';
 
 /** Everything but the settings. Accounts go last, so entries never point at a missing one for long. */
@@ -12,6 +13,9 @@ export function initClearData() {
       for (const { id } of [...records[collection]]) {
         deleteRecord(collection, id);
       }
+    }
+    if (setupProgress().sample) {
+      void saveSetupProgress({ sample: 0 });
     }
     toast('All entries cleared');
   });

@@ -76,6 +76,8 @@ let checked: { record: RecoveryRecord | null; key: CryptoKey | null; made: IsoDa
   made: null,
 };
 const isChecked = () => checked.record === session.recovery && checked.key === session.key;
+/** False for a moment after opening: until then, no key may just mean it was not looked at yet. */
+export const isRecoveryKeyKnown = isChecked;
 /** The day the recovery key was made, or null without one that opens this budget. */
 export const recoveryKeyDate = () => (isChecked() ? checked.made : null);
 /** Tries the record on the open budget. Returns false when that was already done. */

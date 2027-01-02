@@ -1,4 +1,4 @@
-"""The two-question start."""
+"""The two-question start, and asking for the recovery key once there is something to lose."""
 import json
 import sys
 import urllib.request
@@ -73,6 +73,7 @@ def two_questions(t):
     page, check, text = t.page, t.check, t.text
     count = lambda coll: len([r for r in rows(t) if r['coll'] == coll])
     create(t, 'start@example.com')
+    check('the passphrase screen says what is at stake', ['Nobody can reset' in t.warning, 'lost for good' in t.warning, 'recovery key' in t.warning], [True] * 3)
     check('first question', [text('#su-n'), text('#su-h'), page.locator('#su input').count()], ['Question 1 of 2', 'How much is in the account you spend from?', 1])
     check('a backup can be restored instead', page.is_visible('#su [data-su=restore]'))
     t.fits('#su,#su *:not(.vh)', 'question-1')
@@ -123,10 +124,72 @@ def two_questions(t):
     page.wait_for_timeout(500)
     check('keeping it is enough', [page.is_visible('#pl-st'), 'targets' in [r['id'] for r in rows(t)]], [False, True])
     t.view('overview')
+    check('the key is not asked for yet', text('#chk-t'), 'Next: Save a backup')
 
     t.visit('2027-01-15')
     t.answer()
     check('payday asks how much came in', page.is_visible('#pdc'))
+
+
+def key_after_five(t):
+    page, check, text = t.page, t.check, t.text
+    count = lambda coll: len([r for r in rows(t) if r['coll'] == coll])
+    due = lambda: [page.is_visible('#chk'), text('#chk-t') == 'Next: Save a recovery key']
+    create(t, 'five@example.com')
+    answer_both(t)
+    page.click('#chk-hide')
+    page.wait_for_timeout(300)
+    for n in range(4):
+        spend(t, f'Coffee {n}')
+    check('not after four', due()[1], False)
+    page.click('#chk-hide')  # no more steps to set up
+    page.wait_for_timeout(500)
+    check('steps put away', page.is_visible('#chk'), False)
+    spend(t, 'Coffee again')
+    check('asked after five, also when steps were put away', due(), [True, True])
+    check('cannot be hidden, and says why', [page.is_visible('#chk-hide'), 'Nobody can reset your passphrase' in text('#chk-w')], [False, True])
+    check('one offer at a time', page.evaluate("[...document.querySelectorAll('#ofr > *')].filter(e=>e.getClientRects().length).length"), 1)
+    t.fits('#chk,#chk *:not(.vh)', 'key-due')
+    page.click('#chk-go')
+    check('the window', [page.is_visible('#rk'), text('#rk-x')], [True, 'Not now'])
+    page.click('#rk-x')
+    page.wait_for_timeout(400)
+    check('not now does not lose it', due(), [True, True])
+    page.reload()
+    page.wait_for_timeout(1800)
+    check('nor does a reload', due(), [True, True])
+    other = device(t, 'five@example.com')
+    check('another device asks too', [other.text('#chk-t'), other.page.is_visible('#chk')], ['Next: Save a recovery key', True])
+    check('the server cannot read any of it', any(w in json.dumps(dump()) for w in ('since', 'sample"', '2027-01-04"')), False)
+
+    other.page.click('#chk-go')
+    other.page.fill('#rk-p', t.PHRASE)
+    other.page.click('#rk-go')
+    other.page.wait_for_selector('#rk-k', state='visible')
+    other.page.fill('#rk-c', other.text('#rk-k')[-4:])
+    other.page.click('#rk-go')
+    other.page.wait_for_selector('#rk', state='hidden')
+    other.page.wait_for_timeout(1500)
+    check('a key ends it there', other.text('#chk-t') == 'Next: Save a recovery key' and other.page.is_visible('#chk'), False)
+    page.wait_for_timeout(1500)
+    check('and here', page.is_visible('#chk'), False)
+    page.reload()
+    page.wait_for_timeout(1800)
+    check('for good', page.is_visible('#chk'), False)
+    t.visit('2027-01-11')
+    check('someone with a key gets the other offers', page.is_visible('#wkc'))
+    other.context.close()
+
+
+def key_after_days(t):
+    page, check, text = t.page, t.check, t.text
+    count = lambda coll: len([r for r in rows(t) if r['coll'] == coll])
+    create(t, 'days@example.com')
+    answer_both(t)
+    t.visit('2027-01-06')
+    check('not after two days', text('#chk-t'), 'Next: Add your savings, cards and loans')
+    t.visit('2027-01-07')
+    check('after three, before the other steps', [text('#chk-t'), page.is_visible('#chk-hide')], ['Next: Save a recovery key', False])
 
 
 def skipped(t):
@@ -136,12 +199,36 @@ def skipped(t):
     page.click('#su-x')
     page.wait_for_timeout(600)
     check('skipped: the questions wait in the line', [count('acct'), text('#chk-t')], [0, 'Next: Add your accounts'])
+    t.visit('2027-01-09')
+    check('nothing to lose, no key asked', [text('#chk-t'), page.locator('dialog[open]').count()], ['Next: Add your accounts', 0])
     page.click('#chk-go')
     page.fill('#su-bal', '100')
     page.click('#su-go')
     page.click('#su-sk')
     page.wait_for_timeout(700)
     check('payday skipped', [count('acct'), count('rec')], [1, 0])
+    check('something to lose now', text('#chk-t'), 'Next: Save a recovery key')
+
+
+def samples(t):
+    page, check, text = t.page, t.check, t.text
+    count = lambda coll: len([r for r in rows(t) if r['coll'] == coll])
+    create(t, 'sample@example.com')
+    page.click('#su-x')
+    page.wait_for_timeout(500)
+    t.tap('#sample', 1800)
+    check('made-up entries are nothing to lose', text('#chk-t') == 'Next: Save a recovery key' and page.is_visible('#chk'), False)
+    for n in range(5):
+        spend(t, f'Coffee {n}')
+    check('five of your own are', [page.is_visible('#chk'), text('#chk-t')], [True, 'Next: Save a recovery key'])
+    t.view('me', 'mp-dt')
+    t.tap('#clear', 100)
+    t.tap('#clear', 1200)
+    t.view('overview')
+    check('cleared: back to the start', text('#chk-t'), 'Next: Add your accounts')
+    for n in range(5):
+        spend(t, f'Tea {n}')
+    check('counts from there', text('#chk-t'), 'Next: Save a recovery key')
 
 
 def halfway(t):
@@ -206,7 +293,7 @@ def locked(t):
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
-    parts = [two_questions, skipped, halfway, locked]
+    parts = [two_questions, key_after_five, key_after_days, skipped, samples, halfway, locked]
     suite = Suite(browser.new_context(viewport={'width': 1280, 'height': 900}), sys.argv[1] if len(sys.argv) > 1 else None)
 
     def steps(first):
