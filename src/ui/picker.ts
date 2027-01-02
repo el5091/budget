@@ -6,6 +6,7 @@ import { $, esc, showPopover } from '../lib/dom.ts';
 import { clamp } from '../lib/numbers.ts';
 import type { IsoDate, IsoMonth } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
+import { iconHtml } from './icons.ts';
 import { onLockScreen } from './lockScreen.ts';
 import { touchScreen } from './touchScreen.ts';
 
@@ -96,9 +97,7 @@ function openPicker(field: Field, kind: Open['kind']) {
   (field.closest('dialog') ?? document.body).append(popup);
   const asSheet = touchScreen.matches && kind !== 'suggestions';
   const style = { list: 'sel', suggestions: 'sug', calendar: 'cal' }[kind];
-  popup.className = [style, field.closest('#add') ? 'dk' : '', asSheet ? 'sheet' : '']
-    .filter(Boolean)
-    .join(' ');
+  popup.className = [style, asSheet ? 'sheet' : ''].filter(Boolean).join(' ');
   popup.setAttribute('role', kind === 'calendar' ? 'dialog' : 'listbox');
   popup.setAttribute('aria-label', labelOf(field));
   draw();
@@ -147,6 +146,10 @@ function place() {
   popup.style.top = `${Math.max(EDGE, Math.min(innerHeight - popup.offsetHeight - EDGE, top))}px`;
 }
 
+/** With an icon, the two stay together as one item of the row. */
+const optionFace = ({ textContent, dataset }: HTMLOptionElement) =>
+  dataset.icon ? `<div>${iconHtml(dataset.icon)}${esc(textContent)}</div>` : esc(textContent);
+
 function draw() {
   if (!open) {
     return;
@@ -158,7 +161,7 @@ function draw() {
   }
   const { field } = open;
   const options = isSelect(field)
-    ? [...field.options].map((o) => ({ html: esc(o.textContent), selected: o.selected, value: '' }))
+    ? [...field.options].map((o) => ({ html: optionFace(o), selected: o.selected, value: '' }))
     : suggestionsFor(field).map(({ value, name }) => ({
         html: name ? `<b>${esc(value)}</b><span>${esc(name)}</span>` : esc(value),
         selected: false,
@@ -336,7 +339,10 @@ function onListKey(kind: 'list' | 'suggestions', index: number, key: string, tak
 function findByTyping(key: string) {
   const now = Date.now();
   typed = { text: now - typed.at > TYPING_PAUSE_MS ? key : typed.text + key, at: now };
-  const index = items().findIndex((o) => o.textContent.toLowerCase().startsWith(typed.text.toLowerCase()));
+  const field = open?.field;
+  // the options themselves, which have no icon in front of their name
+  const names = field instanceof HTMLSelectElement ? [...field.options] : items();
+  const index = names.findIndex((o) => o.textContent.toLowerCase().startsWith(typed.text.toLowerCase()));
   if (index >= 0) {
     highlight(index);
   }

@@ -5,16 +5,20 @@ import { dayOf } from '../lib/dates.ts';
 import { newId } from '../lib/numbers.ts';
 import { splitAmounts, withSplit } from '../model/paychecks.ts';
 import { entryIdFor, nextDate, nextDateAfter, paydayFor } from '../model/schedule.ts';
+import { iousOfBill } from '../model/sharedCosts.ts';
 import type {
+  Expense,
   ExpenseTemplate,
   Frequency,
   IsoDate,
   Paycheck,
   PaycheckTemplate,
+  Person,
   Repeating,
+  RepeatingExpense,
 } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
-import { findRecord, isLoaded, records, saveRecord } from '../state/records.ts';
+import { findRecord, isLoaded, records, saveRecord, saveRecords } from '../state/records.ts';
 import { session } from '../state/session.ts';
 
 const MAX_CATCH_UP = 400;
@@ -67,6 +71,13 @@ const paycheckFrom = (template: PaycheckTemplate): PaycheckTemplate => ({
   ...withSplit(splitAmounts(template.split, template.net)),
 });
 
+/** Saves a bill together with what others owe for it. */
+const saveBill = (rule: RepeatingExpense, bill: Expense) =>
+  saveRecords([
+    { collection: 'exp', record: bill },
+    ...iousOfBill(rule, bill).map((record) => ({ collection: 'owed' as const, record })),
+  ]);
+
 async function logEntry(rule: Repeating, scheduled: IsoDate) {
   const entry = { id: entryIdFor(rule, scheduled), date: paydayFor(rule, scheduled), rec: rule.id };
   if (rule.kind === 'pay') {
@@ -74,7 +85,7 @@ async function logEntry(rule: Repeating, scheduled: IsoDate) {
       await saveRecord('pay', { ...paycheckFrom(rule.t), ...entry } as Paycheck);
     }
   } else if (!findRecord('exp', entry.id)) {
-    await saveRecord('exp', { ...rule.t, ...entry });
+    await saveBill(rule, { ...rule.t, ...entry });
   }
 }
 
@@ -109,7 +120,7 @@ export async function logRepeating() {
 }
 
 type NewRule =
-  | { kind: 'exp'; t: ExpenseTemplate; vary?: boolean }
+  | { kind: 'exp'; t: ExpenseTemplate; vary?: boolean; share?: Person[] }
   | { kind: 'pay'; t: PaycheckTemplate; vary?: boolean; adj?: boolean };
 
 /** Starts a repeating entry and returns when it comes next. */
@@ -122,7 +133,7 @@ export async function addRepeating(freq: Frequency, start: IsoDate, details: New
     await saveRecord('pay', paycheck);
     rule.last = start;
   } else if (rule.kind === 'exp' && rule.vary && rule.t.amt > 0 && start <= clock.today) {
-    await saveRecord('exp', { ...rule.t, id: entryIdFor(rule, start), date: start, rec: rule.id });
+    await saveBill(rule, { ...rule.t, id: entryIdFor(rule, start), date: start, rec: rule.id });
     rule.last = start;
   }
   await saveRecord('rec', rule);

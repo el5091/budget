@@ -3,6 +3,7 @@ import { shortDate } from '../lib/dates.ts';
 import { $, $dialog, setHtml } from '../lib/dom.ts';
 import { money, moneyWhole } from '../lib/format.ts';
 import { safeToSpend } from '../model/safeToSpend.ts';
+import { bigBills } from '../model/setAside.ts';
 import type { SafeToSpend } from '../model/safeToSpend.ts';
 import { isCurrentViewed, periodWord } from '../model/period.ts';
 import { records } from '../state/records.ts';
@@ -10,11 +11,11 @@ import { openAddDialog } from './addDialog.ts';
 import { onLockScreen } from './lockScreen.ts';
 
 /** Whole dollars, rounded down: a cent too many is a cent too many. */
-const roundedDown = (n: number) => moneyWhole(Math.floor(n));
+export const roundedDown = (n: number) => moneyWhole(Math.floor(n));
 
 const untilText = ({ payday, until }: SafeToSpend) =>
   payday ? `until payday, ${shortDate(payday)}` : `until ${shortDate(until)}`;
-function noteOf(safe: SafeToSpend) {
+export function noteOf(safe: SafeToSpend) {
   const { amount, days, money: at, plan } = safe;
   if (amount >= 1) {
     const daily = days > 1 && amount / days >= 1 ? `, about ${roundedDown(amount / days)} a day` : '';
@@ -27,6 +28,14 @@ function noteOf(safe: SafeToSpend) {
     ? `${money(-plan.left)} over your plan for Needs and Wants`
     : `Nothing to spare ${untilText(safe)}`;
 }
+
+const hasSetAside = () => bigBills().some((b) => b.isOn);
+
+/** Pay that is on its way counts, but only the days until payday can be spent. */
+const shareRows = ({ left, share }: NonNullable<SafeToSpend['plan']>): Row[] =>
+  share && share.rest > left
+    ? [[`Kept for after payday (${share.ofDays - share.days} of ${share.ofDays} days)`, left - share.rest]]
+    : [];
 
 type Row = [label: string, amount: number];
 const rowsHtml = (rows: Row[], [label, total]: Row, isLower: boolean) =>
@@ -43,6 +52,7 @@ function explanationHtml(safe: SafeToSpend) {
       ['Owed on credit cards', -at.cards],
       ...optional([
         ['Set aside for goals', -at.goals],
+        ['Set aside for bills after payday', -at.aside],
         ['Kept for bills after payday', -at.later],
       ]),
     ],
@@ -52,9 +62,13 @@ function explanationHtml(safe: SafeToSpend) {
   const planned = plan
     ? rowsHtml(
         [
-          [`Needs and Wants this ${periodWord()}`, plan.planned],
-          ['Spent so far', -plan.spent],
+          [
+            `Needs and Wants this ${periodWord()}${plan.share ? ', with pay still to come' : ''}`,
+            plan.planned,
+          ],
+          [hasSetAside() ? 'Spent or set aside so far' : 'Spent so far', -plan.spent],
           ['Bills still to come', -plan.bills],
+          ...shareRows(plan),
         ],
         ['Left in your plan', plan.left],
         !isMoneyLower,

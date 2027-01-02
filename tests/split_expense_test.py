@@ -59,7 +59,7 @@ def steps(t):
     check('not for a refund', [page.is_visible('#e-sh'), page.is_visible('#e-ppl')], [False, False])
     page.uncheck('#e-back')
     page.select_option('#e-rep', 'monthly')
-    check('not when it repeats', page.is_visible('#e-sh'), False)
+    check('also when it repeats', page.is_visible('#e-sh'), True)
     page.select_option('#e-rep', '')
     page.click('#e-go')
     page.wait_for_timeout(600)

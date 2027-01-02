@@ -92,7 +92,6 @@ with sync_playwright() as pw:
   ck('card owed',card('Card'),'$115.00');ck('loan owed',card('Loan'),'$2,750.00');ck('net worth',V('#k-nw'),'$5,835')
   ck('spent excludes transfer',V('#k-sp'),'$1,965');ck('left to assign',V('#k-left'),'$285');ck('saved+invested',V('#k-rate'),'22%')
   ck('needs bucket',V('#b-needs-a'),'$1,450');ck('needs over target',V('#b-needs-n'),'$325 over target');ck('wants bucket',V('#b-wants-a'),'$15')
-  ck('donut total',J("document.querySelector('#donut .d-v').textContent"),'$1,965')
   ck('sankey labels',J("['Gross pay','Taxes','Take-home','Needs','Wants','Savings','Investments','Unassigned'].every(t=>document.querySelector('#sk').textContent.includes(t))"),True)
   ck('expense rows',rows(),6)
   T('#xf button[data-f=xfer]');ck('transfer filter',rows(),1);T('#xf button[data-f=needs]');ck('needs filter',rows(),2);T('#xf button[data-f=all]')
@@ -178,7 +177,7 @@ with sync_playwright() as pw:
   fr.fill('#bk-p','zebra cobalt muffin harbor');T('#bk-r');until("!document.querySelector('#bk').open",90);W(2500);ck('restore net worth',V('#k-nw'),nw_before)
   ck('restore did not duplicate repeats',J("document.querySelectorAll('.rrow').length"),2)
   fr.fill('#bk-t','{"hello":1}') if False else None
-  T('#bkb');fr.fill('#bk-t','not a backup');T('#bk-r');W(500);ck('rejects junk',V('#bk-e'),'That is not a backup from this tracker.');T('#bk-c')
+  T('#bkb');fr.fill('#bk-t','not a backup');T('#bk-r');W(500);ck('rejects junk',V('#bk-e'),'That is not a backup from this app.');T('#bk-c')
   # one tab at a time
   shown=lambda: J("[...document.querySelectorAll('[data-v]')].filter(e=>e.getClientRects().length).map(e=>e.dataset.v)")
   for v in ('activity','plan','accounts','me','overview'):

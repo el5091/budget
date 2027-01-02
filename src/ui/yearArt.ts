@@ -304,7 +304,14 @@ export function badgeArt(type: MoneyType) {
 
 /** Paper falling once over the last slide. */
 export function confettiArt() {
-  const colors = ['var(--v)', 'var(--net)', 'var(--tax)', 'var(--invest)', 'var(--savings)', 'var(--ded)'];
+  const colors = [
+    'var(--wants)',
+    'var(--net)',
+    'var(--tax)',
+    'var(--invest)',
+    'var(--savings)',
+    'var(--ded)',
+  ];
   const pieces = Array.from({ length: 60 }, (_, i) => {
     const x = (i * 61.8) % 100;
     return `<i style="left:${x.toFixed(1)}%;background:${colors[i % colors.length]};--i:${(i * 7) % 20};--t:${(i * 137) % 720}deg"></i>`;

@@ -83,7 +83,7 @@ with sync_playwright() as pw:
         add_paycheck('Second', '2000', '2026-12-22')
         add_paycheck('First', '1000', '2026-12-08')
         check('oldest first', page.locator('.pph b').all_text_contents(), ['First', 'Second'])
-        check('both follow the usual plan', [picked(0), boxes(0)], ['Usual plan', ['500', '300', '100', '100']])
+        check('both follow the usual plan', [picked(0), boxes(0)], ['How you split your pay', ['500', '300', '100', '100']])
         check('month adds up', targets(), ['$1,500', '$900', '$300', '$300'])
 
         # its own amounts
@@ -138,7 +138,7 @@ with sync_playwright() as pw:
         page.fill('#t-needs', '55')
         page.press('#t-needs', 'Tab')
         wait(300)
-        check('usual says it is saved', 'Usual plan saved' in text('#toast'))
+        check('usual says it is saved', 'Saved how you split your pay' in text('#toast'))
         page.click('#undo')
         wait(300)
         check('usual can be undone', page.input_value('#t-needs'), '50')

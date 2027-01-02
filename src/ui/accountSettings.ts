@@ -148,7 +148,10 @@ let step: Step = 'password';
 /** Counts openings, so an attempt can tell that the dialog is no longer its own. */
 let visit = 0;
 let isCommitted = false;
-const close = () => $dialog('#my').close();
+function close() {
+  $dialog('#my').close();
+  clearInputs(...INPUTS); // now: the browser tells of closing a moment later
+}
 
 function hideAcceptedCodes() {
   const change = pendingEmailChange();

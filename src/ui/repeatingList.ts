@@ -1,7 +1,7 @@
 import { shortDate } from '../lib/dates.ts';
 import { $, esc, setHtml } from '../lib/dom.ts';
 import { money } from '../lib/format.ts';
-import { accountName, paycheckAccountNames } from '../model/balances.ts';
+import { paidAccountIds } from '../model/paychecks.ts';
 import { categoryInfo } from '../model/buckets.ts';
 import { isExtra, nameOfPay } from '../model/moneyIn.ts';
 import { FREQUENCIES, lastHandled, nextDate, paydayFor } from '../model/schedule.ts';
@@ -9,6 +9,7 @@ import type { Repeating } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
 import { findRecord, records, saveRecord } from '../state/records.ts';
 import { refTo } from './entryRow.ts';
+import { accountLabelOf } from './icons.ts';
 import { toast } from './toast.ts';
 
 function describe(rule: Repeating) {
@@ -18,7 +19,7 @@ function describe(rule: Repeating) {
       amount: rule.vary ? 'Varies' : `+${money(rule.t.net)}`,
       kind: isExtra(rule.t) ? 'money in' : 'paycheck',
       from: '',
-      to: paycheckAccountNames(rule.t),
+      to: paidAccountIds(rule.t).map(accountLabelOf).filter(Boolean).join(' + '),
     };
   }
   const { desc, amt, cat, from, to } = rule.t;
@@ -26,8 +27,8 @@ function describe(rule: Repeating) {
     name: desc,
     amount: rule.vary ? 'Varies' : money(amt),
     kind: categoryInfo(cat).name,
-    from: accountName(from),
-    to: accountName(to),
+    from: accountLabelOf(from),
+    to: accountLabelOf(to),
   };
 }
 function whenText(rule: Repeating) {
@@ -51,7 +52,10 @@ function rowHtml(rule: Repeating) {
   if (to) {
     details.push(`to ${to}`);
   }
-  return `<div class="rrow${rule.active ? '' : ' off'}" data-ed="${refTo('rec', rule)}"><b>${esc(name)}</b><span class="num" style="font-size:22px">${amount}</span><button data-tog="${esc(rule.id)}">${rule.active ? 'Pause' : 'Resume'}</button><span class="m mute">${esc(details.join(' · '))}</span></div>`;
+  if (rule.kind === 'exp' && rule.share?.length) {
+    details.push(`split with ${rule.share.map((p) => esc(p.who)).join(', ')}`);
+  }
+  return `<div class="rrow${rule.active ? '' : ' off'}" data-ed="${refTo('rec', rule)}"><b>${esc(name)}</b><span class="num${rule.kind === 'pay' && !rule.vary ? ' up' : ''}">${amount}</span><button data-tog="${esc(rule.id)}">${rule.active ? 'Pause' : 'Resume'}</button><span class="m mute">${details.join(' · ')}</span></div>`;
 }
 
 export function drawRepeating() {

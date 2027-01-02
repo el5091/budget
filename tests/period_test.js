@@ -2,7 +2,7 @@
 import { addDays, daysBetween } from '../src/lib/dates.ts';
 import { alerts } from '../src/model/alerts.ts';
 import { periodStats, planningIncome, viewedStats } from '../src/model/balances.ts';
-import { currentPeriod, followedRule, isByPay, isCurrentViewed, monthPeriod, payRules, periodAfter, periodBefore, periodOf, periodsPerMonth, viewNext, viewedPeriod } from '../src/model/period.ts';
+import { currentPeriod, followedRule, isByPay, isCurrentViewed, isNextKnown, monthPeriod, payRules, periodAfter, periodBefore, periodOf, periodsPerMonth, viewNext, viewedPeriod } from '../src/model/period.ts';
 import { safeToSpend } from '../src/model/safeToSpend.ts';
 import { scheduledBetween } from '../src/model/schedule.ts';
 import { breakdown } from '../src/model/subcategories.ts';
@@ -112,6 +112,19 @@ for (const [name, rules] of Object.entries(jobs)) {
   const counts = paid.slice(1).map((p) => periodStats(periodOf(p.date)).paychecks.length);
   eq(`${name}: one check in each`, counts.every((n) => n === 1), true);
 }
+const say = (every) => { records.cfg[0].every = every; return [span(currentPeriod()), currentPeriod().isOpen ?? false, isNextKnown()]; };
+set({ paid: [pay('2026-12-24')] });
+eq('one check says nothing about the next', isNextKnown(), false);
+eq('every two weeks', [say('biweekly'), span(periodAfter(currentPeriod())), Math.round(periodsPerMonth() * 100)], [['2026-12-24 2027-01-06', false, true], '2027-01-07 2027-01-20', 217]);
+eq('weekly, twice a month, monthly', ['weekly', 'semi', 'monthly'].map(say), [['2026-12-24 2027-01-01', true, true], ['2026-12-24 2027-01-07', false, true], ['2026-12-24 2027-01-23', false, true]]);
+for (const every of ['weekly', 'biweekly', 'semi', 'monthly']) {
+  say(every);
+  eq(`one check, ${every}: no gaps or overlaps`, problems('2026-02-01', 730), 0);
+}
+say('biweekly');
+records.pay.push(pay('2027-01-08'));
+clock.today = clock.viewed = '2027-01-09';
+eq('the next check starts its own', [span(periodOf('2026-12-30')), span(currentPeriod())], ['2026-12-24 2027-01-07', '2027-01-08 2027-01-21']);
 set({ paid: uneven });
 eq('irregular: no gaps or overlaps', problems('2026-02-01', 730), 0);
 set({ paid: [pay('2026-12-19')] });

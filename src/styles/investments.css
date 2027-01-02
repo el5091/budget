@@ -1,15 +1,9 @@
-.up {
-  color: var(--ok);
-}
-#invest .hd {
-  align-items: center;
-}
 #iv-v {
-  font-size: clamp(44px, 6vw, 72px);
+  font-size: var(--big);
   overflow-wrap: anywhere;
 }
 #iv-d {
-  font-size: 18px;
+  font-size: 16px;
 }
 #iv-m:empty,
 #iv-pn:empty {
@@ -18,13 +12,13 @@
 #iv-m {
   background: var(--soft);
   border-radius: 10px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   margin-block: 12px;
 }
 .ivf {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 14px;
+  gap: 0 16px;
   align-items: center;
   margin-bottom: 8px;
   font-size: 14px;
@@ -45,7 +39,7 @@
 /* the totals, with the line beside them where there is room */
 .ivh {
   display: grid;
-  gap: 28px 56px;
+  gap: 24px 56px;
 }
 @media (min-width: 900px) {
   .ivh:has(#iv-s:not([hidden])) {
@@ -55,7 +49,7 @@
 .ivs {
   display: grid;
   gap: 0;
-  margin: 18px 0 0;
+  margin: 20px 0 0;
 }
 .ivs div {
   display: flex;
@@ -82,7 +76,7 @@
   font-weight: 400;
 }
 .ivp {
-  margin-top: 28px;
+  margin-top: 24px;
 }
 #iv-cw .hd,
 #st-cw .hd {
@@ -113,10 +107,6 @@
 .hgt p {
   margin: 0;
 }
-.hgt h3 {
-  font-size: 20px;
-  overflow-wrap: anywhere;
-}
 .hgt p,
 .hh {
   font-size: 14px;
@@ -143,7 +133,7 @@ button.hh[aria-pressed='true'] {
   flex-wrap: wrap;
   gap: 8px 12px;
   align-items: end;
-  margin-top: 28px;
+  margin-top: 24px;
 }
 .ivo[hidden] {
   display: none;
@@ -158,7 +148,7 @@ button.hh[aria-pressed='true'] {
 @media (max-width: 360px) {
   #invest .hd .flt button {
     padding-inline: 12px;
-    font-size: 15px;
+    font-size: 16px;
   }
 }
 .hh:last-child {
@@ -167,8 +157,8 @@ button.hh[aria-pressed='true'] {
 .hr {
   align-items: center;
   border-top: 1px solid var(--line);
-  padding: 14px 0;
-  font-size: 15px;
+  padding: 16px 0;
+  font-size: 16px;
 }
 .hr[data-stock] {
   cursor: pointer;
@@ -210,7 +200,6 @@ button.hh[aria-pressed='true'] {
 }
 .hr > .num {
   grid-column: 5;
-  font-size: 26px;
   text-align: right;
 }
 /* how much of all your shares this one is */
@@ -218,10 +207,10 @@ button.hh[aria-pressed='true'] {
   display: block;
   appearance: none;
   width: 100%;
-  height: 5px;
+  height: 8px;
   margin-top: 5px;
   border: 0;
-  border-radius: 3px;
+  border-radius: 4px;
   overflow: hidden;
   background: var(--soft);
 }
@@ -331,38 +320,18 @@ button.hh[aria-pressed='true'] {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 4px 20px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-radius: 10px;
-  background: var(--dkf);
+  background: var(--soft);
   overflow-wrap: anywhere;
 }
 #h-sum p {
   flex-basis: 100%;
   margin: 0;
 }
-#h-sum .up {
-  color: #4cd68f;
-}
-#h-sum .neg {
-  color: #ff8a6b;
-}
 #h-sum .hl {
   position: static;
   clip-path: none;
-}
-.lnk {
-  min-height: 32px;
-  margin-right: 12px;
-  padding: 0;
-  background: none;
-  color: var(--mute);
-  font-size: 14px;
-  font-weight: 400;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.lnk:hover {
-  color: var(--ink);
 }
 /* the ticker in a row opens its page, by keyboard too */
 .sb {
@@ -398,9 +367,6 @@ button.hh[aria-pressed='true'] {
 .note:not(:has(button:not([hidden]))):has(> span:first-child:empty) {
   display: none;
 }
-.rng button {
-  padding-inline: 12px;
-}
 .ivs small {
   display: block;
   font-weight: 400;
@@ -434,12 +400,11 @@ button.hh[aria-pressed='true'] {
 .ivn h3,
 #iv-mv h3 {
   margin: 0 0 12px;
-  font-size: 20px;
 }
 .fct {
   display: grid;
   gap: 10px;
-  margin: 0 0 14px;
+  margin: 0 0 16px;
   padding-left: 20px;
 }
 .fct:empty {
@@ -447,18 +412,18 @@ button.hh[aria-pressed='true'] {
 }
 .tb {
   margin-bottom: 10px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-radius: 10px;
   background: var(--soft);
 }
 .lim {
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 .lim p {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 2px 14px;
+  gap: 2px 16px;
 }
 .lim progress {
   appearance: none;
@@ -540,7 +505,7 @@ button.hh[aria-pressed='true'] {
 }
 #st-h .num {
   margin-top: 10px;
-  font-size: clamp(40px, 6vw, 64px);
+  font-size: var(--big);
 }
 #st-h .hl {
   position: static;
@@ -552,7 +517,7 @@ button.hh[aria-pressed='true'] {
 }
 .why {
   margin-bottom: 12px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-radius: 10px;
   background: var(--soft);
 }
@@ -560,15 +525,11 @@ button.hh[aria-pressed='true'] {
   display: none;
 }
 .po {
-  margin-bottom: 26px;
+  margin-bottom: 24px;
 }
 .po .hd {
   margin-bottom: 8px;
   align-items: start;
-}
-.po h4 {
-  margin: 0;
-  font-size: 17px;
 }
 .po ul {
   margin: 0;
@@ -592,7 +553,7 @@ button.hh[aria-pressed='true'] {
   flex: 0 1 190px;
 }
 #st-k {
-  margin: 0 0 30px;
+  margin: 0 0 32px;
 }
 @media (max-width: 760px) {
   .hr {
@@ -637,4 +598,24 @@ button.hh[aria-pressed='true'] {
   .hr .hn {
     grid-column: 1/3;
   }
+}
+.dvs .hd {
+  margin-bottom: 8px;
+  align-items: start;
+}
+.dvs ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dvs li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(44px, auto);
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  border-top: 1px solid var(--line);
+}
+.dvs li > :nth-child(3) {
+  justify-self: end;
 }

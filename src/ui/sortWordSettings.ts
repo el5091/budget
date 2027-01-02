@@ -28,7 +28,7 @@ function save() {
   }
   if (JSON.stringify(words) !== JSON.stringify(before)) {
     void saveSortWords(words);
-    toast('Sorting words saved', () => saveSortWords(before));
+    toast('Shops to recognize saved', () => saveSortWords(before));
   }
 }
 

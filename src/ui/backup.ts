@@ -75,7 +75,7 @@ function parseBackup(text: string): Backup | { problem: string } {
       };
     }
   }
-  return { problem: 'That is not a backup from this tracker.' };
+  return { problem: 'That is not a backup from this app.' };
 }
 
 interface Restored {

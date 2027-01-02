@@ -7,10 +7,10 @@ import type { MonthStats } from '../model/balances.ts';
 import { BUCKETS, barPercent, categoryInfo, chip } from '../model/buckets.ts';
 import { isExtra, nameOfPay } from '../model/moneyIn.ts';
 import { periodWord, viewedPeriod, within } from '../model/period.ts';
-import { monthPlan } from '../model/plans.ts';
+import { aheadText, wholePlan } from '../model/payAhead.ts';
 import { newestFirst } from '../model/order.ts';
-import { subcategoryName } from '../model/subcategories.ts';
-import { periodTargets } from '../model/targets.ts';
+import { categoryIcon, subcategoryName } from '../model/subcategories.ts';
+import { isAmountTarget, periodTargets } from '../model/targets.ts';
 import { records } from '../state/records.ts';
 import { recentRow } from './activity.ts';
 import type { RecentEntry } from './activity.ts';
@@ -20,22 +20,32 @@ import { setAside } from './trends.ts';
 const RECENT = 6;
 
 export function drawSummary(stats: MonthStats) {
-  const left = stats.net - stats.spent;
+  const { ahead, isKnown, net } = wholePlan(viewedPeriod(), stats);
+  const left = net - stats.spent;
   $('#k-net').textContent = moneyWhole(stats.net);
   $('#k-sp').textContent = moneyWhole(stats.spent);
   $('#k-left').textContent = moneyWhole(left);
-  $('#k-left').className = `num${left < 0 ? ' neg' : ''}`;
+  $('#k-left').className = `num${left < 0 && isKnown ? ' neg' : ''}`;
+  $('#k-left-n').textContent = ahead.length
+    ? `with ${aheadText(ahead)}`
+    : isKnown
+      ? ''
+      : 'before your next paycheck';
   $('#k-rate').textContent = stats.net ? `${Math.round((setAside(stats) / stats.net) * 100)}%` : '—';
 }
 
 export function drawOverview(stats: MonthStats) {
-  const { total } = monthPlan(stats.paychecks, periodTargets());
+  const targets = periodTargets();
+  const { total, ahead, isKnown } = wholePlan(viewedPeriod(), stats);
   const bars = BUCKETS.map(({ key, name, color, accountType }) => {
     const spent = stats.byBucket[key];
     const target = total[key];
-    const isOver = target > 0 && spent > target && !accountType;
+    const isAmount = isAmountTarget(targets, key);
+    const isOver = target > 0 && spent > target && !accountType && (isKnown || isAmount);
     const width = barPercent(spent, target);
-    const of = target ? ` <span class="mute">of ${moneyWhole(target)}</span>` : '';
+    const of = target
+      ? ` <span class="mute">of ${ahead.length && !isAmount ? 'about ' : ''}${moneyWhole(target)}</span>`
+      : '';
     return `<div class="ob"><div>${chip(color, name)}<span><b class="num${isOver ? ' neg' : ''}">${moneyWhole(spent)}</b>${of}</span></div><div class="trk"><div class="f" style="background:${color};width:${width}%"></div></div></div>`;
   });
   setHtml($('#ov-b'), bars.join(''));
@@ -59,6 +69,7 @@ export function drawOverview(stats: MonthStats) {
       date: e.date,
       name: e.desc,
       kind: `${isRefund(e) ? 'Refund · ' : ''}${subcategoryName(e) || categoryInfo(e.cat).name}${othersShare(e) ? ` · your share ${money(ownShare(e))}` : ''}`,
+      icon: isRefund(e) ? undefined : categoryIcon(subcategoryName(e)),
       amount: spentMoney(e.amt),
     }));
   const recent = newestFirst([...paychecks, ...expenses]).slice(0, RECENT);

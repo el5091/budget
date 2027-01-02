@@ -41,8 +41,10 @@ const slice = (name, amount) => ({ name, amount, usual: null });
 const other = about(part('Other Wants', 15, { others: [slice('Fun', 9), slice('Gifts', 4), slice('', 2)] }));
 eq('what other is made of', rows(other), [['Fun', 9], ['Gifts', 4], ['No category', 2]]);
 eq('nowhere to go for several', other.link, undefined);
+records.exp.push({ id: 'none', date: '2026-12-09', desc: 'Thing', amt: 15, cat: 'wants', from: '', to: '' });
 const none = about(part('Other Wants', 15, { others: [slice('', 15)] }));
-eq('only those without a category', [none.lines, none.link?.sub], [['2% of your Wants', 'These have no category yet'], '']);
+eq('only those without a category', [none.lines, none.link?.sub], [['1% of your Wants', 'These have no category yet'], '']);
+records.exp.pop();
 const many = about(part('Other Wants', 21, { others: [1, 2, 3, 4, 5, 6].map((n) => slice(`C${n}`, n)) }));
 eq('many small ones', [many.rows.length, many.more], [5, 'and 1 more']);
 

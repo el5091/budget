@@ -1,43 +1,14 @@
-#add {
-  background: var(--dk);
-  color: var(--dkt);
-  color-scheme: dark;
-  width: min(680px, 100vw - 24px);
-}
-#add .hd {
-  flex-wrap: nowrap;
-  align-items: center;
+#add h2 {
   margin-bottom: 16px;
 }
-#add .x {
-  color: var(--dkt);
-  width: 44px;
-  min-height: 44px;
-  font-size: 26px;
-}
 #add .err {
-  color: #ff8a6b;
   margin-top: 12px;
-}
-@media (max-width: 600px) {
-  #add {
-    width: 100vw;
-    max-width: 100vw;
-    margin: auto 0 0;
-    border-radius: 18px 18px 0 0;
-    padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
-    max-height: 92dvh;
-  }
-}
-#add .mute,
-#add label {
-  color: var(--dkm);
 }
 .rrow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 14px;
+  gap: 4px 16px;
   padding: 12px 0;
   border-top: 1px solid var(--line);
   cursor: pointer;
@@ -57,17 +28,6 @@
   min-height: 36px;
   font-size: 14px;
 }
-#add input,
-#add select,
-#lock input:not([type='checkbox']) {
-  background: var(--dkf);
-  border-color: var(--dkl);
-  color: var(--dkt);
-}
-#add select option {
-  background: #1d1613;
-  color: var(--dkt);
-}
 .tabs {
   display: flex;
   flex-wrap: wrap;
@@ -76,17 +36,15 @@
 }
 .tabs button {
   padding-inline: 12px;
-  background: var(--dkf);
-  color: var(--dkt);
 }
 .tabs button[aria-selected='true'] {
-  background: var(--dkt);
-  color: #0d0d0d;
+  background: var(--ink);
+  color: var(--bg);
 }
 .frm {
   display: none;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 14px;
+  gap: 16px;
   align-items: end;
 }
 .frm.on {
@@ -112,7 +70,7 @@
   display: none;
 }
 .hint b {
-  color: var(--v);
+  color: var(--main);
 }
 .acts {
   display: flex;
@@ -120,16 +78,16 @@
   grid-column: 1/-1;
 }
 #e-qw input {
-  font-size: 18px;
+  font-size: 16px;
 }
 #e-qs {
   margin-top: -6px;
   font-size: 14px;
-  color: var(--dkm);
+  color: var(--mute);
   overflow-wrap: anywhere;
 }
 #e-qs b {
-  color: var(--dkt);
+  color: var(--ink);
 }
 #e-qs:empty {
   display: none;
@@ -162,7 +120,7 @@
 }
 .shr {
   display: block;
-  font-size: 13px;
+  font-size: 14px;
 }
 @media (max-width: 360px) {
   .ppr {

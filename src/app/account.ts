@@ -4,10 +4,11 @@ import { isNoAnswer } from '../lib/async.ts';
 import { readLocalJson, removeLocal, writeLocal } from '../lib/deviceStorage.ts';
 import { forgetAutoLock } from '../security/autoLock.ts';
 import { removeKeyRecordCopy, wipeDeviceKeys } from '../security/keyStore.ts';
-import { session } from '../state/session.ts';
+import { session, userId } from '../state/session.ts';
 import type { User } from '../sync/remote.ts';
 import { deleteLocalCopy } from '../sync/syncStore.ts';
 import { removeDeviceUnlock } from './deviceUnlock.ts';
+import { forgetLookCopy } from './look.ts';
 import { openWith } from './vault.ts';
 
 export const LAST_USER = 'bt-last-user';
@@ -122,6 +123,7 @@ async function wipeDevice() {
   removeDeviceUnlock();
   forgetEmailChange();
   forgetAutoLock();
+  forgetLookCopy(userId());
   removeLocal(WAS_SIGNED_OUT);
   await session.store?.wipe();
 }
@@ -170,6 +172,7 @@ export async function finishDeleting() {
 export async function endSession(user: User) {
   session.user = user;
   writeLocal(WAS_SIGNED_OUT, 1);
+  forgetLookCopy(user.uid);
   await wipeDeviceKeys();
 }
 

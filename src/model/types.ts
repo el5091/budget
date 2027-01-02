@@ -23,6 +23,8 @@ export interface Account extends Saved {
   open: number;
   /** What kind of investment account it is, if a special one. */
   plan?: AccountPlan;
+  /** One emoji, shown in front of its name. */
+  icon?: string;
   /** Money in it that no savings goal may count. */
   keep?: number;
 }
@@ -102,9 +104,19 @@ export interface RepeatingPaycheck extends RepeatingBase {
   /** Paid on the business day before a weekend or bank holiday. */
   adj?: boolean;
 }
+/** Someone who shares an expense. */
+export interface Person {
+  who: string;
+  /** What they pay; 0 for an equal part. */
+  amount: number;
+}
 export interface RepeatingExpense extends RepeatingBase {
   kind: 'exp';
   t: ExpenseTemplate;
+  /** With budgets by payday: part of it counts in each budget that leads up to it, not all in the one it is paid in. */
+  spread?: boolean;
+  /** Who pays a part of it each time. Logging it makes their IOUs. */
+  share?: Person[];
 }
 export type Repeating = RepeatingPaycheck | RepeatingExpense;
 
@@ -215,7 +227,6 @@ export interface Goal extends Saved {
 export interface SetupProgress {
   done?: IsoDate;
   backup?: IsoDate;
-  tour?: IsoDate;
   hide?: boolean;
 }
 
@@ -266,12 +277,43 @@ export interface Subcategory {
   only?: 'needs' | 'wants';
   /** The account it is usually paid from. */
   from?: string;
+  /** One emoji, shown in front of its name. */
+  icon?: string;
 }
 /** What a budget covers: a calendar month, or payday to payday. */
 export interface PeriodSettings extends Saved {
   by: 'month' | 'pay';
   /** The repeating paycheck that starts each one, or "any" for every paycheck logged. Without it, the main one. */
   rule?: string;
+  /** How often pay comes, for paychecks that are logged one by one. */
+  every?: Frequency;
+}
+
+/** How the app looks. What is missing is standard; a name this version does not know is kept and not used. */
+export interface LookSettings extends Saved {
+  theme?: string;
+  /** The tab the app opens on. */
+  start?: string;
+  /** Names from palette.ts, or a color of your own like #1a2b3c. */
+  main?: string;
+  colors?: Record<string, string>;
+}
+
+/** One card on Overview. */
+export interface DashCard {
+  /** What kind it is; see dashboard.ts. */
+  c: string;
+  /** What it is about: the id of a goal, account or list, a category, or the name of a number. */
+  of?: string;
+  /** Its width in sixths. */
+  w?: number;
+  off?: boolean;
+  /** The lines it shows, when not all of them. */
+  show?: string[];
+}
+/** Overview's cards, once changed. */
+export interface DashSettings extends Saved {
+  cards: DashCard[];
 }
 
 /** Your categories, once changed from the ones everyone starts with. */
@@ -288,11 +330,13 @@ export interface Records {
   pay: Paycheck[];
   exp: Expense[];
   owed: Iou[];
-  /** Settings, told apart by id: targets, setup progress, check-in, budget period, sort words, categories, saved plans. */
+  /** Settings, told apart by id: targets, setup progress, check-in, budget period, look, dashboard, sort words, categories, saved plans. */
   cfg: (
     | Saved
     | CheckIn
     | PeriodSettings
+    | LookSettings
+    | DashSettings
     | YearReviewSeen
     | InvestSettings
     | Watchlist

@@ -3,7 +3,7 @@ import { calculate } from '../lib/arithmetic.ts';
 import { shortDate } from '../lib/dates.ts';
 import { $, $$, closest, esc, optionHtml, setHtml } from '../lib/dom.ts';
 import { money } from '../lib/format.ts';
-import { numberAttributes } from '../lib/numberBox.ts';
+import { numberAttributes, withCents } from '../lib/numberBox.ts';
 import { newId, roundCents } from '../lib/numbers.ts';
 import type { MonthStats } from '../model/balances.ts';
 import { isPlanned, nameOfPay } from '../model/moneyIn.ts';
@@ -37,7 +37,7 @@ const savedOptions = () =>
 
 /** Fills a plan list, keeping what was picked. Hides it when there is nothing saved to pick. */
 export function fillPlanSelect(select: HTMLSelectElement, chosen = select.value) {
-  setHtml(select, optionHtml(USUAL, 'Usual plan') + savedOptions());
+  setHtml(select, optionHtml(USUAL, 'How you split your pay') + savedOptions());
   select.value = savedPlans().some((s) => s.id === chosen) ? chosen : USUAL;
   select.closest('label')!.hidden = !savedPlans().length;
 }
@@ -56,7 +56,7 @@ function cardHtml(paycheck: Paycheck) {
   const boxes = BUCKETS.map(({ key, name, color }) => boxHtml(key, name, color)).join('');
   return `<div class="pp" data-pp="${esc(paycheck.id)}">
     <div class="pph"><p><b>${esc(nameOfPay(paycheck))}</b><small>${shortDate(paycheck.date)}</small></p><span class="num">${money(paycheck.net)}</span></div>
-    <label class="ppl">Plan<select data-pps>${optionHtml(USUAL, 'Usual plan')}${savedOptions()}${optionHtml(OWN, 'Its own amounts')}</select></label>
+    <label class="ppl">Plan<select data-pps>${optionHtml(USUAL, 'How you split your pay')}${savedOptions()}${optionHtml(OWN, 'Its own amounts')}</select></label>
     <div class="ppb">${boxes}</div>
     <div class="ppf"><span data-ppn></span><button type="button" class="sg" data-ppk>Save as a plan</button></div>
     <form class="ppk" hidden autocomplete="off"><label>Name this plan<input maxlength="40" placeholder="Rent check"></label><button class="pri">Save plan</button></form>
@@ -67,7 +67,7 @@ function fillCard(card: HTMLElement, paycheck: Paycheck, plan: Plan) {
   const { net } = paycheck;
   for (const input of card.querySelectorAll<HTMLInputElement>('[data-ppb]')) {
     if (input !== document.activeElement) {
-      input.value = String(plan[input.dataset.ppb as Bucket]);
+      input.value = withCents(String(plan[input.dataset.ppb as Bucket]));
     }
   }
   const saved = matchingPlan(paycheck.plan, net, savedPlans());

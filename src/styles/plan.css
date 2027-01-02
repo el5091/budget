@@ -1,37 +1,8 @@
-.bk {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 32px;
-  align-items: center;
-}
-@media (min-width: 820px) {
-  .bk {
-    grid-template-columns: 260px minmax(0, 1fr);
-  }
-}
-#donut {
-  width: 100%;
-  max-width: 260px;
-  margin: 0 auto;
-  display: block;
-}
-.d-v {
-  font:
-    800 30px 'Sofia Sans Condensed',
-    sans-serif;
-  fill: var(--ink);
-}
-.d-l {
-  font:
-    500 13px 'Instrument Sans',
-    sans-serif;
-  fill: var(--mute);
-}
 .brow {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 6px 14px;
-  padding-block: 14px;
+  gap: 6px 16px;
+  padding-block: 16px;
   border-top: 1px solid var(--line);
 }
 .brow .t {
@@ -41,12 +12,12 @@
   flex-wrap: wrap;
 }
 .brow .t .num {
-  font-size: 26px;
+  font-size: 28px;
 }
 .trk {
   grid-column: 1/-1;
   position: relative;
-  height: 14px;
+  height: 8px;
   background: var(--soft);
   border-radius: 4px;
 }
@@ -69,33 +40,14 @@
   align-items: center;
   gap: 6px;
 }
-.seg {
-  display: flex;
-  background: var(--soft);
-  border-radius: 10px;
-  padding: 3px;
-}
-.seg button {
-  min-height: 34px;
-  width: 34px;
-  padding: 0;
-  background: none;
-  border-radius: 8px;
-  color: var(--mute);
-}
-.seg button[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--bg);
-}
 #plans {
   border-top: 1px solid var(--line);
 }
 #plans .hd {
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 #plans h3 {
-  font-size: 18px;
-  margin: 34px 0 12px;
+  margin: 40px 0 12px;
 }
 #usual {
   display: grid;
@@ -109,7 +61,7 @@
   justify-content: space-between;
   gap: 6px;
   background: var(--soft);
-  border-radius: 14px;
+  border-radius: 10px;
   padding: 12px 10px;
 }
 .us .stp input {
@@ -133,16 +85,14 @@
 }
 .pp {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   align-content: start;
   background: var(--soft);
   border-radius: 16px;
-  padding: 16px;
+  padding: 20px;
 }
 .pp input,
 .pp select {
-  color: var(--ink);
-  background-color: var(--bg);
   width: 100%;
 }
 .pph {
@@ -158,11 +108,11 @@
 .pph small,
 .svp small {
   display: block;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--mute);
 }
 .pph .num {
-  font-size: 26px;
+  font-size: 28px;
 }
 .ppb {
   display: grid;
@@ -177,7 +127,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 4px 14px;
+  gap: 4px 16px;
   min-height: 44px;
   font-size: 14px;
 }
@@ -209,4 +159,33 @@
   .ppb {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+#sa {
+  margin-top: 36px;
+}
+#sa-l {
+  margin-top: 8px;
+}
+.sas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.sas p {
+  overflow-wrap: anywhere;
+}
+.sas small {
+  display: block;
+  color: var(--mute);
+  font-size: 14px;
+}
+.sas button {
+  flex: none;
+}
+.sas button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
 }

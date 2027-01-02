@@ -313,12 +313,12 @@ function bucketControls(expense: Expense, index: number) {
   const into = !isRefund(expense) && (bucketInfo(expense.cat)?.accountType || expense.cat === 'xfer');
   const others = records.acct.filter((a) => a.id !== expense.from);
   const destination = into
-    ? `<select id="im-t${index}" data-im="to" aria-label="Moves into"><option value="">To: not tracked</option>${accountOptions(others, expense.to)}</select>`
+    ? `<select id="im-t${index}" data-im="to" aria-label="Goes into"><option value="">To: not tracked</option>${accountOptions(others, expense.to)}</select>`
     : '';
   const sub = isSplitBucket(expense.cat)
     ? `<select id="im-s${index}" data-im="sub" aria-label="Category">${subcategoryOptions(expense.cat, expense.sub)}</select>`
     : '';
-  return `<select id="im-c${index}" data-im="cat" aria-label="Bucket">${categoryOptions(expense.cat, isRefund(expense) ? REFUNDABLE : CATEGORIES)}</select>${sub}${destination}`;
+  return `<select id="im-c${index}" data-im="cat" aria-label="Kind">${categoryOptions(expense.cat, isRefund(expense) ? REFUNDABLE : CATEGORIES)}</select>${sub}${destination}`;
 }
 function draw() {
   $('#im-r').hidden = !file;

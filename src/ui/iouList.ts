@@ -20,7 +20,7 @@ function ageText(iou: Iou) {
 function rowHtml(iou: Iou, accounts: string) {
   const ref = refTo('owed', iou);
   const deposit = accounts
-    ? `<select id="${esc(depositSelectId(iou))}" aria-label="Deposit into">${accounts}</select>`
+    ? `<select id="${esc(depositSelectId(iou))}" aria-label="Goes into">${accounts}</select>`
     : '';
   const action = iou.paid
     ? `Repaid ${shortDate(iou.paidDate)}${iou.to ? ` → ${esc(accountName(iou.to))}` : ''}`

@@ -41,11 +41,9 @@ function reset() {
   $('#rk-2').hidden = true;
   $('#rk-go').textContent = 'Continue';
 }
-/** What happens once the dialog closes, when it opened as the last step of the setup. */
-let next: (() => void) | null = null;
-export function offerRecovery(then: () => void) {
+/** The same window, as the last step of the setup. */
+export function offerRecovery() {
   openRecovery();
-  next = then;
   $('#rk-t').textContent =
     `One last thing. Nobody can reset your passphrase for you. ${$('#rk-t').textContent}`;
   $('#rk-x').textContent = 'Not now';
@@ -124,16 +122,8 @@ export function initRecovery() {
   $('#rk-sv').addEventListener('click', save);
   $('#rk-cp').addEventListener('click', copy);
   $('#rk-x').addEventListener('click', () => $dialog('#rk').close());
-  $dialog('#rk').addEventListener('close', () => {
-    reset();
-    const then = next;
-    next = null;
-    then?.();
-  });
-  onLockScreen(() => {
-    next = null;
-    reset();
-  });
+  $dialog('#rk').addEventListener('close', reset);
+  onLockScreen(reset);
   confirmTwice($button('#rk-off'), { ask: () => 'Tap again to remove' }, () => {
     removeRecoveryKey();
     drawRecovery();

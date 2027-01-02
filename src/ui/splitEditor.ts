@@ -38,7 +38,7 @@ export class SplitEditor {
     // an entry may point at an account that is not offered for new ones
     const other = accounts.some((a) => a.id === selectedId) ? undefined : findAccount(selectedId);
     const offered = other ? [...accounts, other] : accounts;
-    return `<div class="spl full" id="${key}-spl"><p class="spt">Deposit to</p><div class="spp" id="${key}-parts"></div><div class="spr spm"><select id="${key}-to" data-sp="main"><option value="">Not tracked</option>${accountOptions(offered, selectedId)}</select><p id="${key}-snote"></p><button type="button" class="x" data-spx aria-label="Remove this account">×</button></div><button type="button" class="sg" id="${key}-sadd" data-spa></button></div>`;
+    return `<div class="spl full" id="${key}-spl"><p class="spt">Goes into</p><div class="spp" id="${key}-parts"></div><div class="spr spm"><select id="${key}-to" data-sp="main"><option value="">Not tracked</option>${accountOptions(offered, selectedId)}</select><p id="${key}-snote"></p><button type="button" class="x" data-spx aria-label="Remove this account">×</button></div><button type="button" class="sg" id="${key}-sadd" data-spa></button></div>`;
   }
   private get used() {
     return this.rows.filter((r) => r.to || toNumber(r.value) > 0);
@@ -107,7 +107,7 @@ export class SplitEditor {
     find(`#${this.key}-parts`)!.innerHTML = this.rows
       .map((row, i) => this.rowHtml(row, i, accounts))
       .join('');
-    this.main.setAttribute('aria-label', isSplit ? 'The rest goes to' : 'Deposit to');
+    this.main.setAttribute('aria-label', isSplit ? 'The rest goes to' : 'Goes into');
     const add = find(`#${this.key}-sadd`)!;
     add.textContent = isSplit ? 'Add another account' : 'Split across accounts';
     add.hidden = accounts.length < 2 || !this.freeAccounts.length;

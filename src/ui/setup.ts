@@ -22,7 +22,6 @@ import { SplitEditor } from './splitEditor.ts';
 import { stepper } from './stepper.ts';
 import { toast } from './toast.ts';
 import { offerRecovery } from './recovery.ts';
-import { startTour } from './tour.ts';
 
 interface DraftAccount {
   id: string;
@@ -184,7 +183,7 @@ const targetTotal = (d: Draft) => sumBy(BUCKETS, (b) => d.targets[b.key]);
 const targetsStep: Step = {
   name: 'targets',
   title: 'How do you want to split it?',
-  intro: () => 'Pick a share of your take-home for each bucket. You can change these any time in Plan.',
+  intro: () => 'Pick a share of your take-home for each. You can change these any time in Plan.',
   html: (d) =>
     `${BUCKETS.map(({ key, name, color }) => {
       const attributes = `id="su-t-${key}" max="100" aria-label="${name}, percent of take-home" value="${d.targets[key]}"`;
@@ -350,16 +349,9 @@ async function finish() {
   goTo('overview');
   if (done.accounts) {
     toast('Your budget is ready');
-    const tour = () => {
-      if (session.key && !setupProgress().tour) {
-        startTour();
-      }
-    };
     setTimeout(() => {
       if (session.key && !recoveryKeyDate()) {
-        offerRecovery(tour);
-      } else {
-        tour();
+        offerRecovery();
       }
     }, 500);
   }

@@ -35,7 +35,7 @@ export function drawTrends() {
         ? `Net worth unchanged since ${monthName(first.month)}`
         : `Net worth ${change > 0 ? 'up' : 'down'} ${moneyWhole(Math.abs(change))} since ${monthName(first.month)}`;
   $('#tr-sub').textContent = averages(months);
-  drawNetWorth(months, last);
+  drawNetWorth(NET_WORTH, months, last);
   drawSpending(months);
 }
 
@@ -53,7 +53,7 @@ function averages(months: TrendPoint[]) {
 const labelFor = (months: TrendPoint[], i: number) =>
   months.length > 8 && i % 2 && i !== months.length - 1 ? '' : monthName(months[i]!.month);
 
-function drawNetWorth(months: TrendPoint[], last: TrendPoint) {
+export function drawNetWorth(selector: string, months: TrendPoint[], last: TrendPoint) {
   const values = months.map((m) => m.netWorth);
   const low = Math.min(...values);
   const high = Math.max(...values);
@@ -63,7 +63,7 @@ function drawNetWorth(months: TrendPoint[], last: TrendPoint) {
     value: m.netWorth,
     label: labelFor(months, i),
   }));
-  drawLineChart(NET_WORTH, points, {
+  drawLineChart(selector, points, {
     ...SIZE,
     scale: chartScale(low - margin, high + margin),
     lastValue: moneyWhole(last.netWorth),

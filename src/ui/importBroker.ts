@@ -8,6 +8,7 @@ import { groupBy, newId, sumBy } from '../lib/numbers.ts';
 import { assetAccounts, balanceOf, findAccount } from '../model/balances.ts';
 import { readBrokerFile } from '../model/brokerFile.ts';
 import type { BrokerFile, FileTrade } from '../model/brokerFile.ts';
+import { withoutAddedByHand } from '../model/dividends.ts';
 import { listedSymbols, ownedHoldings, quoteFor, sharesValue } from '../model/holdings.ts';
 import { changeBetween, fitPosition, positionFrom, positionOf } from '../model/positions.ts';
 import type { Change, Position } from '../model/positions.ts';
@@ -69,7 +70,10 @@ function buildRows() {
   } else {
     const known = records.trade.filter((t) => t.acct === acct);
     const keys = new Set(known.map((t) => t.key));
-    fresh = file.trades.filter((t) => !keys.has(t.key));
+    fresh = withoutAddedByHand(
+      file.trades.filter((t) => !keys.has(t.key)),
+      acct,
+    );
     const all = [...known, ...fresh].sort((a, b) => a.d.localeCompare(b.d));
     const inFile = new Set(file.trades.map((t) => t.sym));
     for (const [sym, lines] of groupBy(all, (t) => t.sym)) {

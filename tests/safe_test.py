@@ -54,9 +54,10 @@ def steps(t):
     page.click('#sf-x')
     bill('Phone', '60', '2026-12-15')
     bill('Rent', '900', '2027-01-01')
-    check('the plan is lower', [text('#sts-a'), text('#sts-n')], ['$1,140', 'until payday, Dec 18, about $142 a day'])
+    # three paychecks land in December (the one for Jan 1 comes on Dec 31): 3600 - 60 = 3540, and 8 of 22 days of it
+    check('the plan is lower', [text('#sts-a'), text('#sts-n')], ['$1,287', 'until payday, Dec 18, about $160 a day'])
     page.click('#sts')
-    check('worked out', dialog(), 'Checking and cash$3,500.75 | Bills before payday−$60.00 | Owed on credit cards−$300.00 | Left in your accounts$3,140.75 | Needs and Wants this month$1,200.00 | Spent so far$0.00 | Bills still to come−$60.00 | Left in your plan$1,140.00')
+    check('worked out', dialog(), 'Checking and cash$3,500.75 | Bills before payday−$60.00 | Owed on credit cards−$300.00 | Left in your accounts$3,140.75 | Needs and Wants this month, with pay still to come$3,600.00 | Spent so far$0.00 | Bills still to come−$60.00 | Kept for after payday (14 of 22 days)−$2,252.73 | Left in your plan$1,287.27')
     check('the lower one stands out', [t.texts('#sf-l dl.low .tot dt'), text('#sf-h'), page.is_visible('#sf-add')], [['Left in your plan'], '', False])
     check('savings nowhere', '9,000' in text('#sf'), False)
     t.fits('#sf,#sf dl,#sf dt,#sf dd,#sf p', 'why')

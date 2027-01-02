@@ -1,23 +1,21 @@
-#accounts {
-  background: var(--soft);
-}
 .alloc {
   display: flex;
   height: 34px;
-  border-radius: 8px;
+  border-radius: 4px;
   overflow: hidden;
   margin-bottom: 10px;
-  background: var(--line);
+  background: var(--soft);
+}
+.alloc:empty {
+  display: none;
 }
 .alloc div {
   height: 100%;
-}
-.alloc div {
-  box-shadow: inset -2px 0 var(--soft);
+  box-shadow: inset -2px 0 var(--bg);
 }
 .alloc.debt {
   height: 14px;
-  border-radius: 5px;
+  border-radius: 4px;
   margin-bottom: 24px;
   background: none;
 }
@@ -25,8 +23,8 @@
   display: none;
 }
 .alloc.debt div {
-  background: repeating-linear-gradient(135deg, var(--v) 0 5px, transparent 5px 9px);
-  border: 1.5px solid var(--v);
+  background: repeating-linear-gradient(135deg, var(--debt) 0 5px, transparent 5px 9px);
+  border: 1.5px solid var(--debt);
   box-shadow: none;
 }
 .bcap {
@@ -43,18 +41,18 @@
 .alab {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 18px;
+  gap: 6px 20px;
   margin-bottom: 24px;
 }
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 14px;
+  gap: 16px;
 }
 .card {
-  background: var(--bg);
-  border-radius: 14px;
-  padding: 18px;
+  background: var(--soft);
+  border-radius: 16px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -73,13 +71,12 @@
   display: block;
   text-align: right;
   font-weight: 600;
+}
+.cm b:not(.up) {
   color: var(--ink);
 }
-.cm .up {
-  color: var(--ok);
-}
 .card .num {
-  font-size: 34px;
+  font-size: 28px;
 }
 .card .row {
   display: flex;
@@ -88,90 +85,10 @@
   gap: 8px;
 }
 .card button {
+  background: var(--bg);
   min-height: 36px;
   padding: 0 12px;
   font-size: 14px;
-}
-dialog {
-  border: 0;
-  border-radius: 16px;
-  padding: 24px;
-  background: var(--bg);
-  color: var(--ink);
-  width: min(420px, 92vw);
-}
-dialog::backdrop {
-  background: #0008;
-}
-dialog .dg {
-  display: grid;
-  gap: 14px;
-}
-dialog h2 {
-  font-size: 30px;
-}
-dialog .row {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.dang {
-  margin-left: auto;
-  color: var(--v);
-}
-.edf {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.edf .ck {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 15px;
-  color: var(--ink);
-  grid-column: 1/-1;
-}
-.edf .ck input {
-  width: 22px;
-  min-height: 22px;
-  accent-color: var(--v);
-}
-.edf .full {
-  grid-column: 1/-1;
-}
-@media (max-width: 400px) {
-  .edf label:has(input[type='date']) {
-    grid-column: 1/-1;
-  }
-}
-dialog textarea {
-  width: 100%;
-  min-height: 90px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px;
-  font:
-    13px/1.4 ui-monospace,
-    monospace;
-  background: var(--soft);
-  color: var(--ink);
-}
-#rm-m {
-  font: inherit;
-  font-size: 16px;
-}
-dialog .err {
-  color: var(--v);
-  font-size: 14px;
-}
-dialog .err:empty {
-  display: none;
-}
-dialog hr {
-  border: 0;
-  border-top: 1px solid var(--line);
-  margin: 4px 0;
 }
 tr[data-ed] {
   cursor: pointer;

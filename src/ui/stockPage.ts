@@ -9,7 +9,8 @@ import { findAccount } from '../model/balances.ts';
 import { holdingValue, ownedHoldings, previousPrice, quoteFor } from '../model/holdings.ts';
 import { longTermFrom, lotsOf, setLotDay, undatedShares } from '../model/lots.ts';
 import type { PricePoint } from '../model/priceHistory.ts';
-import { BIG_MOVE, dividends, stockFacts } from '../model/stockFacts.ts';
+import { dividendTotal } from '../model/dividends.ts';
+import { BIG_MOVE, stockFacts } from '../model/stockFacts.ts';
 import type { Holding, IsoDate, StockFacts } from '../model/types.ts';
 import { listIdOf, watchlists } from '../model/watchlists.ts';
 import { clock } from '../state/clock.ts';
@@ -17,6 +18,7 @@ import { records, saveRecord } from '../state/records.ts';
 import { chartRange, openStock } from '../state/screen.ts';
 import { session } from '../state/session.ts';
 import { openForStock } from './addStock.ts';
+import { dividendsHtml } from './dividends.ts';
 import { onLockScreen } from './lockScreen.ts';
 import { newsHtml } from './news.ts';
 import { dayChange, factsHtml } from './stockBits.ts';
@@ -159,15 +161,14 @@ function positionHtml(h: Holding) {
 }
 function ownHtml(symbol: string, held: Holding[]) {
   if (!held.length) {
-    return '<p class="mute">You do not own any of it here.</p>';
+    const none = '<p class="mute">You do not own any of it here.</p>';
+    return dividendTotal(symbol) > 0 ? none + dividendsHtml(symbol) : none;
   }
-  const received = dividends(symbol);
-  const parts = received > 0 ? `<p>Dividends so far: <b>${money(received)}</b></p>` : '';
   return groupBy(held, (h) => h.acct ?? '')
     .flatMap(([, list]) => list)
     .map(positionHtml)
     .join('')
-    .concat(parts);
+    .concat(isCrypto(symbol) ? '' : dividendsHtml(symbol));
 }
 
 function keyFactsHtml(symbol: string, facts: StockFacts) {

@@ -14,6 +14,9 @@ export const numberBox = (
 ) =>
   `<input id="${id}" ${numberAttributes(digits)} placeholder="${esc(placeholder)}" value="${esc(value)}" ${more}>`;
 
+/** 522.6 dollars is written 522.60; whole dollars stay short. */
+export const withCents = (value: string) => (/^-?\d+\.\d$/.test(value) ? `${value}0` : value);
+
 export const roundedAnswer = (box: HTMLInputElement) => {
   const answer = calculate(box.value);
   return answer === null ? null : Number(answer.toFixed(Number(box.dataset.num)));

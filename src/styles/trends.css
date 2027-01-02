@@ -1,7 +1,7 @@
 .tg {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 28px;
+  gap: 24px;
 }
 @media (min-width: 900px) {
   .tg {
@@ -12,7 +12,6 @@
   margin: 0;
 }
 .tg figcaption {
-  font-weight: 600;
   margin-bottom: 8px;
 }
 .tg svg {
@@ -20,9 +19,10 @@
   display: block;
 }
 .tg figcaption span {
-  font-weight: 400;
+  font:
+    14px/1.5 'Instrument Sans',
+    sans-serif;
   color: var(--mute);
-  font-size: 14px;
 }
 .ax {
   font:
@@ -39,22 +39,6 @@
   stroke: var(--bg);
   stroke-width: 4px;
 }
-.rng {
-  display: flex;
-  background: var(--soft);
-  border-radius: 10px;
-  padding: 3px;
-}
-.rng button {
-  min-height: 38px;
-  background: none;
-  font-size: 14px;
-  color: var(--mute);
-}
-.rng button[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--bg);
-}
 #tr-sub {
-  margin: -10px 0 22px;
+  margin: -10px 0 24px;
 }

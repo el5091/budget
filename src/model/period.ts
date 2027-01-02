@@ -1,11 +1,11 @@
 /* What one budget covers: a calendar month, or the days from one payday to the next. Only how entries are grouped
    depends on it, so switching changes nothing that is saved. */
-import { addDays, daysBetween, monthEnd, monthOf } from '../lib/dates.ts';
+import { addDays, daysBetween, dayOf, monthEnd, monthOf } from '../lib/dates.ts';
 import { clock } from '../state/clock.ts';
 import { records } from '../state/records.ts';
 import { isExtra, nameOfPay } from './moneyIn.ts';
-import { FREQUENCIES, entryIdFor, paydayFor, scheduledBetween } from './schedule.ts';
-import type { IsoDate, IsoMonth, Paycheck, PeriodSettings, RepeatingPaycheck } from './types.ts';
+import { FREQUENCIES, entryIdFor, nextDateAfter, paydayFor, scheduledBetween } from './schedule.ts';
+import type { Frequency, IsoDate, IsoMonth, Paycheck, PeriodSettings, RepeatingPaycheck } from './types.ts';
 
 export interface Period {
   from: IsoDate;
@@ -27,6 +27,7 @@ const SAME_PAYDAY_DAYS = 3;
 const MONTH_DAYS = 365.25 / 12;
 const [SHORTEST, LONGEST] = [7, 62];
 const RECENT = 6;
+const DAYS_BETWEEN: Record<Frequency, number> = { weekly: 7, biweekly: 14, semi: 15, monthly: 30 };
 
 export const savedPeriod = () => records.cfg.find((c) => c.id === PERIOD_ID) as PeriodSettings | undefined;
 
@@ -109,7 +110,8 @@ function loggedPaydays() {
     }
   }
   const gaps = days.slice(1).map((day, i) => daysBetween(days[i]!, day));
-  const length = Math.round(median(gaps.slice(-RECENT)) ?? MONTH_DAYS);
+  const { every } = savedPeriod() ?? {};
+  const length = every ? DAYS_BETWEEN[every] : Math.round(median(gaps.slice(-RECENT)) ?? MONTH_DAYS);
   return { days, length: Math.min(LONGEST, Math.max(SHORTEST, length)) };
 }
 function loggedPeriod(date: IsoDate): Period {
@@ -124,13 +126,22 @@ function loggedPeriod(date: IsoDate): Period {
     return { from: days.findLast((day) => day <= date)!, to: addDays(next, -1) };
   }
   // it lasts until another paycheck is logged, so never ends before today
-  const end = [addDays(last, length - 1), clock.today].sort()[1]!;
+  const { every } = savedPeriod() ?? {};
+  const expected =
+    every === 'monthly'
+      ? addDays(nextDateAfter({ freq: every, start: last, day: dayOf(last) }, last)!, -1)
+      : addDays(last, length - 1);
+  const end = [expected, clock.today].sort()[1]!;
   if (date <= end) {
-    return { from: last, to: end, isOpen: true };
+    return { from: last, to: end, ...(every && end === expected ? {} : { isOpen: true }) };
   }
   const from = addDays(end, 1 + Math.floor((daysBetween(end, date) - 1) / length) * length);
   return { from, to: addDays(from, length - 1) };
 }
+
+/** Whether anything says when the next paycheck comes. One logged check alone does not. */
+export const isNextKnown = () =>
+  !isByPay() || !!followedRule() || !!savedPeriod()?.every || loggedPaydays().days.length > 1;
 
 /** The budget a day belongs to. Every day is in exactly one. */
 export function periodOf(date: IsoDate): Period {

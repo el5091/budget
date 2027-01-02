@@ -14,10 +14,10 @@ export const ACCOUNT_TYPES: AccountTypeInfo[] = [
   { key: 'checking', name: 'Checking', color: 'var(--ink)' },
   { key: 'savings', name: 'Savings', color: 'var(--savings)' },
   { key: 'invest', name: 'Investment', color: 'var(--invest)' },
-  { key: 'cash', name: 'Cash', color: 'var(--vt)' },
+  { key: 'cash', name: 'Cash', color: 'var(--cash)' },
   { key: 'other', name: 'Other', color: 'var(--mute)' },
-  { key: 'credit', name: 'Credit card', color: 'var(--v)', owed: true },
-  { key: 'loan', name: 'Loan', color: 'var(--v)', owed: true },
+  { key: 'credit', name: 'Credit card', color: 'var(--debt)', owed: true },
+  { key: 'loan', name: 'Loan', color: 'var(--debt)', owed: true },
 ];
 const OTHER = ACCOUNT_TYPES.find((t) => t.key === 'other')!;
 
@@ -57,5 +57,5 @@ export const accountTypeOptions = (selected?: string) =>
 
 export const accountSwatch = (key: string) =>
   isOwedType(key)
-    ? '<i style="background:none;box-shadow:inset 0 0 0 2px var(--v)"></i>'
+    ? '<i style="background:none;box-shadow:inset 0 0 0 2px var(--debt)"></i>'
     : `<i style="background:${accountType(key).color}"></i>`;

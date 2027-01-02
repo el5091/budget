@@ -1,7 +1,7 @@
 /* The category list next to a bucket: in the add form, the edit window and the bank import. */
 import { optionHtml, setHtml } from '../lib/dom.ts';
 import { categoryInfo } from '../model/buckets.ts';
-import { SPLIT_BUCKETS, isSplitBucket, subcategories } from '../model/subcategories.ts';
+import { SPLIT_BUCKETS, categoryIcon, isSplitBucket, subcategories } from '../model/subcategories.ts';
 
 /** Every category, also those tied to the other bucket: choosing one moves the expense there.
    `current` stays listed even after it was removed from your categories. */
@@ -12,7 +12,7 @@ export function subcategoryOptions(bucket: string, current = '') {
   }
   return (
     optionHtml('', 'No category') +
-    names.map((name) => optionHtml(name, name, name === current)).join('') +
+    names.map((name) => optionHtml(name, name, name === current, categoryIcon(name))).join('') +
     (isSplitBucket(bucket) ? '<option data-new>+ New category</option>' : '')
   );
 }
@@ -25,5 +25,5 @@ export function fillSubcategorySelect(select: HTMLSelectElement, bucket: string,
 }
 /** Whether a category always counts in one bucket. */
 export const tieOptions = (only = '') =>
-  optionHtml('', 'Either bucket') +
+  optionHtml('', 'Either kind') +
   SPLIT_BUCKETS.map((b) => optionHtml(b, `Always ${categoryInfo(b).name}`, b === only)).join('');

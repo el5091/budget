@@ -3,14 +3,15 @@ import { moneyWhole } from '../lib/format.ts';
 import { groupBy, sumBy } from '../lib/numbers.ts';
 import { records } from '../state/records.ts';
 import { ownShare } from './sharedCosts.ts';
-import { periodWord, viewedPeriod } from './period.ts';
+import { periodWord, viewedPeriod, within } from './period.ts';
 import { viewedExpenses } from './balances.ts';
 import type { MonthStats } from './balances.ts';
 import { bucketInfo } from './buckets.ts';
 import type { FlowPart } from './flowSplit.ts';
 import { isExtra, nameOfPay } from './moneyIn.ts';
 import { amountPaidTo } from './paychecks.ts';
-import { breakdown, subcategoryName } from './subcategories.ts';
+import { budgetExpenses, viewedBreakdown } from './setAside.ts';
+import { subcategoryName } from './subcategories.ts';
 import type { SplitBucket } from './subcategories.ts';
 import type { Expense } from './types.ts';
 
@@ -62,9 +63,10 @@ function firstRows(rows: Row[]): Pick<Explanation, 'rows' | 'more'> {
 }
 
 function expensesOf(bucket: string, sub: string | null): Pick<Explanation, 'rows' | 'link'> {
-  const all = viewedExpenses().filter(
-    (e) => e.cat === bucket && (sub === null || subcategoryName(e) === sub),
-  );
+  const isAsked = (e: Expense) => e.cat === bucket && (sub === null || subcategoryName(e) === sub);
+  const period = viewedPeriod();
+  const all = budgetExpenses(period.from, period.to).filter((e) => isAsked(e) && within(period)(e.date));
+  const logged = viewedExpenses().filter(isAsked).length;
   const biggest = all
     .filter((e) => ownShare(e) > 0)
     .sort((a, b) => ownShare(b) - ownShare(a))
@@ -73,15 +75,16 @@ function expensesOf(bucket: string, sub: string | null): Pick<Explanation, 'rows
   const refunded = sumBy(all, (e) => Math.min(0, e.amt));
   return {
     rows: refunded ? [...biggest, { name: 'Refunded', amount: refunded }] : biggest,
-    link: { bucket, sub, label: all.length === 1 ? 'See it in Activity' : `See all ${all.length} expenses` },
+    ...(logged
+      ? { link: { bucket, sub, label: logged === 1 ? 'See it in Activity' : `See all ${logged} expenses` } }
+      : {}),
   };
 }
 
 function explainCategory({ bucket, part }: { bucket: SplitBucket; part: FlowPart }, month: MonthStats) {
   const share = shareLine(part.share, month.byBucket[bucket], bucketInfo(bucket)!.name);
   if (!part.others) {
-    const usual =
-      breakdown(records.exp, bucket, viewedPeriod()).find((s) => s.name === part.name)?.usual ?? null;
+    const usual = viewedBreakdown(bucket).find((s) => s.name === part.name)?.usual ?? null;
     const compared =
       usual === null
         ? []

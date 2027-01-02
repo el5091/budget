@@ -35,7 +35,8 @@ import { yearlyLimits } from '../model/limits.ts';
 import { lotsOf, undatedShares } from '../model/lots.ts';
 import { boughtBetween, compareWithIndex, sharesOn, valueOver } from '../model/priceHistory.ts';
 import type { PricePoint, ValuePoint } from '../model/priceHistory.ts';
-import { bigMoves, dividends, portfolioFacts, tidbitFor } from '../model/stockFacts.ts';
+import { dividendTotal } from '../model/dividends.ts';
+import { bigMoves, portfolioFacts, tidbitFor } from '../model/stockFacts.ts';
 import { STOCK_SORTS, inOrder, investSettings } from '../model/stockOrder.ts';
 import type { Holding, IsoDate, StockSort } from '../model/types.ts';
 import { MAIN_LIST, watchedIn, watchlists } from '../model/watchlists.ts';
@@ -245,7 +246,7 @@ function watchedHtml() {
             { text: 'Price', sort: 'worth' },
           ]
         : [];
-      const actions = `<button class="lnk" data-list="${esc(id)}" aria-label="Edit ${esc(name)}">Edit list</button> <button class="lnk" data-list-add="${esc(id)}" aria-label="Add a stock to ${esc(name)}">Add stock</button>`;
+      const actions = `<button class="lnk" data-list="${esc(id)}" aria-label="Edit ${esc(name)}">Edit watchlist</button> <button class="lnk" data-list-add="${esc(id)}" aria-label="Add a stock to ${esc(name)}">Add stock</button>`;
       const rows = watched.map(watchedRow).join('') || '<p class="hr mute">Nothing on this list yet.</p>';
       return groupHtml(esc(name), actions, columns, rows);
     })
@@ -471,7 +472,7 @@ function drawComparison(owned: Holding[]) {
   $('#iv-cmn').textContent = isKnown
     ? `If you had bought an S&P 500 fund (${INDEX}) with the same money on the same days, without dividends.${isPartial ? ' Only counts shares with a purchase day and price.' : ''}`
     : '';
-  const received = dividends(undefined, `${yearOf(clock.today)}-01-01`);
+  const received = dividendTotal(undefined, `${yearOf(clock.today)}-01-01`);
   $('#iv-dvw').hidden = !received;
   $('#iv-dv').textContent = received ? money(received) : '';
 }

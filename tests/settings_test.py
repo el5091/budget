@@ -1,4 +1,4 @@
-# My account: private sorting words, clearing data, the tour. Also: saving one entry must not reopen the others.
+# My account: private sorting words, clearing data. Also: saving one entry must not reopen the others.
 import json,sys,urllib.request
 from playwright.sync_api import sync_playwright
 from harness import API,WEB,serve
@@ -44,10 +44,6 @@ try:
     ck('your own pick stays',J("document.querySelector('#e-from').selectedOptions[0].textContent"),'Bills checking')
 
     ck('a suggestion follows the account used most',J("document.querySelector('#p-to').selectedOptions[0].textContent"),'Bills checking')
-
-    T('#me-tour');ck('tour opens',p.is_visible('#tour-c'),True)
-    for _ in range(5): p.click('#tour-go')
-    ck('tour ends',J("document.querySelector('#tour').open"),False)
 
     before=J("document.querySelectorAll('#xt tr').length");T('#clear');ck('clearing asks first',J("document.querySelector('#clear').textContent"),'Tap again to erase everything')
     W(4300);ck('and backs off',J("document.querySelector('#clear').textContent"),'Clear all data');ck('nothing was cleared',J("document.querySelectorAll('#xt tr').length"),before)

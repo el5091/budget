@@ -1,12 +1,8 @@
 /* Import from bank, and from a broker */
-#im,
-#bi {
-  width: min(640px, 94vw);
-}
 #im-r,
 #bi-r {
   display: grid;
-  gap: 14px;
+  gap: 16px;
 }
 #im-r[hidden],
 #bi-r[hidden],
@@ -17,22 +13,22 @@
   display: none;
 }
 #im-v {
-  padding: 12px 14px;
-  border-radius: 12px;
+  padding: 12px 16px;
+  border-radius: 10px;
   background: var(--soft);
   font-size: 14px;
 }
 #im-v.bad {
-  box-shadow: inset 0 0 0 2px var(--v);
+  box-shadow: inset 0 0 0 2px var(--bad);
 }
 #im-r .sg {
   justify-self: start;
 }
 #im h3 {
-  margin: 14px 0 4px;
-  font-size: 20px;
+  margin: 16px 0 4px;
 }
 #im h3 small {
+  font-size: 16px;
   color: var(--mute);
 }
 #im-l > p,
@@ -49,23 +45,15 @@
   padding: 10px 0;
   border-top: 1px solid var(--line);
 }
-.imr input {
-  width: 22px;
-  min-height: 22px;
-  accent-color: var(--v);
-}
 .imr label {
   display: block;
   color: var(--ink);
-  font-size: 15px;
+  font-size: 16px;
   overflow-wrap: anywhere;
 }
 .imr small {
   display: block;
   color: var(--mute);
-}
-.imr .num {
-  font-size: 18px;
 }
 .ims {
   display: grid;
@@ -78,8 +66,8 @@
   opacity: 0.55;
 }
 #im-b {
-  padding: 14px;
-  border-radius: 12px;
+  padding: 12px 16px;
+  border-radius: 10px;
   background: var(--soft);
 }
 #im-b .flt {
@@ -91,9 +79,9 @@
 }
 .imf {
   position: sticky;
-  bottom: -24px;
-  padding: 12px 0 24px;
-  margin-bottom: -24px;
+  bottom: calc(0px - var(--end));
+  padding: 12px 0 var(--end);
+  margin-bottom: calc(0px - var(--end));
   background: var(--bg);
 }
 @media (max-width: 560px) {
@@ -123,12 +111,4 @@
 #bi summary {
   cursor: pointer;
   min-height: 32px;
-}
-#bi .ck:not([hidden]) {
-  display: flex;
-  gap: 10px;
-  align-items: start;
-}
-#bi .ck input {
-  flex: none;
 }

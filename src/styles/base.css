@@ -46,11 +46,20 @@
   --mute: light-dark(#686462, #a39a95);
   --line: light-dark(#e7e3e0, #2e2521);
   --soft: light-dark(#f4f2f0, #1d1613);
-  --v: #ff4a1c;
-  --vt: light-dark(#ffb39c, #9a3a22);
+  --big: clamp(44px, 7vw, 76px);
+  /* what you type in, the same on a page, a card and a window */
+  --field: light-dark(#fff, #120d0b);
+  /* the app's own color: buttons, focus and the like. Chosen in My account (look.ts), with the text that reads on it */
+  --main: #ff4a1c;
+  --on-main: #fff;
+  /* warnings and overspending, and what you owe. These never change with the look */
+  --bad: #ff4a1c;
+  --debt: #ff4a1c;
+  --cash: light-dark(#ffb39c, #9a3a22);
   --g: light-dark(#a9a6a4, #6f6660);
   /* one color per kind of money, the same in every chart */
   --needs: light-dark(#2f6fde, #6a9df5);
+  --wants: #ff4a1c;
   --savings: light-dark(#17936a, #43c08f);
   --invest: light-dark(#8450d6, #ab8af0);
   --net: light-dark(#0b8ea3, #3dbdcc);
@@ -109,6 +118,9 @@ body {
 }
 h1,
 h2,
+h3,
+h4,
+.tg figcaption,
 .num {
   font-family: 'Sofia Sans Condensed', 'Arial Narrow', sans-serif;
   font-weight: 800;
@@ -116,8 +128,27 @@ h2,
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
+/* three sizes of heading: a page's section, a card or window (28px, where those are defined), and a part of one */
+h3,
+h4,
+.tg figcaption {
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+/* amounts: this size in a row, 28px in a card, and one big one on a page */
+.num,
+.lst .b b {
+  font-family: 'Sofia Sans Condensed', 'Arial Narrow', sans-serif;
+  font-weight: 800;
+  font-size: 20px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.up {
+  color: var(--ok);
+}
 h2 {
-  font-size: clamp(30px, 4vw, 42px);
+  font-size: clamp(28px, 3.4vw, 36px);
 }
 p {
   margin: 0;
@@ -126,10 +157,14 @@ p {
   color: var(--mute);
 }
 .neg {
-  color: var(--v);
+  color: var(--bad);
+}
+small,
+.sm {
+  font-size: 14px;
 }
 .band {
-  padding-block: clamp(26px, 4vw, 56px);
+  padding-block: clamp(24px, 4vw, 56px);
   padding-inline: max(5vw, 16px);
 }
 .wrap {
@@ -140,16 +175,22 @@ p {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 20px;
-  align-items: end;
+  align-items: center;
   justify-content: space-between;
-  margin-bottom: 22px;
+  margin-bottom: 20px;
+}
+/* what a section is about goes under its heading, and its buttons beside it */
+.hd > p.mute:not(:first-child) {
+  order: 1;
+  flex-basis: 100%;
 }
 .lst + .hd {
   margin-top: 56px;
 }
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   font-size: 16px;
   color: inherit;
@@ -167,8 +208,8 @@ button:hover {
   filter: brightness(0.96);
 }
 button.pri {
-  background: var(--v);
-  color: #fff;
+  background: var(--main);
+  color: var(--on-main);
 }
 button.x {
   min-height: 36px;
@@ -179,13 +220,19 @@ button.x {
   font-size: 20px;
 }
 input,
-select {
+select,
+textarea {
   min-height: 44px;
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 0 12px;
-  background: var(--bg);
+  background: var(--field);
+  color: var(--ink);
+}
+::placeholder {
+  color: var(--mute);
+  opacity: 0.8;
 }
 select {
   appearance: none;
@@ -199,7 +246,7 @@ select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.5-4.5' fill='none' stroke='%23918782' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
 }
 input[aria-invalid] {
-  border-color: var(--v);
+  border-color: var(--bad);
 }
 input[list]::-webkit-calendar-picker-indicator {
   display: none !important;
@@ -278,20 +325,18 @@ input[type='checkbox']:checked {
 input[type='checkbox']:checked::before {
   opacity: 1;
 }
-#add input[type='checkbox']:checked,
 #lock input[type='checkbox']:checked {
   background: var(--dkt);
   border-color: var(--dkt);
 }
-#add input[type='checkbox']::before,
 #lock input[type='checkbox']::before {
   border-color: #0d0d0d;
 }
 input:-webkit-autofill,
 input:-webkit-autofill:focus {
   -webkit-text-fill-color: var(--ink);
-  caret-color: var(--v);
-  box-shadow: inset 0 0 0 60px var(--bg);
+  caret-color: var(--main);
+  box-shadow: inset 0 0 0 60px var(--field);
 }
 #lock input:-webkit-autofill,
 #lock input:-webkit-autofill:focus {
@@ -300,14 +345,14 @@ input:-webkit-autofill:focus {
 }
 input,
 textarea {
-  caret-color: var(--v);
+  caret-color: var(--main);
 }
 textarea {
   resize: none;
 }
 ::selection {
-  background: var(--v);
-  color: #fff;
+  background: var(--main);
+  color: var(--on-main);
 }
 * {
   scrollbar-width: thin;
@@ -340,14 +385,14 @@ textarea {
   font-size: 14px;
 }
 .fil input:focus-visible ~ .fb {
-  outline: 3px solid var(--v);
+  outline: 3px solid var(--main);
   outline-offset: 2px;
 }
 .ask {
-  border: 2px solid var(--v);
+  border: 2px solid var(--main);
   border-radius: 16px;
   padding: 20px;
-  margin-bottom: 28px;
+  margin-bottom: 24px;
 }
 .ask h2 {
   font-size: 28px;
@@ -369,9 +414,9 @@ textarea {
   margin-top: 12px;
 }
 .ask .fnd {
-  margin-top: 14px;
-  padding: 12px 14px;
-  border-radius: 12px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 10px;
   background: var(--soft);
 }
 .pdf {
@@ -409,9 +454,6 @@ textarea {
 .spt {
   color: var(--mute);
 }
-#add .spr p.neg {
-  color: var(--v);
-}
 .spp {
   display: grid;
   gap: 10px;
@@ -442,39 +484,82 @@ textarea {
 .spr .x {
   min-height: 44px;
 }
-.sgu {
-  display: flex;
-  background: var(--soft);
-  border-radius: 10px;
-  padding: 3px;
-}
-.sgu button {
-  min-height: 38px;
-  width: 34px;
+/* small extras: underlined text, as a button or a link */
+.sg,
+.lnk,
+.lk,
+.more {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
   padding: 0;
   background: none;
-  border-radius: 8px;
-  color: var(--mute);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
+.sg,
+.lnk,
+.more {
+  color: var(--ink);
+}
+.lnk {
+  min-height: 32px;
+  margin-right: 12px;
+}
+/* one of a few choices */
+.rng,
+.seg,
+.sgu {
+  display: flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--soft);
+}
+.rng button,
+.seg button,
+.sgu button {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: none;
+  color: var(--mute);
+  font-size: 14px;
+}
+.seg button,
+.sgu button {
+  width: 34px;
+  padding: 0;
+}
+.rng button[aria-pressed='true'],
+.seg button[aria-pressed='true'],
 .sgu button[aria-pressed='true'] {
   background: var(--ink);
   color: var(--bg);
 }
-#add .sgu {
-  background: var(--dkf);
+/* small ones in a row or card look 36px high, and can be tapped 44px high */
+.card button,
+.rrow button,
+#owed td button,
+.lnk,
+button.x {
+  position: relative;
 }
-#add .sgu button {
-  color: var(--dkm);
+.card button::after,
+.rrow button::after,
+#owed td button::after,
+button.x::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
 }
-#add .sgu button[aria-pressed='true'] {
-  background: var(--dkt);
-  color: #0d0d0d;
-}
-#add .spl .sg {
-  color: var(--dkt);
-}
-#add .spl p {
-  color: var(--dkm);
+.lnk::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
 }
 .hsw {
   display: flex;
@@ -508,23 +593,12 @@ textarea {
     grid-column: 1/-1;
   }
 }
-#p-rx .ck,
-#f-exp .ck,
-#f-in .ck:not([hidden]),
-#f-move .ck:not([hidden]),
-#f-hold .ck:not([hidden]) {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 15px;
-  padding: 6px 0;
-}
 #bad {
   margin-top: 20px !important;
-  padding: 14px 16px;
-  border: 2px solid var(--v);
-  border-radius: 12px;
-  font-size: 15px;
+  padding: 12px 16px;
+  border: 2px solid var(--bad);
+  border-radius: 10px;
+  font-size: 14px;
 }
 #dd {
   position: fixed;
@@ -532,7 +606,7 @@ textarea {
   margin: 0;
   padding: 6px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--bg);
   color: var(--ink);
   box-shadow: 0 10px 32px #0005;
@@ -558,7 +632,7 @@ textarea {
 #dd [data-i] > span {
   flex: 1;
   padding: 6px 0;
-  font-size: 15px;
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 #dd [data-i] > b {
@@ -592,7 +666,7 @@ textarea {
   width: 40px;
   min-height: 40px;
   padding: 0;
-  font-size: 18px;
+  font-size: 20px;
 }
 .cg {
   display: grid;
@@ -610,7 +684,7 @@ textarea {
   min-height: 38px;
   padding: 0;
   background: none;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
@@ -618,7 +692,7 @@ textarea {
   color: var(--mute);
 }
 .cg .now {
-  box-shadow: inset 0 0 0 2px var(--v);
+  box-shadow: inset 0 0 0 2px var(--main);
 }
 .cg .at,
 .cg button:hover {
@@ -641,36 +715,14 @@ textarea {
 .cf button {
   width: 100%;
 }
-#dd.dk {
-  background: #1d1613;
-  color: var(--dkt);
-  border-color: var(--dkl);
-}
-#dd.dk [data-i].at,
-#dd.dk .ch button,
-#dd.dk .cf button,
-#dd.dk .cg .at,
-#dd.dk .cg button:hover {
-  background: var(--dkl);
-  color: var(--dkt);
-}
-#dd.dk .cg span,
-#dd.dk .cg .out,
-#dd.dk .ph {
-  color: var(--dkm);
-}
-#dd.dk .cg [aria-pressed='true'] {
-  background: var(--dkt) !important;
-  color: #0d0d0d;
-}
 #dd.sheet {
   inset: auto 0 0 0;
   width: 100%;
   max-width: none;
   max-height: 75dvh;
   border-width: 1px 0 0;
-  border-radius: 18px 18px 0 0;
-  padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+  border-radius: 16px 16px 0 0;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
   animation: up 0.18s ease-out;
 }
 #dd.sheet::backdrop {
@@ -678,11 +730,11 @@ textarea {
 }
 #dd.sheet [data-i] {
   min-height: 52px;
-  font-size: 17px;
+  font-size: 16px;
 }
 #dd.sheet .cg button {
   min-height: 46px;
-  font-size: 17px;
+  font-size: 16px;
 }
 #dd.sheet .ch button {
   width: 48px;
@@ -712,7 +764,7 @@ textarea {
   box-shadow:
     0 0 0 1px var(--dkl),
     0 4px 16px #0005;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   pointer-events: none;
   max-width: 260px;
@@ -723,7 +775,7 @@ textarea {
   border: 1px solid var(--line);
   border-radius: 10px;
   overflow: hidden;
-  background: var(--bg);
+  background: var(--field);
 }
 .stp input {
   width: 54px !important;
@@ -747,7 +799,7 @@ textarea {
   outline-offset: -3px;
 }
 :focus-visible {
-  outline: 3px solid var(--v);
+  outline: 3px solid var(--main);
   outline-offset: 2px;
 }
 [hidden] {
@@ -756,9 +808,17 @@ textarea {
 label {
   display: grid;
   gap: 4px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--mute);
   font-weight: 500;
+}
+label.ck {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 16px;
+  color: var(--ink);
 }
 .scroll {
   overflow-x: auto;
@@ -769,7 +829,7 @@ table {
 }
 th {
   text-align: left;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--mute);
   font-weight: 500;
   padding: 8px;
@@ -787,7 +847,7 @@ td {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 .chip i {
@@ -847,7 +907,7 @@ td {
   }
   .lst .m {
     order: 5;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--mute);
   }
   .lst .w {
@@ -878,7 +938,7 @@ td {
   align-items: center;
   gap: 4px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--bg);
   color: var(--ink);
   box-shadow: 0 10px 32px #0005;
@@ -902,4 +962,8 @@ td {
   #calc button {
     display: block;
   }
+}
+#next:disabled {
+  opacity: 0.4;
+  cursor: default;
 }

@@ -65,7 +65,10 @@ with sync_playwright() as pw:
     c.evaluate("document.querySelector('#lockb').click()");c.click('#lk-reset');c.click('#lk-reset');c.wait_for_selector('#lk-p2');ck('erase still starts over',c.inner_text('#lk-go'),'Create passphrase');p.wait_for_timeout(3500);ck('other device follows',p.inner_text('#lk-go'),'Create passphrase')
   def rekey():
     a,u=new('c@example.com');add(a,'Shared','9');b=signin('c@example.com');off=signin('c@example.com');off.context.set_offline(True)
-    a.evaluate("document.querySelector('#cpb').click()");a.fill('#cp-o',PHRASE);a.fill('#cp-n',PHRASE2);a.fill('#cp-n2',PHRASE2);a.click('#cp-s');a.wait_for_selector('#cp',state='hidden');b.wait_for_timeout(4000)
+    a.evaluate("document.querySelector('#cpb').click()");a.fill('#cp-o',PHRASE);a.fill('#cp-n',PHRASE2);a.fill('#cp-n2',PHRASE2);a.click('#cp-s');a.wait_for_selector('#cp',state='hidden')
+    left=lambda:a.evaluate("['#cp-o','#cp-n','#cp-n2'].map(s=>document.querySelector(s).value)");ck('no passphrase stays in the closed window',left(),['','',''])
+    a.evaluate("document.querySelector('#cpb').click()");a.fill('#cp-o',PHRASE2);a.keyboard.press('Escape');a.wait_for_timeout(200);ck('nor after Escape',left(),['','',''])
+    b.wait_for_timeout(4000)
     ck('this device stays open',shown(a),False);a.reload();opened(a);ck('and is remembered after reopening','Shared' in rows(a),True)
     ck('other device locks',[shown(b),'Shared' in rows(b)],[True,False]);ck('its saved key is gone',b.evaluate("new Promise(r=>{const q=indexedDB.open('bt-keys');q.onsuccess=()=>{const g=q.result.transaction('k').objectStore('k').getAll();g.onsuccess=()=>r(g.result.length)}})"),0)
     b.fill('#lk-p1',PHRASE);b.click('#lk-go');b.wait_for_timeout(1500);ck('old passphrase refused',shown(b),True);b.fill('#lk-p1',PHRASE2);b.click('#lk-go');opened(b);ck('new one opens it','Shared' in rows(b),True)

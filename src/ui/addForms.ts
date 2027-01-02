@@ -116,12 +116,9 @@ function onSubcategoryChosen() {
 /** A bill that varies is asked about each time, so its amount is optional. */
 const isAskedEachTime = () => !$('#e-rx').hidden && $input('#e-vary').checked;
 const people = new PeopleSplit('#e-ppl', () => numberOf('#e-amt'));
-/** Only a single purchase can be shared, not a refund, a transfer or something that repeats. */
+/** Only what was bought can be shared, not a refund or a transfer. */
 function drawSharing() {
-  const isPossible =
-    !isRefundTicked() &&
-    !$select('#e-rep').value &&
-    canShare({ cat: $select('#e-cat').value as Category, amt: 1 });
+  const isPossible = !isRefundTicked() && canShare({ cat: $select('#e-cat').value as Category, amt: 1 });
   $('#e-shw').hidden = !isPossible;
   $('#e-ppl').hidden = !isShared();
   people.drawNote();
@@ -152,10 +149,10 @@ function destinationChoices(category: string) {
   }
   if (into) {
     const suggested = records.acct.find((a) => a.type === into)?.id;
-    return { label: 'Moves into', accounts: records.acct, empty: 'Not tracked', suggested };
+    return { label: 'Goes into', accounts: records.acct, empty: 'Not tracked', suggested };
   }
   if (category === 'xfer') {
-    return { label: 'To account', accounts: records.acct, empty: 'Not tracked' };
+    return { label: 'Goes into', accounts: records.acct, empty: 'Not tracked' };
   }
   return cards.length ? { label: 'Pays down (optional)', accounts: cards, empty: 'Nothing' } : null;
 }
@@ -332,7 +329,12 @@ async function addExpense() {
   showAddError('');
   resetExpenseForm({ keepsDate: !textOf('#e-quick') });
   if (repeats) {
-    const next = await addRepeating(repeats, date, { kind: 'exp', t: template, ...(vary ? { vary } : {}) });
+    const next = await addRepeating(repeats, date, {
+      kind: 'exp',
+      t: template,
+      ...(vary ? { vary } : {}),
+      ...(shared.length ? { share: shared } : {}),
+    });
     toast(`${template.desc} ${repeatNote(repeats, next)}`);
   } else {
     const expense = { id: newId(), date, ...template };

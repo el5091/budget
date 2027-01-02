@@ -1,4 +1,4 @@
-/* Buckets against their targets. */
+/* Plan: what went to Needs, Wants, Savings and Investments, against their targets. */
 import { daysBetween } from '../lib/dates.ts';
 import { calculate } from '../lib/arithmetic.ts';
 import { $, $$, $input, closest } from '../lib/dom.ts';
@@ -9,7 +9,9 @@ import type { MonthStats } from '../model/balances.ts';
 import { BUCKETS, barPercent, chip } from '../model/buckets.ts';
 import type { BucketInfo } from '../model/buckets.ts';
 import { isCurrentViewed, periodWord, periodsPerMonth, viewedPeriod } from '../model/period.ts';
-import { monthPlan, planTotal } from '../model/plans.ts';
+import { aheadText, wholePlan } from '../model/payAhead.ts';
+import type { WholePlan } from '../model/payAhead.ts';
+import { planTotal } from '../model/plans.ts';
 import type { MonthPlan } from '../model/plans.ts';
 import { convertTargets, getTargets, isAmountTarget, periodTargets } from '../model/targets.ts';
 import type { Targets } from '../model/types.ts';
@@ -20,24 +22,24 @@ import { perPeriodNote, viewedName } from './period.ts';
 import { stepper } from './stepper.ts';
 import { toast } from './toast.ts';
 
-const RING = { radius: 72, width: 22 };
-
 const rowHtml = ({ key, name, color }: BucketInfo) =>
   `<div class="brow"><div class="t">${chip(color, name)}<span><span class="num" id="b-${key}-a">$0</span> <span class="mute" id="b-${key}-t"></span></span></div>
    <div class="trk"><div class="f" id="b-${key}-f" style="background:${color}"></div><div class="tk" id="b-${key}-k"></div></div>
-   <p class="mute" id="b-${key}-n" style="grid-column:1/-1;font-size:14px"></p></div>`;
+   <p class="mute sm" id="b-${key}-n" style="grid-column:1/-1"></p></div>`;
 
 const usualHtml = ({ key, name, color }: BucketInfo) =>
   `<div class="us">${chip(color, name)}<span class="pct">${stepper(`id="t-${key}" aria-label="${name} target"`, name)}<span class="mute" id="b-${key}-u">%</span></span></div>`;
 
 export function drawPlan(stats: MonthStats) {
   const targets = periodTargets();
-  $('#pv [data-s=month]').textContent = viewedName();
-  drawRing(stats);
-  const month = monthPlan(stats.paychecks, targets);
+  $('#pv [data-s=month]').textContent = $('#b-h').textContent = viewedName();
+  const month = wholePlan(viewedPeriod(), stats);
   for (const bucket of BUCKETS) {
-    const hasTarget = stats.net > 0 || isAmountTarget(targets, bucket.key);
-    drawRow(bucket, stats.byBucket[bucket.key], hasTarget ? month.total[bucket.key] : null);
+    const isAmount = isAmountTarget(targets, bucket.key);
+    drawRow(bucket, stats.byBucket[bucket.key], month.net > 0 || isAmount ? month.total[bucket.key] : null, {
+      isAbout: !isAmount && month.ahead.length > 0,
+      isWaiting: !isAmount && !month.isKnown,
+    });
     drawUsual(bucket, getTargets());
   }
   drawPaycheckPlans(stats, month);
@@ -45,31 +47,10 @@ export function drawPlan(stats: MonthStats) {
     const isOn = BUCKETS.every((b) => isAmountTarget(targets, b.key) === (button.dataset.m === 'amt'));
     button.setAttribute('aria-pressed', String(isOn));
   }
-  const { text, isProblem } = summary(targets, stats, month);
+  const { text, isProblem } = summary(targets, month);
   $('#b-sum').textContent = text;
   $('#b-sum').className = isProblem ? 'neg' : 'mute';
   $('#pl-u').textContent = usualNote(targets, month);
-}
-
-function drawRing(stats: MonthStats) {
-  const around = 2 * Math.PI * RING.radius;
-  const circle = (extra: string) =>
-    `<circle cx="100" cy="100" r="${RING.radius}" fill="none" stroke-width="${RING.width}" ${extra}/>`;
-  let start = 0;
-  // a bucket with more refunded than spent has no part in the ring
-  const drawn = BUCKETS.filter((b) => stats.byBucket[b.key] > 0);
-  const whole = sumBy(drawn, (b) => stats.byBucket[b.key]);
-  const parts = drawn.map(({ key, color }) => {
-    const length = (stats.byBucket[key] / whole) * around;
-    const gap = length > 4 ? 2 : 0;
-    const part = circle(
-      `stroke="${color}" stroke-dasharray="${length - gap} ${around - length + gap}" stroke-dashoffset="${-start}" transform="rotate(-90 100 100)"`,
-    );
-    start += length;
-    return part;
-  });
-  $('#donut').innerHTML =
-    `${drawn.length ? parts.join('') : circle('stroke="var(--line)"')}<text x="100" y="104" text-anchor="middle" class="d-v">${moneyWhole(stats.spent)}</text><text x="100" y="126" text-anchor="middle" class="d-l">spent</text>`;
 }
 
 function drawUsual({ key }: BucketInfo, targets: Targets) {
@@ -92,10 +73,16 @@ function usualNote(targets: Targets, { usesUsual }: MonthPlan) {
 }
 
 /** `target` is null when it cannot be told yet: a share of a budget without a paycheck. */
-function drawRow({ key, accountType }: BucketInfo, spent: number, target: number | null) {
+function drawRow(
+  { key, accountType }: BucketInfo,
+  spent: number,
+  target: number | null,
+  /** Pay still to come: counted in the target, or of a size nobody knows yet. */
+  { isAbout, isWaiting }: { isAbout: boolean; isWaiting: boolean },
+) {
   const part = (name: string) => $(`#b-${key}-${name}`);
   part('a').textContent = moneyWhole(spent);
-  part('t').textContent = target === null ? '' : `of ${moneyWhole(target)}`;
+  part('t').textContent = target === null ? '' : `of ${isAbout ? 'about ' : ''}${moneyWhole(target)}`;
   // a full bar is the target; past it, the bar is all that was spent and the tick marks the target
   const isPast = target !== null && spent > target;
   part('f').style.width = `${barPercent(spent, target)}%`;
@@ -104,7 +91,7 @@ function drawRow({ key, accountType }: BucketInfo, spent: number, target: number
 
   const left = (target ?? 0) - spent;
   const isOver = target !== null && !accountType && roundCents(left) < 0;
-  part('n').className = isOver ? 'neg' : 'mute';
+  part('n').className = isOver && !isWaiting ? 'neg sm' : 'mute sm';
   part('n').textContent =
     target === null
       ? 'Add a paycheck to see what this comes to, or switch to $ amounts.'
@@ -113,7 +100,9 @@ function drawRow({ key, accountType }: BucketInfo, spent: number, target: number
         : accountType
           ? savingNote(left)
           : isOver
-            ? `${moneyWhole(-left)} over target`
+            ? isWaiting
+              ? 'Waiting for your next paycheck'
+              : `${moneyWhole(-left)} over target`
             : `${moneyWhole(left)} left, about ${moneyWhole(left / daysLeft())} a day`;
 }
 const savingNote = (left: number) =>
@@ -122,7 +111,8 @@ const savingNote = (left: number) =>
     : `Target hit${left < 0 ? `, ${moneyWhole(-left)} extra` : ''}`;
 const daysLeft = () => (isCurrentViewed() ? daysBetween(clock.today, viewedPeriod().to) + 1 : 1);
 
-function summary(targets: Targets, { net }: MonthStats, { total, usesUsual }: MonthPlan) {
+function summary(targets: Targets, { net, ahead, total, usesUsual }: WholePlan) {
+  const about = ahead.length ? 'about ' : '';
   const planned = planTotal(total);
   const percentBuckets = BUCKETS.filter((b) => !isAmountTarget(targets, b.key));
   const allPercent = percentBuckets.length === BUCKETS.length;
@@ -142,7 +132,7 @@ function summary(targets: Targets, { net }: MonthStats, { total, usesUsual }: Mo
   }
   const spare = net - planned > 0.5 ? ` · ${moneyWhole(net - planned)} unplanned` : '';
   return {
-    text: `Targets plan ${moneyWhole(planned)} of ${moneyWhole(net)} take-home${spare}.`,
+    text: `Targets plan ${about}${moneyWhole(planned)} of ${about}${moneyWhole(net)} take-home${spare}.${ahead.length ? ` Counts ${aheadText(ahead)}.` : ''}`,
     isProblem: false,
   };
 }
@@ -155,7 +145,7 @@ function setUnits(unit: 'pct' | 'amt') {
   }
   const income = planningIncome() * periodsPerMonth(); // dollar targets are saved for a month
   if (unit === 'amt' && !income) {
-    toast('Enter a dollar amount for each bucket');
+    toast('Enter a dollar amount for each');
   }
   void saveRecord('cfg', convertTargets(targets, unit, income));
 }
@@ -176,7 +166,7 @@ export function initPlan() {
       const old = getTargets();
       if (targets[key] !== old[key]) {
         void saveRecord('cfg', targets);
-        toast('Usual plan saved', () => saveRecord('cfg', old));
+        toast('Saved how you split your pay', () => saveRecord('cfg', old));
       }
     });
   }

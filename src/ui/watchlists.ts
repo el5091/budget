@@ -16,8 +16,8 @@ let resetDelete = () => {};
 export function openWatchlist(id = '', whenMade: (id: string) => void = () => {}) {
   editingId = id;
   onMade = whenMade;
-  $('#wl-t').textContent = id ? 'Edit list' : 'New list';
-  $('#wl-s').textContent = id ? 'Save' : 'Make list';
+  $('#wl-t').textContent = id ? 'Edit watchlist' : 'New watchlist';
+  $('#wl-s').textContent = id ? 'Save' : 'Add watchlist';
   $('#wl-d').hidden = !id || id === MAIN_LIST;
   $('#wl-e').textContent = '';
   $input('#wl-n').value = watchlists().find((l) => l.id === id)?.name ?? '';
@@ -29,7 +29,7 @@ async function save() {
   const name = textOf('#wl-n');
   const problem =
     nameProblem(name, editingId) ||
-    (!editingId && watchlists().length >= MAX_LISTS ? `You can have up to ${MAX_LISTS} lists.` : '');
+    (!editingId && watchlists().length >= MAX_LISTS ? `You can have up to ${MAX_LISTS} watchlists.` : '');
   $('#wl-e').textContent = problem;
   if (problem) {
     return;

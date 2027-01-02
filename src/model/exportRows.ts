@@ -9,7 +9,7 @@ const HEADER = [
   'Date',
   'Type',
   'Description',
-  'Bucket',
+  'Kind',
   'Category',
   'Money in',
   'Money out',
@@ -78,7 +78,7 @@ function payLine(p: Paycheck, nameOf: (id: string) => string): Line {
 }
 const iouLine = (o: Iou, nameOf: (id: string) => string): Line => ({
   date: o.paidDate!,
-  type: 'IOU paid back',
+  type: 'IOU repaid',
   desc: o.note ? `${o.who}: ${o.note}` : o.who,
   received: o.amt,
   to: nameOf(o.to ?? ''),

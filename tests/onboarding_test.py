@@ -52,19 +52,13 @@ with sync_playwright() as pw:
   ck('net worth starts from real balances',V('#k-nw'),'−$2,700')
   ck('paycheck repeats, none logged yet',[V('#recl .rrow b'),J("document.querySelectorAll('#pt tr[data-ed]').length")],['Paycheck',0])
   ck('targets saved',J("['needs','wants','savings','invest'].map(k=>document.querySelector('#t-'+k).value)"),['60','20','10','10'])
-  # tour
+  # the recovery key, and then nothing else in the way
   ck('a recovery key comes first',[until("document.querySelector('#rk').open"),V('#rk-t').startswith('One last thing'),V('#rk-x')],[True,True,'Not now']);page.click('#rk-x')
-  ck('tour starts',until("document.querySelector('#tour').open"),True);seen=[]
-  for i in range(5):
-    seen.append(V('#tour-h'));r=J("(()=>{const c=document.querySelector('#tour-c').getBoundingClientRect(),s=document.querySelector('#tour-s').getBoundingClientRect();return{in:c.left>=0&&c.top>=0&&c.right<=innerWidth&&c.bottom<=innerHeight,clear:c.bottom<=s.top||c.top>=s.bottom}})()")
-    ck(f'pointer {i+1} on screen, not covering its target',r,{'in':True,'clear':True});page.click('#tour-go')
-  ck('five different pointers',len(set(seen)),5);ck('tour ends',is_open('#tour'),False);W(600)
+  W(700);ck('then the app, without a tour',J("document.querySelectorAll('dialog[open]').length"),0)
   # checklist
   ck('checklist counts',V('#chk-n'),'3 of 6 done');page.click('[data-chk=exp]');fr.fill('#e-desc','Rent');fr.fill('#e-amt','100');T('#f-exp .pri');until("document.querySelector('#chk-n').textContent==='4 of 6 done'")
   ck('expense ticks off',V('#chk-n'),'4 of 6 done');page.click('[data-chk=rk]');fr.fill('#rk-p','maple tugboat crimson fern');page.click('#rk-go');until("document.querySelector('#rk-k').textContent");fr.fill('#rk-c',V('#rk-k')[-4:]);page.click('#rk-go');until("!document.querySelector('#rk').open");page.click('[data-chk=bk]');T('#bk-cp');W(2200);T('#bk-c');ck('checklist leaves when finished',until("document.querySelector('#chk').hidden"),True)
-  W(800);fr=go();until("document.querySelector('#lock').hidden");W(1000);ck('nothing pops up next time',[is_open('#su'),is_open('#tour')],[False,False])
-  page.click('[data-go=me]');page.set_viewport_size({'width':320,'height':568});page.click('#me-tour');ck('tour can be replayed',is_open('#tour'),True)
-  ck('first target in view on a small phone',J("(()=>{const s=document.querySelector('#tour-s').getBoundingClientRect(),c=document.querySelector('#tour-c').getBoundingClientRect();return s.top>=0&&s.bottom<=innerHeight&&c.top>=0&&c.bottom<=innerHeight&&(c.bottom<=s.top||c.top>=s.bottom)})()"),True);page.click('#tour-x')
+  W(800);fr=go();until("document.querySelector('#lock').hidden");W(1000);ck('nothing pops up next time',J("document.querySelectorAll('dialog[open]').length"),0)
   # a phone: our sheets, never the system pickers
   ph=br.new_context(viewport={'width':390,'height':760},has_touch=True,is_mobile=True);ph.set_default_timeout(5000);m=ph.new_page();m.on('pageerror',lambda e:errs.append('phone '+str(e)[:300]))
   m.goto(WEB);m.wait_for_selector('#au-e');m.fill('#au-e','new@example.com');m.fill('#au-p','velvet otter lantern quilt');m.tap('#au-go');m.wait_for_selector('#lk-p1',state='visible');m.fill('#lk-p1','maple tugboat crimson fern');m.tap('#lk-go');m.wait_for_selector('#lock',state='hidden');m.wait_for_timeout(900)

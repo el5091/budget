@@ -3,10 +3,20 @@
 import { saveQuotes, typedQuote } from '../app/prices.ts';
 import { bucketFor, guessSubcategory } from '../app/sortWords.ts';
 import { addDays, dayOf, shortDate } from '../lib/dates.ts';
-import { $, $button, $dialog, $input, $select, accountOptions, confirmTwice, esc } from '../lib/dom.ts';
+import {
+  $,
+  $button,
+  $dialog,
+  $input,
+  $select,
+  accountOptions,
+  confirmTwice,
+  esc,
+  setHtml,
+} from '../lib/dom.ts';
 import { numberOf } from '../lib/forms.ts';
 import { formatShares, money } from '../lib/format.ts';
-import { PRECISE_DIGITS, numberBox, settleAll } from '../lib/numberBox.ts';
+import { PRECISE_DIGITS, numberBox, settleAll, withCents } from '../lib/numberBox.ts';
 import { newId, roundCents, roundShares } from '../lib/numbers.ts';
 import {
   detailedType,
@@ -43,6 +53,7 @@ import type {
   Iou,
   Paycheck,
   PaycheckTemplate,
+  Person,
   RecordOf,
   Repeating,
   SplitPart,
@@ -51,7 +62,9 @@ import { clock } from '../state/clock.ts';
 import { deleteRecord, findRecord, records, saveRecord, saveRecords } from '../state/records.ts';
 import type { Entry } from '../state/records.ts';
 import { deleteWithUndo } from './entryRow.ts';
+import { pickIcon, pickerFace } from './iconPicker.ts';
 import { onLockScreen } from './lockScreen.ts';
+import { PeopleSplit } from './peopleSplit.ts';
 import { SplitEditor } from './splitEditor.ts';
 import { fillSubcategorySelect } from './subcategorySelect.ts';
 import { openSplit } from './splitExpense.ts';
@@ -69,8 +82,10 @@ type Control =
   | 'account'
   | 'asset' // an account that is not a debt
   | 'accountType'
+  | 'icon'
   | 'frequency'
-  | 'split';
+  | 'split'
+  | 'people';
 const FIELDS = {
   date: { label: 'Date', control: 'date' },
   goal: { label: 'Goal amount', control: 'money' },
@@ -80,10 +95,10 @@ const FIELDS = {
   desc: { label: 'Description', control: 'text', wide: true },
   amt: { label: 'Amount', control: 'money' },
   back: { label: 'This is a refund: the money came back', control: 'check' },
-  cat: { label: 'Bucket', control: 'category' },
+  cat: { label: 'Kind', control: 'category' },
   sub: { label: 'Category', control: 'subcategory' },
   from: { label: 'Paid from', control: 'account', wide: true },
-  to: { label: 'Moves into or pays down', control: 'account', wide: true },
+  to: { label: 'Goes into or pays down', control: 'account', wide: true },
   src: { label: 'Source', control: 'text', wide: true },
   what: { label: 'What is it?', control: 'text', wide: true },
   into: { label: 'Goes into', control: 'account', wide: true },
@@ -95,15 +110,17 @@ const FIELDS = {
   split: { label: '', control: 'split' },
   who: { label: 'Who', control: 'text' },
   note: { label: 'For', control: 'text' },
-  paid: { label: 'Paid back', control: 'check' },
-  paidDate: { label: 'Paid back on', control: 'date' },
+  paid: { label: 'Repaid', control: 'check' },
+  paidDate: { label: 'Repaid on', control: 'date' },
   name: { label: 'Name', control: 'text', wide: true },
   type: { label: 'Type', control: 'accountType' },
+  icon: { label: 'Icon', control: 'icon' },
   bal: { label: 'Balance right now', control: 'money' },
   freq: { label: 'Repeats', control: 'frequency' },
   next: { label: 'Next date', control: 'date' },
   vary: { label: 'The amount varies — ask me each time', control: 'check' },
   adj: { label: 'Paid a day early before weekends and bank holidays', control: 'check' },
+  share: { label: 'Split each one: others owe me their part', control: 'people' },
   active: { label: 'Active — keep logging this', control: 'check' },
   sh: { label: 'Shares', control: 'precise' },
   cps: { label: 'Paid per share', control: 'precise' },
@@ -158,6 +175,24 @@ function followBucket(values: Values) {
     $select(idOf('cat')).value = bucketFor(text('sub'), text('cat') as Category);
   });
 }
+const people = new PeopleSplit('#ed-people', () => amount('amt'));
+/** Who shares a repeating bill, for the buckets where that makes sense. */
+function followSharing(share: Person[] = []) {
+  const box = $input(idOf('share'));
+  const update = () => {
+    const isPossible = canShare({ cat: text('cat') as Category, amt: 1 });
+    box.closest('label')!.hidden = !isPossible;
+    $('#ed-people').hidden = !isPossible || !box.checked;
+    people.drawNote();
+  };
+  people.init();
+  people.load(share.length ? share : [{ who: '', amount: 0 }]);
+  for (const field of ['share', 'cat', 'sub'] as const) {
+    $(idOf(field)).addEventListener('change', update);
+  }
+  $(idOf('amt')).addEventListener('input', () => people.drawNote());
+  update();
+}
 /** A refund goes back to where it was paid from, and nowhere else. */
 function followRefund() {
   const update = () => {
@@ -211,7 +246,7 @@ const expense: Editor<Expense> = {
   values: (e) => ({ ...e, amt: Math.abs(e.amt), back: isRefund(e) }),
   note: (e) =>
     isRefund(e) && bucketInfo(e.cat)?.accountType
-      ? notARefund('untick it and pick the bucket Transfer')
+      ? notARefund('untick it and pick Transfer as its kind')
       : othersShare(e)
         ? `${shareText(e)} To change it, edit the IOU under Owed to me.`
         : loggedByRule(e),
@@ -283,7 +318,7 @@ const iou: Editor<Iou> = {
 
 const account: Editor<Account> = {
   title: () => 'Edit account',
-  fields: ['name', 'type', 'bal'],
+  fields: ['name', 'type', 'bal', 'icon'],
   values: (a) => ({ ...a, type: detailedType(a), bal: roundCents(balanceToday(a)) }),
   note(a) {
     const withAhead = roundCents(balanceOf(a));
@@ -305,10 +340,23 @@ const account: Editor<Account> = {
     };
     type.addEventListener('change', update);
     update();
+    const face = $button(idOf('icon'));
+    face.addEventListener('click', () =>
+      pickIcon(text('name'), face.value, (icon) => {
+        face.value = icon;
+        setHtml(face, pickerFace(icon));
+      }),
+    );
   },
   read(old) {
-    const { plan: _plan, ...rest } = old;
-    const changed = { ...rest, name: text('name') || old.name, ...readDetailedType(text('type')) };
+    const { plan: _plan, icon: _icon, ...rest } = old;
+    const icon = text('icon');
+    const changed = {
+      ...rest,
+      ...(icon ? { icon } : {}),
+      name: text('name') || old.name,
+      ...readDetailedType(text('type')),
+    };
     // the opening balance that makes today's balance come out as typed
     return { ...changed, open: roundCents(amount('bal') - balanceToday({ ...changed, open: 0 })) };
   },
@@ -401,13 +449,17 @@ const scheduleValues = (rule: Repeating) => ({ freq: rule.freq, active: rule.act
 
 const repeatingExpense: Editor<Repeating> = {
   title: () => 'Edit repeating entry',
-  fields: ['desc', 'amt', 'cat', 'sub', 'from', 'to', 'freq', 'next', 'vary', 'active'],
-  setUp: followBucket,
+  fields: ['desc', 'amt', 'cat', 'sub', 'from', 'to', 'freq', 'next', 'vary', 'share', 'active'],
+  setUp(values) {
+    followBucket(values);
+    followSharing(values.share as Person[] | undefined);
+  },
   values: (r) => ({
     ...r.t,
     ...(r.kind === 'exp' ? { amt: r.t.amt || '' } : {}),
     ...scheduleValues(r),
     vary: r.vary,
+    share: r.kind === 'exp' ? r.share : undefined,
   }),
   note: () => RULE_NOTE,
   read(old) {
@@ -416,7 +468,14 @@ const repeatingExpense: Editor<Repeating> = {
     if (old.kind !== 'exp' || !fields.desc || !(fields.amt > 0 || (vary && fields.amt === 0))) {
       return NEEDS_AMOUNT;
     }
-    return { ...readSchedule(old), vary, t: replaceSubcategory({ ...old.t, ...fields }) };
+    const isShared = checked('share') && canShare({ cat: fields.cat, amt: 1 });
+    const error = isShared ? people.problem() : '';
+    if (error) {
+      return { error };
+    }
+    const { share: _old, ...rule } = readSchedule(old);
+    const share = isShared ? { share: people.read() } : {};
+    return { ...rule, vary, ...share, t: replaceSubcategory({ ...old.t, ...fields }) };
   },
 };
 const repeatingPaycheck: Editor<Repeating> = {
@@ -491,10 +550,12 @@ function controlHtml(id: string, control: Control, value: string) {
       return `<input id="${id}" type="date" value="${esc(value)}" data-optional>`;
     case 'accountType':
       return select(detailedTypeOptions(value));
+    case 'icon':
+      return `<button type="button" class="icb" id="${id}" value="${esc(value)}" aria-label="Choose an icon">${pickerFace(value)}</button>`;
     case 'frequency':
       return select(frequencyOptions(value));
     case 'money':
-      return numberBox(id, { value });
+      return numberBox(id, { value: withCents(value) });
     case 'precise':
       return numberBox(id, { value, digits: PRECISE_DIGITS });
     default:
@@ -507,6 +568,9 @@ function fieldHtml(name: FieldName, values: Values) {
   const id = `ed-${name}`;
   if (control === 'split') {
     return split.html(String(values.to ?? ''));
+  }
+  if (control === 'people') {
+    return `<label class="ck" hidden><input type="checkbox" id="${id}"${value ? ' checked' : ''}>${label}</label><div class="full" id="ed-people" hidden></div>`;
   }
   if (control === 'check') {
     return `<label class="ck"><input type="checkbox" id="${id}"${value ? ' checked' : ''}>${label}</label>`;
@@ -625,5 +689,6 @@ export function initEditDialog() {
       $(selector).textContent = '';
     }
     editing = null;
+    people.forget();
   });
 }

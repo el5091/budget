@@ -7,6 +7,8 @@
 @import './alerts.css';
 @import './weekly.css';
 @import './year.css';
+@import './dashboard.css';
+@import './windows.css';
 @import './add-dialog.css';
 @import './import.css';
 @import './activity.css';
@@ -18,6 +20,8 @@
 @import './accounts.css';
 @import './owed.css';
 @import './my-account.css';
+@import './look.css';
+@import './icons.css';
 @import './toast.css';
 @import './lock-screen.css';
 @import './setup.css';
