@@ -119,9 +119,9 @@ export function initSafeToSpend() {
   $('#sf-add').addEventListener('click', () => {
     $dialog('#sf').close();
     if ($('#sf-add').dataset.tab === 'pay') {
-      openAddDialog('pay');
+      openAddDialog('pay', { withOptions: true }); // a payday is known once it repeats
     } else {
-      openAddDialog('exp', 'monthly');
+      openAddDialog('exp', { repeat: 'monthly' });
     }
   });
   onLockScreen(clear);

@@ -1,18 +1,27 @@
-/* Adding an expense, a paycheck, an IOU or an account. (Stocks are in addStock.ts.) */
+/* Adding an expense, a paycheck, an IOU or an account. (Stocks are in addStock.ts.) The expense and paycheck forms
+   show what is needed; the rest is under "More options" (moreOptions.ts). */
+import { keepsOptionsOpen } from '../app/deviceSettings.ts';
 import { addRepeating } from '../app/repeating.ts';
-import { bucketFor, guessCategory, guessSubcategory } from '../app/sortWords.ts';
-import { addDays, longDate } from '../lib/dates.ts';
-import { $, $input, $select, esc, setHtml } from '../lib/dom.ts';
+import { bucketFor, guessCategory, guessSubcategory, isSortWord } from '../app/sortWords.ts';
+import { addDays } from '../lib/dates.ts';
+import { $, $input, $select, closest, esc, setHtml } from '../lib/dom.ts';
 import { clearInputs, numberOf, onSubmit, textOf } from '../lib/forms.ts';
 import { money, moneyWhole, nextDateNote } from '../lib/format.ts';
 import { newId, sumBy } from '../lib/numbers.ts';
 import { detailedTypeOptions, isOwedType, readDetailedType } from '../model/accountTypes.ts';
-import { assetAccounts, defaultAccountId, isRefund, liabilityAccounts } from '../model/balances.ts';
+import {
+  accountName,
+  assetAccounts,
+  defaultAccountId,
+  isRefund,
+  liabilityAccounts,
+} from '../model/balances.ts';
 import { BUCKETS, bucketInfo, categoryInfo, categoryOptions, notARefund } from '../model/buckets.ts';
 import { isExtra } from '../model/moneyIn.ts';
 import { fillPaycheck, splitAmounts, withSplit } from '../model/paychecks.ts';
 import type { PayAmounts } from '../model/paychecks.ts';
-import { readQuickEntry } from '../model/quickEntry.ts';
+import { readDescription } from '../model/quickEntry.ts';
+import type { QuickEntry } from '../model/quickEntry.ts';
 import { canShare, iousFor, shareOut } from '../model/sharedCosts.ts';
 import { FREQUENCIES, frequencyOptions } from '../model/schedule.ts';
 import { findSubcategory, isSplitBucket, subcategoriesIn, withSubcategory } from '../model/subcategories.ts';
@@ -23,6 +32,7 @@ import { records, saveRecord, saveRecords } from '../state/records.ts';
 import { fillAccountSelect, keepChoice } from './accounts.ts';
 import { closeAddDialog, showAddError } from './addDialog.ts';
 import { onLockScreen } from './lockScreen.ts';
+import { dayName, drawSummary, hasOptionsOpen, onOptionsToggle, showOptions } from './moreOptions.ts';
 import { fillPlanSelect, pickedPlan } from './paycheckPlans.ts';
 import { PeopleSplit } from './peopleSplit.ts';
 import { SplitEditor } from './splitEditor.ts';
@@ -51,6 +61,8 @@ export function drawAddForms() {
   fillPlanSelect($select('#p-plan'));
   drawDestination();
   drawSubcategory();
+  drawExpenseSummary();
+  drawPaycheckHint();
 }
 /** Moves untouched date boxes along at midnight. */
 export function followNewDay() {
@@ -59,13 +71,33 @@ export function followNewDay() {
       $input(selector).value = clock.today;
     }
   }
+  if (dateBefore === addDays(clock.today, -1)) {
+    dateBefore = clock.today;
+  }
+  drawExpenseSummary();
+  drawPaycheckHint();
 }
 const repeatNote = (freq: Frequency, next: IsoDate | null) =>
   `repeats ${FREQUENCIES[freq].name.toLowerCase()}${nextDateNote(next)}`;
 
 /* ---- Expense ---- */
 
+/** What the description says: its name, and what was typed along with it. */
+const NOTHING_READ: QuickEntry = {
+  desc: '',
+  amount: null,
+  date: null,
+  from: null,
+  isRefund: false,
+  isSure: false,
+};
+let reading = NOTHING_READ;
+/** What was read before the box was tidied down to the name. */
+let taken = NOTHING_READ;
+
 let hasChosenBucket = false;
+/** Whether the description told which kind it is. */
+let hasGuessedBucket = false;
 let hasChosenSubcategory = false;
 /** The bucket the destination was last offered for: a new bucket gets a new suggestion. */
 let destinationFor = '';
@@ -77,7 +109,7 @@ function drawSubcategory() {
   const isKept =
     hasChosenSubcategory && (!select.value || subcategoriesIn(bucket).some((s) => s.name === select.value));
   hasChosenSubcategory = isKept;
-  const description = textOf('#e-desc');
+  const description = reading.desc;
   const guess = description ? guessSubcategory(description, bucket) : '';
   fillSubcategorySelect(select, bucket, isKept ? select.value : guess);
   followCategoryAccount();
@@ -140,6 +172,12 @@ function drawRefund() {
   drawDestination();
 }
 
+/** The account the same expense went to the last time. */
+let pastTo = '';
+/** Loans are paid down this way. Card payments are transfers, so cards alone do not ask for it. */
+const canPayDown = () =>
+  liabilityAccounts().some((a) => a.type === 'loan' || a.id === pastTo || a.id === $select('#e-to').value);
+
 /** Which accounts the money can go to, and what that means, for the chosen bucket. */
 function destinationChoices(category: string) {
   const cards = liabilityAccounts();
@@ -154,7 +192,7 @@ function destinationChoices(category: string) {
   if (category === 'xfer') {
     return { label: 'Goes into', accounts: records.acct, empty: 'Not tracked' };
   }
-  return cards.length ? { label: 'Pays down (optional)', accounts: cards, empty: 'Nothing' } : null;
+  return canPayDown() ? { label: 'Pays down (optional)', accounts: cards, empty: 'Nothing' } : null;
 }
 function drawDestination() {
   const category = $select('#e-cat').value;
@@ -175,17 +213,21 @@ function drawDestination() {
   fillAccountSelect(select, choices.accounts, choices);
 }
 
+/** Saving or moving money is never left over from the last entry or an earlier guess. */
+function forgetBucket() {
+  const select = $select('#e-cat');
+  if (!isSplitBucket(select.value)) {
+    select.selectedIndex = 0;
+  }
+}
 function sortByDescription() {
   sortIntoBucket();
   drawSubcategory();
 }
 function sortIntoBucket() {
-  const description = textOf('#e-desc');
+  const description = reading.desc;
   const hint = $('#e-hint');
-  const lower = description.toLowerCase();
-  const past = description
-    ? records.exp.findLast((e) => !isRefund(e) && e.desc.toLowerCase() === lower)
-    : undefined;
+  const past = description ? findPast(description) : undefined;
   const guess = past ? null : guessCategory(description);
   if (past) {
     $input('#e-amt').value ||= String(past.amt);
@@ -194,21 +236,27 @@ function sortIntoBucket() {
       isCategoryAccount = false;
     }
   }
+  if (pastTo && !byHand.has('e-to')) {
+    $select('#e-to').value = '';
+  }
+  pastTo = past?.to ?? '';
   const likely = past?.cat ?? guess?.category;
   const from = likely ?? ($select('#e-cat').value as Category);
   const sub = description && !guess?.isOwn ? guessSubcategory(description, from, '', true) : '';
   const isTied = !!findSubcategory(sub)?.only && isSplitBucket(from);
   const category = isTied ? bucketFor(sub, from) : likely;
-  if (!category) {
+  hasGuessedBucket = !!category;
+  if (!category || hasChosenBucket) {
     hint.textContent = '';
-    return;
-  }
-  if (hasChosenBucket) {
+    if (!hasChosenBucket) {
+      forgetBucket();
+    }
+    drawDestination();
     return;
   }
   $select('#e-cat').value = category;
   drawDestination();
-  if (past?.to) {
+  if (past?.to && !byHand.has('e-to')) {
     $select('#e-to').value = past.to;
   }
   const reason = isTied
@@ -219,60 +267,113 @@ function sortIntoBucket() {
   hint.innerHTML = `Auto-sorted into <b>${categoryInfo(category).name}</b> — ${esc(reason)}`;
 }
 
-/** The account chosen before the line named another one. */
+/** The account and day chosen before the description named another one. */
 let fromBefore: string | null = null;
-/** Boxes filled in by hand, which the line then leaves alone. */
+let dateBefore: string | null = null;
+/** Boxes filled in by hand, which the description then leaves alone. */
 const byHand = new Set<string>();
-/** Fills in the form from the line at the top. What the line does not say goes back to how it starts. */
-function readLine() {
-  const line = textOf('#e-quick');
-  const { desc, amount, date, from, isRefund: isBack } = readQuickEntry(line, clock.today, records.acct);
-  const past = records.exp.findLast((e) => e.desc.toLowerCase() === desc.toLowerCase());
-  const account = $select('#e-from');
-  if (!byHand.has('e-from')) {
-    account.value = fromBefore ??= account.value;
+const findPast = (name: string) =>
+  records.exp.findLast((e) => !isRefund(e) && e.desc.toLowerCase() === name.toLowerCase());
+const isKnown = (name: string) => !!findPast(name) || isSortWord(name);
+
+/** Fills in the form from the description. What it does not say goes back to how it starts. */
+function readName() {
+  const typed = textOf('#e-desc');
+  if (!typed) {
+    taken = NOTHING_READ;
   }
-  const fill = (id: string, value: string) => {
-    if (!byHand.has(id)) {
-      $input(`#${id}`).value = value;
-    }
+  const given = {
+    amount: byHand.has('e-amt'),
+    date: byHand.has('e-date'),
+    from: byHand.has('e-from'),
+    isRefund: byHand.has('e-back'),
   };
-  fill('e-desc', past?.desc ?? desc);
-  fill('e-amt', amount ? String(amount) : '');
-  fill('e-date', date ?? clock.today);
-  if (!byHand.has('e-back')) {
-    $input('#e-back').checked = isBack;
+  reading = readDescription(typed, clock.today, records.acct, { isKnown, given });
+  const amount = reading.amount ?? taken.amount;
+  const from = reading.from ?? taken.from;
+  if (!given.amount) {
+    $input('#e-amt').value = amount ? String(amount) : '';
+  }
+  if (!given.date) {
+    dateBefore ??= $input('#e-date').value;
+    $input('#e-date').value = reading.date ?? taken.date ?? dateBefore;
+  }
+  if (!given.from) {
+    $select('#e-from').value = fromBefore ??= $select('#e-from').value;
+  }
+  if (!given.isRefund) {
+    $input('#e-back').checked = reading.isRefund || taken.isRefund;
   }
   drawRefund();
   sortByDescription();
-  if (from && !byHand.has('e-from')) {
-    account.value = from;
+  if (from && !given.from) {
+    $select('#e-from').value = from;
   }
-  drawLine();
+  drawExpenseSummary();
 }
-/** Says what will be saved, since a phone's keyboard covers the form. */
-function drawLine() {
-  const chosen = (selector: string) => $select(selector).selectedOptions[0]?.text ?? '';
-  const amount = numberOf('#e-amt');
-  const isBack = isRefundTicked();
-  const from = $select('#e-from').value && `${isBack ? 'back to' : 'from'} ${chosen('#e-from')}`;
-  const parts = [
-    amount > 0 ? money(amount) : 'no amount yet',
-    isBack && 'refund',
-    longDate($input('#e-date').value || clock.today),
-    $select('#e-sub').value || categoryInfo($select('#e-cat').value).name,
-    from,
-  ];
+const hasRead = () => !!(reading.amount || reading.date || reading.from || reading.isRefund);
+/** The name as it will be saved: without what was read from it, and spelled as before. */
+const nameToSave = () => (hasRead() ? (findPast(reading.desc)?.desc ?? reading.desc) : textOf('#e-desc'));
+/** On leaving the box, only the name stays in it. */
+function tidyName() {
+  if (!hasRead()) {
+    return;
+  }
+  const desc = nameToSave();
+  taken = {
+    ...reading,
+    amount: reading.amount ?? taken.amount,
+    date: reading.date ?? taken.date,
+    from: reading.from ?? taken.from,
+    isRefund: reading.isRefund || taken.isRefund,
+  };
+  reading = { ...NOTHING_READ, desc };
+  $input('#e-desc').value = desc;
+  drawExpenseSummary();
+}
+
+/** Nothing tells which kind it is, and nobody has chosen. With the options open, the list shows it. */
+const isKindMissing = () =>
+  !hasOptionsOpen('exp') && !!reading.desc && !hasChosenBucket && !hasChosenSubcategory && !hasGuessedBucket;
+function chooseKind(kind: string) {
+  hasChosenBucket = true;
+  $select('#e-cat').value = kind;
+  drawDestination();
+  drawSubcategory();
+  drawExpenseSummary();
+  showAddError('');
+  $('#f-exp [data-chg]').focus();
+}
+
+/** Who shares it: a name, or how many. */
+function sharedWith() {
+  const names = people.read().map((person) => person.who);
+  return names.length === 1 && names[0] ? names[0] : String(names.length);
+}
+function drawExpenseSummary() {
   drawSharing();
-  const name = textOf('#e-desc');
-  $('#e-qs').innerHTML = textOf('#e-quick')
-    ? `<b>${esc(name || 'What was it for?')}</b> ${esc(parts.filter(Boolean).join(' · '))}`
-    : '';
+  $('#e-ask').hidden = !isKindMissing();
+  const isBack = isRefundTicked();
+  const from = accountName($select('#e-from').value);
+  const to = $('#e-tow').hidden ? '' : accountName($select('#e-to').value);
+  const isInto = bucketInfo($select('#e-cat').value)?.accountType || $select('#e-cat').value === 'xfer';
+  const repeats = isBack ? '' : ($select('#e-rep').value as Frequency | '');
+  const kind = isKindMissing() ? '' : categoryInfo($select('#e-cat').value).name;
+  const main = [hasRead() && nameToSave(), kind, kind && $select('#e-sub').value];
+  drawSummary('exp', reading.desc ? main.filter(Boolean).join(' · ') : '', [
+    isBack && 'refund',
+    dayName($input('#e-date').value || clock.today),
+    from && `${isBack ? 'back to' : 'from'} ${from}`,
+    to && `${isInto ? 'into' : 'pays down'} ${to}`,
+    repeats && FREQUENCIES[repeats].name.toLowerCase(),
+    isAskedEachTime() && 'amount asked each time',
+    isShared() && `split with ${sharedWith()}`,
+  ]);
 }
 
 function onFormChange({ target }: Event) {
   const box = target as HTMLInputElement;
-  if (box.id === 'e-quick') {
+  if (box.id === 'e-desc') {
     return;
   }
   if (box.value || box.tagName === 'SELECT') {
@@ -280,30 +381,40 @@ function onFormChange({ target }: Event) {
   } else {
     byHand.delete(box.id);
   }
-  drawLine();
+  drawExpenseSummary();
 }
 /** Back to an empty form. A date chosen by hand can stay, for logging several from one day. */
 function resetExpenseForm({ keepsDate }: { keepsDate: boolean }) {
   if (!keepsDate) {
     $input('#e-date').value = clock.today;
   }
-  clearInputs('#e-quick', '#e-desc', '#e-amt', '#e-rep');
+  clearInputs('#e-desc', '#e-amt', '#e-rep');
   $('#e-hint').textContent = '';
   if (fromBefore !== null) {
     $select('#e-from').value = fromBefore;
   }
-  fromBefore = null;
+  fromBefore = dateBefore = null;
+  reading = taken = NOTHING_READ;
+  pastTo = '';
+  $select('#e-to').value = '';
   byHand.clear();
-  hasChosenBucket = hasChosenSubcategory = isCategoryAccount = false;
+  hasChosenBucket = hasGuessedBucket = hasChosenSubcategory = isCategoryAccount = false;
   destinationFor = '';
   $input('#e-back').checked = $input('#e-vary').checked = $input('#e-sh').checked = false;
   people.reset();
+  forgetBucket();
   drawRefund();
   drawSubcategory();
-  drawLine();
+  drawExpenseSummary();
 }
 
+/** Says what is missing, and goes to the box it belongs in. */
+function askFor(problem: string, selector: string) {
+  showAddError(problem);
+  $(selector).focus();
+}
 async function addExpense() {
+  tidyName();
   const isBack = isRefundTicked();
   const size = numberOf('#e-amt');
   const template: ExpenseTemplate = {
@@ -316,18 +427,23 @@ async function addExpense() {
   };
   const vary = isAskedEachTime();
   if (!template.desc || !(size > 0 || (vary && size === 0))) {
-    return showAddError(vary ? 'Add a description' : 'Add a description and an amount');
+    const problem = vary ? 'Add a description' : 'Add a description and an amount';
+    return askFor(problem, template.desc ? '#e-amt' : '#e-desc');
+  }
+  if (isKindMissing()) {
+    return askFor('Choose need or want first.', '#e-ask button');
   }
   const shared = isShared() ? people.read() : [];
   const problem = isShared() ? people.problem() : '';
   if (problem) {
+    showOptions('exp', true);
     return showAddError(problem);
   }
   const date = $input('#e-date').value || clock.today;
   const repeats = isBack ? '' : ($select('#e-rep').value as Frequency | '');
   closeAddDialog();
   showAddError('');
-  resetExpenseForm({ keepsDate: !textOf('#e-quick') });
+  resetExpenseForm({ keepsDate: keepsOptionsOpen('exp') && byHand.has('e-date') });
   if (repeats) {
     const next = await addRepeating(repeats, date, {
       kind: 'exp',
@@ -365,8 +481,29 @@ const payAmounts = (): PayAmounts => ({
   net: numberOf(PAY_BOXES.net),
 });
 
+/** Names what is filled in under the options, so that nothing is saved unseen. */
+function drawPaycheckSummary() {
+  const { gross, tax, ded } = payAmounts();
+  const to = accountName($select('#p-to').value);
+  const parts = paycheckSplit.read().length;
+  const plan = $select('#p-plan');
+  const repeats = $select('#p-rep').value as Frequency | '';
+  drawSummary('pay', '', [
+    dayName($input('#p-date').value || clock.today),
+    to && `into ${to}`,
+    parts > 0 && `split between ${parts + 1} accounts`,
+    gross > 0 && `${money(gross)} gross`,
+    gross > 0 && tax > 0 && `${money(tax)} taxes`,
+    gross > 0 && ded > 0 && `${money(ded)} deductions`,
+    plan.selectedIndex > 0 && `plan: ${plan.selectedOptions[0]!.text}`,
+    repeats && FREQUENCIES[repeats].name.toLowerCase(),
+    repeats && $input('#p-vary').checked && 'amount asked each payday',
+    repeats && !$input('#p-adj').checked && 'also on weekends and holidays',
+  ]);
+}
 function drawPaycheckHint() {
   paycheckSplit.drawNote();
+  drawPaycheckSummary();
   const { gross, tax, net } = payAmounts();
   const targets = getTargets();
   const plan = pickedPlan($select('#p-plan'), net);
@@ -428,6 +565,10 @@ async function addPaycheck() {
   const { gross, tax, ded, net } = payAmounts();
   const problem = paycheckProblem(gross, ded, net);
   if (problem) {
+    if (!(net > 0)) {
+      return askFor(problem, '#p-net');
+    }
+    showOptions('pay', true);
     return showAddError(problem);
   }
   const date = $input('#p-date').value || clock.today;
@@ -449,6 +590,9 @@ async function addPaycheck() {
   showAddError('');
   closeAddDialog();
   clearInputs(...Object.values(PAY_BOXES), '#p-rep', '#p-plan');
+  if (!keepsOptionsOpen('pay')) {
+    $input('#p-date').value = clock.today;
+  }
   known = null;
   $('#p-rx').hidden = true;
   $input('#p-vary').checked = false;
@@ -510,6 +654,18 @@ export function initAddForms() {
   for (const selector of DATE_INPUTS) {
     $input(selector).value = clock.today;
   }
+  for (const type of ['input', 'change', 'click']) {
+    $('#f-pay').addEventListener(type, drawPaycheckSummary);
+  }
+  onOptionsToggle('exp', drawExpenseSummary);
+  onOptionsToggle('pay', drawPaycheckSummary);
+  $('#e-ask').addEventListener('click', (event) => {
+    const kind = closest(event, '[data-kind]')?.dataset.kind;
+    if (kind) {
+      chooseKind(kind);
+    }
+  });
+  $('#e-ppl').addEventListener('click', drawExpenseSummary);
   $('#e-from').addEventListener('change', () => {
     fromBefore = null;
   });
@@ -526,8 +682,8 @@ export function initAddForms() {
   people.init();
   people.reset();
   $('#e-back').addEventListener('change', drawRefund);
-  $('#e-quick').addEventListener('input', readLine);
-  $('#e-desc').addEventListener('input', sortByDescription);
+  $('#e-desc').addEventListener('input', readName);
+  $('#e-desc').addEventListener('change', tidyName);
   for (const type of ['input', 'change']) {
     $('#f-exp').addEventListener(type, onFormChange);
   }

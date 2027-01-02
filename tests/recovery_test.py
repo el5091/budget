@@ -179,7 +179,7 @@ def steps(t):
         check(f'{name} row is no key', ['You have none' in text('#rk-m'), page.is_visible('#rk-off') if t.view('me') is None else 0, text('#chk-n')], [True, False, '2 of 6 done'])
     before = len(dump())
     tap('#nv-add', 50)
-    page.fill('#e-quick', 'tea 3')
+    page.fill('#e-desc', 'tea 3.00')
     tap('#e-go', 1200)
     check('and entries are still saved', len(dump()), before + 1)
     post(good)

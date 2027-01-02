@@ -50,7 +50,7 @@ def steps(t):
     t.add_account('Visa', 'credit', '100')
     # a dividend that repeats, and pay that is asked for
     tap('#nv-add', 50)
-    tap('.tabs button[data-t=in]', 50)
+    tap('#add-in [data-in=in]', 50)
     page.fill('#i-src', 'Dividend')
     page.fill('#i-amt', '12.50')
     page.select_option('#i-to', label='Savings')

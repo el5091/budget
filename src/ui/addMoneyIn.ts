@@ -1,4 +1,5 @@
 /* Adding money that is not pay: interest, dividends, a gift, something sold. */
+import { keepsOptionsOpen } from '../app/deviceSettings.ts';
 import { addRepeating } from '../app/repeating.ts';
 import { $, $input, $select, esc } from '../lib/dom.ts';
 import { clearInputs, numberOf, onSubmit, textOf } from '../lib/forms.ts';
@@ -13,6 +14,7 @@ import { records, saveRecord } from '../state/records.ts';
 import { fillAccountSelect, keepChoice } from './accounts.ts';
 import { closeAddDialog, showAddError } from './addDialog.ts';
 import { onLockScreen } from './lockScreen.ts';
+import { dayName, drawSummary, onOptionsToggle } from './moreOptions.ts';
 import { toast } from './toast.ts';
 
 let hasChosenAccount = false;
@@ -41,6 +43,19 @@ function drawPlan() {
   $('#i-hint').textContent = $input('#i-plan').checked
     ? 'It counts as take-home, so your plan has more to assign.'
     : 'It raises the balance and your net worth. Your plan stays as it is.';
+  drawLine();
+}
+/** Says what will be saved while the options are closed. */
+function drawLine() {
+  const to = accountName($select('#i-to').value);
+  const repeats = $select('#i-rep').value as Frequency | '';
+  drawSummary('in', '', [
+    dayName($input('#i-date').value || clock.today),
+    to && `into ${to}`,
+    $input('#i-plan').checked ? 'counts in your plan' : 'not in your plan',
+    repeats && FREQUENCIES[repeats].name.toLowerCase(),
+    isAskedEachTime() && 'amount asked each time',
+  ]);
 }
 function drawRepeat() {
   $('#i-rx').hidden = !$select('#i-rep').value;
@@ -61,6 +76,9 @@ function onName() {
 function reset() {
   clearInputs('#i-src', '#i-amt', '#i-rep');
   $input('#i-vary').checked = false;
+  if (!keepsOptionsOpen('in')) {
+    $input('#i-date').value = clock.today;
+  }
   hasChosenAccount = hasChosenPlan = false;
   drawRepeat();
   drawPlan();
@@ -103,6 +121,8 @@ export function initAddMoneyIn() {
   });
   $('#i-rep').addEventListener('change', drawRepeat);
   $('#i-vary').addEventListener('change', drawRepeat);
+  $('#f-in').addEventListener('change', drawLine);
+  onOptionsToggle('in', drawLine);
   onLockScreen(() => {
     reset();
     $('#i-hist').innerHTML = '';
