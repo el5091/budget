@@ -51,6 +51,13 @@
 .dz button {
   color: var(--bad);
 }
+/* as wide as its buttons, so they end where a single button does */
+@media (min-width: 601px) {
+  .set > .row {
+    flex: 0 1 auto;
+    justify-content: flex-end;
+  }
+}
 @media (max-width: 600px) {
   .set > div {
     flex-basis: 100%;

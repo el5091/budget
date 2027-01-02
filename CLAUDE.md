@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (3731 checks, see Testing)
+- [x] App complete and tested (3734 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off (it must be on before inviting anyone, README step 9), and new sign-ups are off (checked Dec 22, 2026). People join by invitation (README step 9); sign-ups stay off, and `inviteOnly` in `config.js` hides the form.
@@ -357,7 +357,7 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
 - `dashboard_test.js` (37) / `dashboard_test.py` (73): repairing a saved list, rows, layouts; moving by mouse, finger, buttons and keyboard, two devices, warnings that cannot get lost.
 - `cards_test.py` (80): each added card says what its own page says; deleted things, hostile names, 20 cards, locking, sizes.
 - `icons_test.js` (40) / `icons_test.py` (76): what counts as one emoji; choosing, suggestions, where they show and where not.
-- `consistency_test.py` (27): one name for each thing, and one set of sizes, corners and windows, on every page.
+- `consistency_test.py` (30): one name for each thing, and one set of sizes, corners and windows, on every page.
 - `layout_test.py` (25): Owed to me, account bars and small-phone forms do not overlap or get crushed.
 
 The mock server stands in for Supabase. The real Supabase calls were checked separately by recording supabase-js requests: `POST /rest/v1/records?on_conflict=user_id,coll,id` with `Prefer: resolution=merge-duplicates`, and `GET ...&order=updated_at.asc&limit=1000&updated_at=gte.…`, both sending the user's JWT. **The first real run against Edwin's Supabase project is the one untested piece.**

@@ -86,6 +86,14 @@ def steps(t):
             if part:
                 tap(f'[data-v={view}] .parts [data-s={part}]')
             check(f'one set of sizes and corners: {view} {part} {width}', js(sizes, view), {'text': [], 'heads': [], 'big': [], 'orange': [], 'corners': []})
+    t.view('me')
+    row = '''[...document.querySelectorAll('[data-v=me] .set:not(.sw)')].filter(s=>s.getClientRects().length).map(s=>{
+      const r=s.getBoundingClientRect().right,c=[...s.querySelectorAll('button,select')].filter(b=>b.getClientRects().length&&!b.closest('#me-yr')||innerWidth>600&&b.getClientRects().length).map(b=>b.getBoundingClientRect().right);
+      return c.length&&Math.abs(r-Math.max(...c))>4?s.querySelector('b').textContent:''}).filter(Boolean)'''
+    for width in (390, 1280):
+        page.set_viewport_size({'width': width, 'height': 900})
+        check(f'every button in My account ends at the right edge {width}', js(row), [])
+    check('the years have their button', page.locator('#me-yr button').count() > 0)
     t.view('activity')
     tap('[data-v=activity] .parts [data-s=paychecks]')
     check('money in is green, with a plus', js('''[...document.querySelectorAll('#pt .b b')].every(e=>e.className==='up'&&e.textContent[0]==='+')'''), True)
