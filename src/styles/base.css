@@ -294,12 +294,10 @@ input[type='checkbox']:checked {
 input[type='checkbox']:checked::before {
   opacity: 1;
 }
-#add input[type='checkbox']:checked,
 #lock input[type='checkbox']:checked {
   background: var(--dkt);
   border-color: var(--dkt);
 }
-#add input[type='checkbox']::before,
 #lock input[type='checkbox']::before {
   border-color: #0d0d0d;
 }
@@ -425,9 +423,6 @@ textarea {
 .spt {
   color: var(--mute);
 }
-#add .spr p.neg {
-  color: var(--bad);
-}
 .spp {
   display: grid;
   gap: 10px;
@@ -475,22 +470,6 @@ textarea {
 .sgu button[aria-pressed='true'] {
   background: var(--ink);
   color: var(--bg);
-}
-#add .sgu {
-  background: var(--dkf);
-}
-#add .sgu button {
-  color: var(--dkm);
-}
-#add .sgu button[aria-pressed='true'] {
-  background: var(--dkt);
-  color: #0d0d0d;
-}
-#add .spl .sg {
-  color: var(--dkt);
-}
-#add .spl p {
-  color: var(--dkm);
 }
 .hsw {
   display: flex;
@@ -645,28 +624,6 @@ textarea {
 }
 .cf button {
   width: 100%;
-}
-#dd.dk {
-  background: #1d1613;
-  color: var(--dkt);
-  border-color: var(--dkl);
-}
-#dd.dk [data-i].at,
-#dd.dk .ch button,
-#dd.dk .cf button,
-#dd.dk .cg .at,
-#dd.dk .cg button:hover {
-  background: var(--dkl);
-  color: var(--dkt);
-}
-#dd.dk .cg span,
-#dd.dk .cg .out,
-#dd.dk .ph {
-  color: var(--dkm);
-}
-#dd.dk .cg [aria-pressed='true'] {
-  background: var(--dkt) !important;
-  color: #0d0d0d;
 }
 #dd.sheet {
   inset: auto 0 0 0;

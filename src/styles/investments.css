@@ -333,18 +333,12 @@ button.hh[aria-pressed='true'] {
   gap: 4px 20px;
   padding: 12px 14px;
   border-radius: 10px;
-  background: var(--dkf);
+  background: var(--soft);
   overflow-wrap: anywhere;
 }
 #h-sum p {
   flex-basis: 100%;
   margin: 0;
-}
-#h-sum .up {
-  color: #4cd68f;
-}
-#h-sum .neg {
-  color: #ff8a6b;
 }
 #h-sum .hl {
   position: static;

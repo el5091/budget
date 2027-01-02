@@ -40,6 +40,11 @@ body.locked {
 #lock label {
   color: var(--dkm);
 }
+#lock input:not([type='checkbox']) {
+  background: var(--dkf);
+  border-color: var(--dkl);
+  color: var(--dkt);
+}
 .pw {
   position: relative;
   display: block;

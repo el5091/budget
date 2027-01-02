@@ -97,9 +97,7 @@ function openPicker(field: Field, kind: Open['kind']) {
   (field.closest('dialog') ?? document.body).append(popup);
   const asSheet = touchScreen.matches && kind !== 'suggestions';
   const style = { list: 'sel', suggestions: 'sug', calendar: 'cal' }[kind];
-  popup.className = [style, field.closest('#add') ? 'dk' : '', asSheet ? 'sheet' : '']
-    .filter(Boolean)
-    .join(' ');
+  popup.className = [style, asSheet ? 'sheet' : ''].filter(Boolean).join(' ');
   popup.setAttribute('role', kind === 'calendar' ? 'dialog' : 'listbox');
   popup.setAttribute('aria-label', labelOf(field));
   draw();

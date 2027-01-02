@@ -1,21 +1,8 @@
-#add {
-  background: var(--dk);
-  color: var(--dkt);
-  color-scheme: dark;
-}
 #add h2 {
   margin-bottom: 16px;
 }
-#add .wx {
-  color: var(--dkt);
-}
 #add .err {
-  color: #ff8a6b;
   margin-top: 12px;
-}
-#add .mute,
-#add label {
-  color: var(--dkm);
 }
 .rrow {
   display: flex;
@@ -41,17 +28,6 @@
   min-height: 36px;
   font-size: 14px;
 }
-#add input,
-#add select,
-#lock input:not([type='checkbox']) {
-  background: var(--dkf);
-  border-color: var(--dkl);
-  color: var(--dkt);
-}
-#add select option {
-  background: #1d1613;
-  color: var(--dkt);
-}
 .tabs {
   display: flex;
   flex-wrap: wrap;
@@ -60,12 +36,10 @@
 }
 .tabs button {
   padding-inline: 12px;
-  background: var(--dkf);
-  color: var(--dkt);
 }
 .tabs button[aria-selected='true'] {
-  background: var(--dkt);
-  color: #0d0d0d;
+  background: var(--ink);
+  color: var(--bg);
 }
 .frm {
   display: none;
@@ -109,11 +83,11 @@
 #e-qs {
   margin-top: -6px;
   font-size: 14px;
-  color: var(--dkm);
+  color: var(--mute);
   overflow-wrap: anywhere;
 }
 #e-qs b {
-  color: var(--dkt);
+  color: var(--ink);
 }
 #e-qs:empty {
   display: none;
