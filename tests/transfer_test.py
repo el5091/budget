@@ -29,7 +29,7 @@ def steps(t):
     t.sign_up('move@example.com')
     t.add_account('Checking', 'checking', '1000')
     form()
-    check('needs two accounts', text('#t-hint'), 'Add a second account first, under Account.')
+    check('needs two accounts', text('#t-hint'), 'Add a second account first, under More.')
     page.click('#add-x')
     t.add_account('Savings', 'savings', '500')
     t.add_account('Broker', 'invest', '100')

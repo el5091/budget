@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (3731 checks, see Testing)
+- [x] App complete and tested (3871 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off (it must be on before inviting anyone, README step 9), and new sign-ups are off (checked Dec 22, 2026). People join by invitation (README step 9); sign-ups stay off, and `inviteOnly` in `config.js` hides the form.
@@ -60,7 +60,7 @@ npm test           # build, then every suite (about a minute and a half)
 
 ## Layout
 
-Six views and the page of one stock, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/accounts`, `#/invest`, `#/me`. **+ Add** is last at every size. The bar is at the bottom at 760px and below, at the top above that. **+ Add** opens the `#add` dialog from anywhere (`data-add="exp|pay|owed|acct|hold"`). My account (`#/me`) holds all settings; don't put settings elsewhere.
+Six views and the page of one stock, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/accounts`, `#/invest`, `#/me`. **+ Add** is last at every size. The bar is at the bottom at 760px and below, at the top above that. **+ Add** opens the `#add` dialog from anywhere (`data-add="exp|pay|in|owed|acct|hold"`). My account (`#/me`) holds all settings; don't put settings elsewhere.
 
 - **First-time setup** (`#su`): balances → paycheck → targets. Drafts stay in memory and save only at the end. Opens by itself once, only when the budget is empty and `cfg/setup.done` is unset.
 - **What to set up next** (`#chk`, `checklist.ts`): one line with the first step of `ITEMS` that is not done. It is one of the offers below. Progress lives in the encrypted record `cfg/setup`: `done`, `hide`, `backup` (last backup date).
@@ -103,9 +103,14 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
   - `look.js` runs in the head, so a dark page never flashes white. It reads `bt-look:{uid}` on the device: theme, main color and start page only.
 - **Icons** (`model/icons.ts`, `ui/icons.ts`, `ui/iconPicker.ts`): one emoji (`readIcon`) on an account or category, off until asked for. Draw names with `accountLabel` and `categoryLabel`. They stay out of exports, search and the text of options.
 - **KPIs:** net worth (assets − debts, with both shown under it when there are debts), take-home, spent, left this month, saved+invested %.
-- **Add** (window with tabs):
+- **Add** (`addDialog.ts`): Expense, Income, Transfer, and under More: Account, Stock, IOU. Income is one tab with two forms, `f-pay` and `f-in`; what they save is as different as ever.
+  - **Short at first** (`moreOptions.ts`): each form shows what it needs; the rest is in its `.opts`. Closed, one line (`.smy`) says what will be saved. **Anything that can be set under the options must be named in that line** (`drawExpenseSummary`, `drawPaycheckSummary`, `drawLine`), or it would be saved unseen. Options with a sum that cannot be read do not close.
+  - "More options" stays as the person left it, per form and device (`bt-more-*`, `deviceSettings.ts`). Change, or a way in that needs a box in there (`openAddDialog(tab, { repeat, withOptions })`), opens them for that one entry. Everything in `deviceSettings.ts` is removed when signing out.
+  - When nothing tells the kind, the closed form asks "Is it a need or a want?" and waits for the answer.
+  - "Pays down" shows only with a loan, or when the same expense had it before. Card payments are transfers.
+  - On touch, a form's `.amt` box makes room for the calculator strip.
   - Expense: auto-sorted by keyword rules and by past entries with the same description, which also fill in amount and account.
-  - Quick add (`#e-quick`, `readQuickEntry` in `src/model/quickEntry.ts`): "coffee 4.50 yesterday with visa" fills in the form below it. Nothing is saved until Add. Boxes changed by hand are left alone. What it does not recognize stays in the description.
+  - A whole line in "What was it?" (`#e-desc`, `readDescription` in `src/model/quickEntry.ts`): "coffee 4.50 yesterday with visa". On leaving the box only the name stays in it. **An amount is taken only when it is clear:** with cents, $ or =, or a plain number after something known (`isKnown`). So "Route 66" and "7 eleven" stay names. Without an amount, only "yesterday", "3 days ago" and "refund" at one end are read. Boxes changed by hand are left alone, and what they say is then not looked for.
   - Refund: an expense with a **negative** `amt` (`isRefund`), so every total follows by itself. Boxes always show it as a plain amount with the refund tick. It has no `to` and never repeats. A bucket can go below zero: bars and charts must cope.
 - **Money in** (`moneyIn.ts`, `addMoneyIn.ts`): interest, dividends, gifts. Saved in `pay` with `extra` and no taxes, so balances, repeats and trends count it by themselves.
   - `extra: 'plan'` joins take-home and the month's plan; `'kept'` only raises its account. Savings and investment accounts start as `kept`.
@@ -339,7 +344,7 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
 - `refunds_test.py` (34): by hand, edited, imported, and what they do to every total.
 - `fair_plan_test.py` (39): with one of two paychecks in and rent paid, Plan, Overview and safe to spend count the second; really over is still over.
 - `safe_test.js` (51) / `safe_test.py` (37): what counts and until when; the number, its explanation, hiding and locking.
-- `quick_test.js` (33) / `quick_test.py` (32): reading a line; filling in the form.
+- `quick_test.js` (42) / `quick_test.py` (32): reading a line; filling in the form.
 - `search_test.py` (45): every month, long results, the parts of Plan.
 - `accounts_test.py` (109): codes, invitations, password and email changes, deleting, storage limits, the privacy page.
 - `sessions_test.py` (20): two people in one browser, a device signed out from elsewhere, lost answers, interrupted steps, entries that are too long.
@@ -353,12 +358,13 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
 - `stock_names_test.js` (19) / `stock_search_test.py` (15): brand names and merging; suggestions by keyboard and mouse, failures, lock, sizes.
 - `invest_page_test.py` (35): the page's totals, names and columns, the price in the form, the chart's scale, sizes in light and dark.
 - `palette_test.js` (34) / `look_test.py` (62): readable colors, trading; theme, start page and colors across devices, locking, signing out.
+- `short_add_test.py` (128): the Add window with its options closed: the line, whole lines and numbers in names, need or want, everything set out of sight is named, Income, every way in, the calculator strip on a phone, signing out. The other suites run with the options open (`keep_options_open`).
 - `answer_first_test.py` (119): one question at a time, Later, answering in a row, double taps, lock; offers in order, one a day, and where they stand; numbers and cards with nothing in them.
 - `dashboard_test.js` (37) / `dashboard_test.py` (73): repairing a saved list, rows, layouts; moving by mouse, finger, buttons and keyboard, two devices, warnings that cannot get lost.
 - `cards_test.py` (80): each added card says what its own page says; deleted things, hostile names, 20 cards, locking, sizes.
 - `icons_test.js` (40) / `icons_test.py` (76): what counts as one emoji; choosing, suggestions, where they show and where not.
 - `consistency_test.py` (27): one name for each thing, and one set of sizes, corners and windows, on every page.
-- `layout_test.py` (25): Owed to me, account bars and small-phone forms do not overlap or get crushed.
+- `layout_test.py` (28): Owed to me, account bars and small-phone forms do not overlap or get crushed.
 
 The mock server stands in for Supabase. The real Supabase calls were checked separately by recording supabase-js requests: `POST /rest/v1/records?on_conflict=user_id,coll,id` with `Prefer: resolution=merge-duplicates`, and `GET ...&order=updated_at.asc&limit=1000&updated_at=gte.…`, both sending the user's JWT. **The first real run against Edwin's Supabase project is the one untested piece.**
 
