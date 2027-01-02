@@ -177,7 +177,7 @@ with sync_playwright() as pw:
   fr.fill('#bk-p','zebra cobalt muffin harbor');T('#bk-r');until("!document.querySelector('#bk').open",90);W(2500);ck('restore net worth',V('#k-nw'),nw_before)
   ck('restore did not duplicate repeats',J("document.querySelectorAll('.rrow').length"),2)
   fr.fill('#bk-t','{"hello":1}') if False else None
-  T('#bkb');fr.fill('#bk-t','not a backup');T('#bk-r');W(500);ck('rejects junk',V('#bk-e'),'That is not a backup from this tracker.');T('#bk-c')
+  T('#bkb');fr.fill('#bk-t','not a backup');T('#bk-r');W(500);ck('rejects junk',V('#bk-e'),'That is not a backup from this app.');T('#bk-c')
   # one tab at a time
   shown=lambda: J("[...document.querySelectorAll('[data-v]')].filter(e=>e.getClientRects().length).map(e=>e.dataset.v)")
   for v in ('activity','plan','accounts','me','overview'):

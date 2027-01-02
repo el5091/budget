@@ -156,7 +156,7 @@
                     ><span id="sts-n"></span><span class="lk">How it was worked out</span>
                   </button>
                   <div data-n="worth">
-                    <p class="mute">Net worth across accounts</p>
+                    <p class="mute">Net worth</p>
                     <p class="num nw" id="k-nw">$0</p>
                     <p class="mute" id="k-nwp"></p>
                   </div>
@@ -166,11 +166,11 @@
                       <p class="num" id="k-net">$0</p>
                     </div>
                     <div data-n="spent">
-                      <p>Spent and allocated</p>
+                      <p>Spent and saved</p>
                       <p class="num" id="k-sp">$0</p>
                     </div>
                     <div data-n="left">
-                      <p>Left to assign</p>
+                      <p>Left <span data-tp>this month</span></p>
                       <p class="num" id="k-left">$0</p>
                       <p class="mute" id="k-left-n"></p>
                     </div>
@@ -281,7 +281,7 @@
                   <th class="r">Taxes</th>
                   <th class="r">Take-home</th>
                   <th class="r">Tax rate</th>
-                  <th>Deposited to</th>
+                  <th>Goes into</th>
                   <th></th>
                 </tr>
               </thead>
@@ -296,7 +296,7 @@
                 <tr>
                   <th>Date</th>
                   <th>What</th>
-                  <th>Went into</th>
+                  <th>Goes into</th>
                   <th class="r">Amount</th>
                   <th></th>
                 </tr>
@@ -310,8 +310,8 @@
         <section class="band" id="repeats" hidden>
           <div class="wrap">
             <div class="hd">
-              <h2>Repeats automatically</h2>
-              <p class="mute">Logged on schedule, every time you open the tracker. Tap one to edit.</p>
+              <h2>Repeating</h2>
+              <p class="mute">Logged on schedule, every time you open the app. Tap one to edit.</p>
             </div>
             <div id="recl"></div>
           </div>
@@ -568,7 +568,7 @@
           <div class="wrap">
             <div class="hd">
               <div>
-                <h2>Where the money sits</h2>
+                <h2>Accounts</h2>
                 <p class="mute">
                   Balances move automatically with every entry. Credit cards and loans count against net
                   worth.
@@ -760,9 +760,10 @@
               <h3>Your data</h3>
               <div class="set sw">
                 <div>
-                  <b>Sorting words</b>
+                  <b>Shops to recognize</b>
                   <p class="mute">
-                    Shops and bills the app should recognise, separated by commas. Only you can read them.
+                    Names of shops and bills, separated by commas, so they are sorted the way you want. Only
+                    you can read them.
                   </p>
                 </div>
                 <div class="edf" id="sw-l"></div>
@@ -871,7 +872,7 @@
     </main>
     <dialog id="add" aria-labelledby="add-h">
       <div class="hd">
-        <h2 id="add-h">Log it</h2>
+        <h2 id="add-h">Add</h2>
         <button class="x" id="add-x" aria-label="Close">×</button>
       </div>
       <div class="tabs" role="tablist">
@@ -912,7 +913,7 @@
           ><select id="e-from"></select
         ></label>
         <label id="e-tow" hidden
-          ><span id="e-tol">Moves into</span
+          ><span id="e-tol">Goes into</span
           ><select id="e-to"></select
         ></label>
         <label id="e-repw">Repeats<select id="e-rep"></select></label>
@@ -1039,7 +1040,7 @@
             <option value="watch">Just watching</option>
           </select></label
         >
-        <label id="h-lw" hidden>List<select id="h-li"></select></label>
+        <label id="h-lw" hidden>Watchlist<select id="h-li"></select></label>
         <label class="hown">Shares<input id="h-sh" data-num="6" inputmode="decimal" placeholder="0" /></label>
         <label class="hown"
           >Paid per share (optional)<input id="h-cost" data-num="6" inputmode="decimal" placeholder="0.00"
@@ -1498,7 +1499,7 @@
         <p class="err" role="alert" id="wl-e"></p>
         <div class="row">
           <button class="pri" id="wl-s"></button><button type="button" id="wl-x">Cancel</button
-          ><button type="button" id="wl-d">Delete list</button>
+          ><button type="button" id="wl-d">Delete</button>
         </div>
       </form>
     </dialog>

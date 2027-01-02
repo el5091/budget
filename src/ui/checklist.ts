@@ -44,7 +44,7 @@ const ITEMS: Item[] = [
   },
   {
     key: 'exp',
-    text: 'Log your first expense',
+    text: 'Add your first expense',
     isDone: () => records.exp.length > 0,
     open: () => openAddDialog('exp'),
   },

@@ -27,7 +27,7 @@ eq('paycheck', line({ pay: [pay()] }), { ...base, Type: 'Paycheck', Description:
 eq('split paycheck', line({ pay: [pay({ split: [{ to: 's', amt: 150 }] })] }).To, 'Checking 600.00 + Savings 150.00');
 eq('other money in has no taxes', line({ pay: [pay({ src: 'Dividend', gross: 5, tax: 0, ded: undefined, net: 5, to: 's', extra: 'kept' })] }), { ...base, Type: 'Money in', Description: 'Dividend', 'Money in': 5, To: 'Savings' });
 const iou = { id: 'o', who: 'Sam', amt: 20, date: '2026-11-01', note: 'Dinner', paid: true, paidDate: '2026-12-05', to: 'c' };
-eq('IOU paid back', line({ owed: [iou] }), { ...base, Type: 'IOU paid back', Description: 'Sam: Dinner', 'Money in': 20, To: 'Checking' });
+eq('IOU repaid', line({ owed: [iou] }), { ...base, Type: 'IOU repaid', Description: 'Sam: Dinner', 'Money in': 20, To: 'Checking' });
 eq('one still open is not money yet', exportRows({ ...none, owed: [{ ...iou, paid: false }] }, '').length, 1);
 const three = { ...none, exp: [exp({ date: '2026-12-05' }), exp({ date: '2025-01-02' }), exp({ date: '2026-02-03' })] };
 const dates = (period) => exportRows(three, period).slice(1).map((r) => r[0]);

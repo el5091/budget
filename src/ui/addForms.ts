@@ -149,10 +149,10 @@ function destinationChoices(category: string) {
   }
   if (into) {
     const suggested = records.acct.find((a) => a.type === into)?.id;
-    return { label: 'Moves into', accounts: records.acct, empty: 'Not tracked', suggested };
+    return { label: 'Goes into', accounts: records.acct, empty: 'Not tracked', suggested };
   }
   if (category === 'xfer') {
-    return { label: 'To account', accounts: records.acct, empty: 'Not tracked' };
+    return { label: 'Goes into', accounts: records.acct, empty: 'Not tracked' };
   }
   return cards.length ? { label: 'Pays down (optional)', accounts: cards, empty: 'Nothing' } : null;
 }

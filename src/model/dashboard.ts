@@ -54,8 +54,8 @@ export const NUMBER_PARTS: Record<string, string> = {
   safe: 'Safe to spend',
   worth: 'Net worth',
   net: 'Take-home',
-  spent: 'Spent and allocated',
-  left: 'Left to assign',
+  spent: 'Spent and saved',
+  left: 'Left',
   rate: 'Saved + invested',
 };
 const ALL_PARTS = Object.keys(NUMBER_PARTS);

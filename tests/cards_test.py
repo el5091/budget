@@ -34,7 +34,7 @@ def steps(t):
     worth, left, safe = t.text('#k-nw'), t.text('#k-left'), t.text('#sts-a')
 
     tap('#de-go')
-    for name in ('Safe to spend', 'Net worth', 'Left to assign', goals[0][0], 'Rewards card', 'High-yield savings', 'Debts in all', 'Investments in all', 'Net worth over time', 'Groceries'):
+    for name in ('Safe to spend', 'Net worth', 'Left', goals[0][0], 'Rewards card', 'High-yield savings', 'Debts in all', 'Investments in all', 'Net worth over time', 'Groceries'):
         add(name)
     tap('#de-add')
     check('what is there is not offered again', [n for n in t.texts('#da-l button') if n in ('Groceries', 'Net worth', 'Debts in all')], [])

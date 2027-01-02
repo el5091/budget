@@ -25,5 +25,5 @@ export function fillSubcategorySelect(select: HTMLSelectElement, bucket: string,
 }
 /** Whether a category always counts in one bucket. */
 export const tieOptions = (only = '') =>
-  optionHtml('', 'Needs or Wants') +
+  optionHtml('', 'Either kind') +
   SPLIT_BUCKETS.map((b) => optionHtml(b, `Always ${categoryInfo(b).name}`, b === only)).join('');

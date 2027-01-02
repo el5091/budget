@@ -58,7 +58,7 @@ export function drawPaydayCard() {
   const { net, to } = rule.t;
   const into = `<option value="">Not tracked</option>${accountOptions(accounts, to)}`;
   const fields = isOther
-    ? `<label>Amount${amountInput('pd-net', net ? `about ${net}` : '0.00')}</label><label>Date it arrived<input id="pd-date" type="date" value="${arrived}"></label><label>Went into<select id="pd-to">${into}</select></label>`
+    ? `<label>Amount${amountInput('pd-net', net ? `about ${net}` : '0.00')}</label><label>Date it arrived<input id="pd-date" type="date" value="${arrived}"></label><label>Goes into<select id="pd-to">${into}</select></label>`
     : `<label>Take-home${amountInput('pd-net', net ? `about ${net}` : '0.00')}</label><label>Before taxes (optional)${amountInput('pd-gross', '0.00')}</label><label>Date it arrived<input id="pd-date" type="date" value="${arrived}"></label><label>Plan<select id="pd-plan"></select></label>${split.html(to)}`;
   card.innerHTML = `<h2>${isOther ? 'How much came in?' : 'Payday. How much came in?'}</h2>
     <p class="mute">${esc(nameOfPay(rule.t))} for ${shortDate(scheduled)}${moved}.${more > 0 ? ` ${more} more to enter after this.` : ''}</p>

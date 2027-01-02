@@ -2,7 +2,7 @@ import sys
 from playwright.sync_api import sync_playwright
 from harness import WEB,serve
 serve()
-# Owed to me and Where the money sits: nothing overlaps, and the bars match the words under them.
+# Owed to me and Accounts: nothing overlaps, and the bars match the words under them.
 P=F=0;fails=[]
 def ck(name,got,want):
     global P,F
