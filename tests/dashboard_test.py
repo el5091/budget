@@ -80,6 +80,9 @@ def steps(t):
     check('arrows only move what was picked up', order(), now)
     page.keyboard.press('Enter')
     check('enter on another picks that one up', [page.get_attribute(button(k, 'grab'), 'aria-pressed') for k in ('flow', 'buckets')], ['true', 'false'])
+    # the arrow also scrolled the page, which glides on for a moment: aim once it is still
+    page.evaluate('''()=>new Promise(done=>{let at=-1,still=0;const look=()=>{still=scrollY===at?still+1:0;at=scrollY;
+        still>=10?done():requestAnimationFrame(look)};look()})''')
     page.evaluate("document.querySelector('[data-dc=flow]').scrollIntoView({block:'center'})")
     box = page.locator(button('flow', 'grab')).bounding_box()
     page.mouse.move(box['x'] + 9, box['y'] + 9)
