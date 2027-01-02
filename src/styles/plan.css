@@ -62,11 +62,10 @@
   border-top: 1px solid var(--line);
 }
 #plans .hd {
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 #plans h3 {
-  font-size: 18px;
-  margin: 34px 0 12px;
+  margin: 40px 0 12px;
 }
 #usual {
   display: grid;
@@ -127,7 +126,7 @@
 .pph small,
 .svp small {
   display: block;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--mute);
 }
 .pph .num {

@@ -89,9 +89,9 @@ function cardHtml(account: AccountWithBalance) {
   const shares = sharesValue(id);
   return `<div class="card">
     <div class="row"><span class="chip">${accountSwatch(type)}${planName(account) || accountType(type).name}</span><button data-ed="acct:${esc(id)}">Edit</button></div>
-    <b>${accountLabel(account)}</b>${owed ? '<span class="mute" style="font-size:13px;margin-bottom:-6px">Owed</span>' : ''}
+    <b>${accountLabel(account)}</b>${owed ? '<span class="mute sm">Owed</span>' : ''}
     <p class="num${isBad ? ' neg' : ''}">${money(balance)}</p>
-    ${shares > 0 ? `<p class="mute" style="font-size:14px">Shares ${moneyWhole(shares)} · Cash ${moneyWhole(balance - shares)}</p>` : ''}
+    ${shares > 0 ? `<p class="mute sm">Shares ${moneyWhole(shares)} · Cash ${moneyWhole(balance - shares)}</p>` : ''}
     ${monthHtml(account)}
   </div>`;
 }

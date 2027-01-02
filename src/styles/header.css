@@ -93,7 +93,7 @@
 .lkb {
   min-height: 32px;
   padding: 0 10px;
-  font-size: 13px;
+  font-size: 14px;
 }
 @media (max-width: 520px) {
   .lkb {

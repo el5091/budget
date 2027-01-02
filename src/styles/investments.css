@@ -1,15 +1,12 @@
 .up {
   color: var(--ok);
 }
-#invest .hd {
-  align-items: center;
-}
 #iv-v {
   font-size: clamp(44px, 6vw, 72px);
   overflow-wrap: anywhere;
 }
 #iv-d {
-  font-size: 18px;
+  font-size: 16px;
 }
 #iv-m:empty,
 #iv-pn:empty {
@@ -113,10 +110,6 @@
 .hgt p {
   margin: 0;
 }
-.hgt h3 {
-  font-size: 20px;
-  overflow-wrap: anywhere;
-}
 .hgt p,
 .hh {
   font-size: 14px;
@@ -158,7 +151,7 @@ button.hh[aria-pressed='true'] {
 @media (max-width: 360px) {
   #invest .hd .flt button {
     padding-inline: 12px;
-    font-size: 15px;
+    font-size: 16px;
   }
 }
 .hh:last-child {
@@ -168,7 +161,7 @@ button.hh[aria-pressed='true'] {
   align-items: center;
   border-top: 1px solid var(--line);
   padding: 14px 0;
-  font-size: 15px;
+  font-size: 16px;
 }
 .hr[data-stock] {
   cursor: pointer;
@@ -428,7 +421,6 @@ button.hh[aria-pressed='true'] {
 .ivn h3,
 #iv-mv h3 {
   margin: 0 0 12px;
-  font-size: 20px;
 }
 .fct {
   display: grid;
@@ -560,10 +552,6 @@ button.hh[aria-pressed='true'] {
   margin-bottom: 8px;
   align-items: start;
 }
-.po h4 {
-  margin: 0;
-  font-size: 17px;
-}
 .po ul {
   margin: 0;
   padding: 0;
@@ -635,10 +623,6 @@ button.hh[aria-pressed='true'] {
 .dvs .hd {
   margin-bottom: 8px;
   align-items: start;
-}
-.dvs h4 {
-  margin: 0;
-  font-size: 17px;
 }
 .dvs ul {
   margin: 0;

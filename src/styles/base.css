@@ -117,6 +117,9 @@ body {
 }
 h1,
 h2,
+h3,
+h4,
+figcaption,
 .num {
   font-family: 'Sofia Sans Condensed', 'Arial Narrow', sans-serif;
   font-weight: 800;
@@ -124,8 +127,15 @@ h2,
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
+/* three sizes of heading: a page's section, a card or window (28px, where those are defined), and a part of one */
+h3,
+h4,
+figcaption {
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
 h2 {
-  font-size: clamp(30px, 4vw, 42px);
+  font-size: clamp(28px, 3.4vw, 36px);
 }
 p {
   margin: 0;
@@ -135,6 +145,9 @@ p {
 }
 .neg {
   color: var(--bad);
+}
+.sm {
+  font-size: 14px;
 }
 .band {
   padding-block: clamp(26px, 4vw, 56px);
@@ -148,9 +161,14 @@ p {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 20px;
-  align-items: end;
+  align-items: center;
   justify-content: space-between;
-  margin-bottom: 22px;
+  margin-bottom: 20px;
+}
+/* what a section is about goes under its heading, and its buttons beside it */
+.hd > p.mute:not(:first-child) {
+  order: 1;
+  flex-basis: 100%;
 }
 .lst + .hd {
   margin-top: 56px;
@@ -507,7 +525,7 @@ textarea {
   padding: 14px 16px;
   border: 2px solid var(--bad);
   border-radius: 12px;
-  font-size: 15px;
+  font-size: 14px;
 }
 #dd {
   position: fixed;
@@ -541,7 +559,7 @@ textarea {
 #dd [data-i] > span {
   flex: 1;
   padding: 6px 0;
-  font-size: 15px;
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 #dd [data-i] > b {
@@ -575,7 +593,7 @@ textarea {
   width: 40px;
   min-height: 40px;
   padding: 0;
-  font-size: 18px;
+  font-size: 20px;
 }
 .cg {
   display: grid;
@@ -593,7 +611,7 @@ textarea {
   min-height: 38px;
   padding: 0;
   background: none;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
@@ -639,11 +657,11 @@ textarea {
 }
 #dd.sheet [data-i] {
   min-height: 52px;
-  font-size: 17px;
+  font-size: 16px;
 }
 #dd.sheet .cg button {
   min-height: 46px;
-  font-size: 17px;
+  font-size: 16px;
 }
 #dd.sheet .ch button {
   width: 48px;
@@ -673,7 +691,7 @@ textarea {
   box-shadow:
     0 0 0 1px var(--dkl),
     0 4px 16px #0005;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   pointer-events: none;
   max-width: 260px;
@@ -738,7 +756,7 @@ table {
 }
 th {
   text-align: left;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--mute);
   font-weight: 500;
   padding: 8px;
@@ -756,7 +774,7 @@ td {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 .chip i {
@@ -816,7 +834,7 @@ td {
   }
   .lst .m {
     order: 5;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--mute);
   }
   .lst .w {
