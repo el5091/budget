@@ -183,7 +183,7 @@ Warnings and questions live on Overview. Someone who starts elsewhere could miss
 
 **Your numbers stays one card.** In today's layout these numbers stack beside the tall flow chart. A grid that keeps reading order cannot do that with separate cards, and guessing rules would make cards jump in ways nobody could predict. Switching its lines on and off gives the same freedom. Part 6 adds single-number cards for those who want them apart.
 
-**What does not move:** the notice about unreadable entries, the starter checklist and the offers (weekly check-in, year in review, budget by paycheck). They come and go by themselves and can already be dismissed. They stay at the top.
+**What does not move:** the notice about unreadable entries, the starter checklist and the offers (weekly check-in, year in review, budget by paycheck). They come and go by themselves and can already be dismissed. They stay at the top. (Since Jan 2027 they stand under the numbers, one at a time: see `simplify-plan.md`, release 1.)
 
 **Warnings cannot get lost.** The attention card takes no space when there is nothing to say. It has no Hide button, and a saved layout that lacks it gets it back at the top. If it sits below the first screen and has something to say, a thin line at the top says "1 thing needs you" and jumps to it.
 

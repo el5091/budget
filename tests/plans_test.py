@@ -185,6 +185,7 @@ with sync_playwright() as pw:
             page.wait_for_selector('#lock', state='hidden')
             wait(900)
         view('overview')
+        page.click('#qst')
         check('payday starts on its plan', page.evaluate("document.querySelector('#pd-plan').selectedOptions[0].textContent"), 'Rent <b>check')
         page.fill('#pd-net', '1500')
         page.click('#pd-go')

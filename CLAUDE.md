@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (3611 checks, see Testing)
+- [x] App complete and tested (3731 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off (it must be on before inviting anyone, README step 9), and new sign-ups are off (checked Dec 22, 2026). People join by invitation (README step 9); sign-ups stay off, and `inviteOnly` in `config.js` hides the form.
@@ -63,12 +63,12 @@ npm test           # build, then every suite (about a minute and a half)
 Six views and the page of one stock, one at a time, addressed as `#/overview`, `#/activity`, `#/plan`, `#/accounts`, `#/invest`, `#/me`. **+ Add** is last at every size. The bar is at the bottom at 760px and below, at the top above that. **+ Add** opens the `#add` dialog from anywhere (`data-add="exp|pay|owed|acct|hold"`). My account (`#/me`) holds all settings; don't put settings elsewhere.
 
 - **First-time setup** (`#su`): balances → paycheck → targets. Drafts stay in memory and save only at the end. Opens by itself once, only when the budget is empty and `cfg/setup.done` is unset.
-- **Starter checklist** (`#chk`). Progress lives in the encrypted record `cfg/setup`: `done`, `hide`, `backup` (last backup date).
+- **What to set up next** (`#chk`, `checklist.ts`): one line with the first step of `ITEMS` that is not done. It is one of the offers below. Progress lives in the encrypted record `cfg/setup`: `done`, `hide`, `backup` (last backup date).
 - **Parts of a tab** (`.parts` buttons, `showPart(id)` in `router.ts`): Activity has Expenses, Paychecks and Repeating; Plan has This month, Goals and Trends.
 
 ## Features (all tested)
 
-- **Monthly flow (Sankey):** gross pay → taxes and take-home → Needs, Wants, Savings, Investments, plus Unassigned, or "From balances" when overspent. Needs and Wants then split into their biggest categories (`flowSplit.ts`; small ones and those without a category become "Other Needs"). Each category has a color of its own (`--cat-*` in base.css, `categoryColor`) that never depends on its size; what is "Other" is gray. Under 560px the categories take the place of their bucket. Banks stay out of it (buckets are paid from any account); when pay went to more than one, `#skb` under it says how much each got. Ghost placeholder when the month is empty.
+- **Monthly flow (Sankey):** gross pay → taxes and take-home → Needs, Wants, Savings, Investments, plus Unassigned, or "From balances" when overspent. Needs and Wants then split into their biggest categories (`flowSplit.ts`; small ones and those without a category become "Other Needs"). Each category has a color of its own (`--cat-*` in base.css, `categoryColor`) that never depends on its size; what is "Other" is gray. Under 560px the categories take the place of their bucket. Banks stay out of it (buckets are paid from any account); when pay went to more than one, `#skb` under it says how much each got. Its card is hidden while the month is empty.
   - Pointing at a bar, tapping it or moving to it by keyboard opens a card (`#skc`, `src/ui/flowCard.ts`) and dims what is not on its path. What it says comes from `src/model/flowExplain.ts`. A click or tap keeps it open; Escape, a click elsewhere, a redraw or locking closes and clears it.
 - **Safe to spend** (`#sts`, current month only; `src/model/safeToSpend.ts`): what can be spent until the day before the next payday (else the month's end). It is the lower of two numbers, and `#sf` shows both sums:
   - Payday is the first paycheck at least half as big as the biggest one on the way, so side income does not end the count.
@@ -86,6 +86,11 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
   - Every picture is drawn from the year's numbers, never decoration posing as data. Backgrounds stay deep and about equally dark, so quick tapping does not flash; bright colors are for the pictures.
   - `moneyType` is the first rule that fits, and its slide always says why.
   - "Hide amounts" replaces every dollar amount, for showing someone the screen. New slides must use `amount()` or `about()`.
+- **Overview answers first:** what it asks is one line, and what it offers comes after the numbers.
+  - **Questions** (`#qst`, `ui/questions.ts`): pay and bills that vary. One line, pay first, with how many more wait; a tap opens its card (`#pdc` or `#blc`), and answering goes on to the next. **Later** moves that rule behind the others until the app is locked. The cards are drawn by nobody else. Questions and warnings share the `attention` card, so neither can be hidden.
+  - **Offers** (`#ofr`, `ui/offers.ts`): one at a time. Order: what gets a budget going (an account, a paycheck, an expense), year in review, weekly check-in, budget by paycheck, then the other steps to set up. Once one was finished or put away, the next comes another day (`localStorage` `bt-offer:{uid}`). A new offer draws itself and goes in the list in `drawOffers`.
+  - Offers stand inside the numbers card, so they follow it when it is moved. Without that card they are last.
+  - **Nothing in it, not shown:** a number (`showNumber`) or a card (`isEmpty` in `dashboard.ts`) without anything behind it is hidden, except while arranging. An empty month still says so under Latest.
 - **Overview as cards** (`model/dashboard.ts`, `ui/dashboard.ts`, `ui/dashCards.ts`, `ui/editDashboard.ts`; `cfg/dash`): moved, resized, hidden and added by the person, or set from one of five layouts (`STARTS`). See `docs/customize-plan.md`.
   - Nothing is saved while it is standard, so everyone else gets a better standard layout by itself. A standard card left out of a saved list comes back; hidden ones are saved with `off`.
   - Warnings (`attention`) can move but never be hidden. `#at-j` leads to them when they are further down, and a dot on the tab says so elsewhere.
@@ -134,7 +139,7 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
 - **Setting aside** (`model/setAside.ts`, `ui/setAside.ts`, `spread` on a repeating expense): with budgets by payday, a bill counts in equal parts in each budget that starts in the time before it is due. Derived only: entries, balances and calendar months (`monthStats`) keep the bill where it was paid. What a budget counts as spent comes from `budgetExpenses()`, never straight from `records.exp`.
   - Ask `viewedPeriod()`, `currentPeriod()` or `periodOf(date)`, and `within(period)` for what is inside. Don't group by `monthOf` for anything about the plan, buckets or the flow chart. Trends, Year in review and exports stay by month on purpose.
   - Every day is in exactly one period. A scheduled payday moves to the day its check really came (by the rule's record id, or one logged by hand within 3 days). Without a schedule, each logged check starts one, and the last stays open (`isOpen`).
-  - Which paycheck: the chosen repeating one, else the one that brings in most. Nothing saved means months, and Overview offers the switch once (`#prc`).
+  - Which paycheck: the chosen repeating one, else the one that brings in most. Nothing saved means months, and Overview offers the switch once (`#prc`), after two paychecks.
   - Dollar targets are saved for a month. Use `periodTargets()` for what one budget gets, and `getTargets()` only to edit them.
   - Say `this ${periodWord()}` in text, and `<span data-tp>` in the page.
 - **Savings goals** (`src/model/goals.ts`): a goal counts real money in one account, never a debt; it is not a pot of its own.
@@ -327,7 +332,7 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
 - `week_test.js` (20) / `weekly_test.py` (67): the week, the usual one, higher bills; the check-in and alerts on screen.
 - `year_test.js` (33) / `year_review_test.py` (66): a year added up by hand; every slide, hiding amounts, a year with huge amounts and long names, every size.
 - `backup_test.py` (22): a budget with every kind of entry and field, backed up and restored into a new account: entries and screens the same, on another device too; damaged and cut-short files; unreadable entries; 6,000 entries; a backup asked for while entries are still opening. **A new kind of entry or field goes in its `EVERYTHING`.**
-- `recovery_test.js` (14) / `recovery_test.py` (71): the key's shape and typing mistakes; making, using, replacing and removing it across devices, a missing key record, backups.
+- `recovery_test.js` (14) / `recovery_test.py` (72): the key's shape and typing mistakes; making, using, replacing and removing it across devices, a missing key record, backups.
 - `bank_income_test.js` (28) / `import_income_test.py` (40): what money in on a statement is, and that nothing counts twice across a savings, a checking and a card file.
 - `money_in_test.js` (20): what other money in raises and leaves alone; `money_in_test.py` (84): logged, repeating, varying, edited, made from an old refund, and transfers.
 - `order_test.js` (6): newest day first, then what was added last.
@@ -348,6 +353,7 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
 - `stock_names_test.js` (19) / `stock_search_test.py` (15): brand names and merging; suggestions by keyboard and mouse, failures, lock, sizes.
 - `invest_page_test.py` (35): the page's totals, names and columns, the price in the form, the chart's scale, sizes in light and dark.
 - `palette_test.js` (34) / `look_test.py` (62): readable colors, trading; theme, start page and colors across devices, locking, signing out.
+- `answer_first_test.py` (119): one question at a time, Later, answering in a row, double taps, lock; offers in order, one a day, and where they stand; numbers and cards with nothing in them.
 - `dashboard_test.js` (37) / `dashboard_test.py` (73): repairing a saved list, rows, layouts; moving by mouse, finger, buttons and keyboard, two devices, warnings that cannot get lost.
 - `cards_test.py` (80): each added card says what its own page says; deleted things, hostile names, 20 cards, locking, sizes.
 - `icons_test.js` (40) / `icons_test.py` (76): what counts as one emoji; choosing, suggestions, where they show and where not.

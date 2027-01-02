@@ -88,7 +88,7 @@ def offers(t):
     t.visit('2026-12-27')
     t.sign_up('offers@example.com')
     check('first, what to set up next', [offered(), text('#chk-go'), page.is_visible('#chk-hide'), page.is_visible('#sample')], [['#chk'], 'Next: Add your accounts 0 of 6 doneStart', False, True])
-    t.fits('#chk,#chk *', 'offer-new')
+    t.fits('#chk,#chk *:not(.vh)', 'offer-new')
     t.add_account('Chase', 'checking', '1000')
     check('then the next step', [text('#chk-t'), page.is_visible('#sample')], ['Next: Set up your paycheck', False])
     page.click('#chk-go')
