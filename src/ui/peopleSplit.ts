@@ -5,7 +5,7 @@ import { money } from '../lib/format.ts';
 import { numberBox } from '../lib/numberBox.ts';
 import { roundCents, toNumber } from '../lib/numbers.ts';
 import { shareOut, shareProblem } from '../model/sharedCosts.ts';
-import type { Person } from '../model/sharedCosts.ts';
+import type { Person } from '../model/types.ts';
 
 const MOST_PEOPLE = 20;
 
@@ -47,6 +47,14 @@ export class PeopleSplit {
   reset(count = 1) {
     this.rows = Array.from({ length: count }, () => ({ who: '', value: '' }));
     this.draw();
+  }
+  load(people: Person[]) {
+    this.rows = people.map(({ who, amount }) => ({ who, value: amount ? String(amount) : '' }));
+    this.draw();
+  }
+  /** For when the element is gone. */
+  forget() {
+    this.rows = [];
   }
   read(): Person[] {
     this.keep();

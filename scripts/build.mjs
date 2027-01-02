@@ -1,4 +1,5 @@
 // Builds the site into dist/: one script, one stylesheet, and the files in public/ as they are.
+import { execFileSync } from 'node:child_process';
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
 
@@ -28,9 +29,19 @@ const fileFor = (entry) =>
     .replace(`${OUT}/`, './');
 cpSync('node_modules/pdfjs-dist/LICENSE', `${OUT}/pdf-license.txt`);
 
+/** The commit this was built from and its day, so a report says which version it is about. */
+function version() {
+  try {
+    return execFileSync('git', ['log', '-1', '--format=%cs %h', '--abbrev=7'], { encoding: 'utf8' }).trim();
+  } catch {
+    return 'unknown';
+  }
+}
+
 await build({
   entryPoints: { app: 'src/main.ts', look: 'src/look.ts' },
   define: {
+    APP_VERSION: JSON.stringify(version()),
     PDF_READER: JSON.stringify(fileFor('src/pdf/reader.ts')),
     PDF_WORKER: JSON.stringify(fileFor('src/pdf/worker.ts')),
   },

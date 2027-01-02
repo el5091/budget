@@ -3,7 +3,7 @@
 import { money } from '../lib/format.ts';
 import { roundCents, sumBy } from '../lib/numbers.ts';
 import { records } from '../state/records.ts';
-import type { Expense, Iou, IsoDate } from './types.ts';
+import type { Expense, Iou, IsoDate, Person, RepeatingExpense } from './types.ts';
 
 export const partsOf = (expenseId: string) => records.owed.filter((o) => o.exp === expenseId);
 export const othersShare = (expense: Expense) => roundCents(sumBy(partsOf(expense.id), (o) => o.amt));
@@ -14,11 +14,6 @@ export const ownShare = (expense: Expense) =>
 export const canShare = ({ cat, amt }: Pick<Expense, 'cat' | 'amt'>) =>
   (cat === 'needs' || cat === 'wants') && amt > 0;
 
-export interface Person {
-  who: string;
-  /** What they pay; 0 for an equal part. */
-  amount: number;
-}
 /** Everyone's part. Those without an amount share the rest equally with you; an odd cent is yours. */
 export function shareOut(total: number, people: Person[]) {
   const fixed = sumBy(people, (p) => p.amount);
@@ -28,9 +23,13 @@ export function shareOut(total: number, people: Person[]) {
   const parts = people.map((p) => p.amount || part);
   return { part, parts, own: roundCents(total - sumBy(parts, (x) => x)) };
 }
+/** A total of zero is one that is not known yet. */
 export function shareProblem(total: number, people: Person[]) {
   if (!people.length || people.some((p) => !p.who)) {
     return 'Say who you split it with.';
+  }
+  if (!total) {
+    return '';
   }
   const { parts, own } = shareOut(total, people);
   if (own < 0) {
@@ -41,10 +40,10 @@ export function shareProblem(total: number, people: Person[]) {
 export const iousFor = (
   expense: { id: string; desc: string; date: IsoDate; amt: number },
   people: Person[],
-  idOf: () => string,
+  idOf: (index: number) => string,
 ): Iou[] =>
   shareOut(expense.amt, people).parts.map((amt, i) => ({
-    id: idOf(),
+    id: idOf(i),
     who: people[i]!.who,
     amt,
     date: expense.date,
@@ -52,6 +51,14 @@ export const iousFor = (
     paid: false,
     exp: expense.id,
   }));
+
+const sharersOf = ({ t, share = [] }: RepeatingExpense, amt: number) =>
+  canShare({ cat: t.cat, amt }) && share.length && !shareProblem(amt, share) ? share : [];
+/** What a repeating bill of some size costs you. */
+export const ownPartOf = (rule: RepeatingExpense, amt: number) => shareOut(amt, sharersOf(rule, amt)).own;
+/** The IOUs of a repeating bill. Their ids are the same on every device, like the bill's own. */
+export const iousOfBill = (rule: RepeatingExpense, bill: Expense) =>
+  iousFor(bill, sharersOf(rule, bill.amt), (i) => `${bill.id}_${i}`);
 
 const listed = (parts: { who: string; amt: number }[]) =>
   parts.map(({ who, amt }) => `${who} ${money(amt)}`).join(', ');

@@ -8,7 +8,8 @@ import { yearlyLimits } from '../src/model/limits.ts';
 import {
   boughtBetween, compareWithIndex, packHistory, priceAt, readPoints, sharesOn, thinOut, unpackHistory, valueOver,
 } from '../src/model/priceHistory.ts';
-import { portfolioFacts, stockFacts, bigMoves, dividends, tidbitFor } from '../src/model/stockFacts.ts';
+import { dividendTotal as dividends } from '../src/model/dividends.ts';
+import { portfolioFacts, stockFacts, bigMoves, tidbitFor } from '../src/model/stockFacts.ts';
 import { clock } from '../src/state/clock.ts';
 import { records } from '../src/state/records.ts';
 

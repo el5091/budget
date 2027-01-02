@@ -33,6 +33,7 @@ import { drawRepeating } from './repeatingList.ts';
 import { drawSortWords } from './sortWordSettings.ts';
 import { drawRecovery } from './recovery.ts';
 import { drawSafeToSpend } from './safeToSpend.ts';
+import { drawSetAside } from './setAside.ts';
 import { drawStock } from './stockPage.ts';
 import { drawSubcategorySettings } from './subcategorySettings.ts';
 import { drawTrends } from './trends.ts';
@@ -68,6 +69,7 @@ export function render() {
   drawMoneyFlow();
   drawPlan(stats);
   drawBreakdown();
+  drawSetAside();
   drawGoals();
   drawTrends();
   drawExpenses();

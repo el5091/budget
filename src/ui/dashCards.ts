@@ -9,12 +9,12 @@ import { accountName, balanceOf, findAccount, netWorth, trend, viewedStats } fro
 import { NUMBER_PARTS, goalsInOrder, keyOf, kindOf } from '../model/dashboard.ts';
 import { goalProgress } from '../model/goals.ts';
 import { gainSinceBought, holdingValue, ownedHoldings, previousPrice, quoteFor } from '../model/holdings.ts';
-import { isCurrentViewed, periodWord, viewedPeriod } from '../model/period.ts';
+import { isCurrentViewed, periodWord } from '../model/period.ts';
 import { safeToSpend } from '../model/safeToSpend.ts';
+import { viewedBreakdown } from '../model/setAside.ts';
 import { inOrder, investSettings } from '../model/stockOrder.ts';
 import {
   SPLIT_BUCKETS,
-  breakdown,
   categoryByRef,
   categoryColor,
   categoryRef,
@@ -147,9 +147,7 @@ function categoryBody(ref: string): CardBody {
     return gone('Category');
   }
   const { name } = category;
-  const slices = SPLIT_BUCKETS.flatMap((bucket) => breakdown(records.exp, bucket, viewedPeriod())).filter(
-    (slice) => slice.name === name,
-  );
+  const slices = SPLIT_BUCKETS.flatMap(viewedBreakdown).filter((slice) => slice.name === name);
   const usual = sumBy(slices, (s) => s.usual ?? 0);
   return {
     name,

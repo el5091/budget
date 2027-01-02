@@ -638,3 +638,27 @@ button.hh[aria-pressed='true'] {
     grid-column: 1/3;
   }
 }
+.dvs .hd {
+  margin-bottom: 8px;
+  align-items: start;
+}
+.dvs h4 {
+  margin: 0;
+  font-size: 17px;
+}
+.dvs ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dvs li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(44px, auto);
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  border-top: 1px solid var(--line);
+}
+.dvs li > :nth-child(3) {
+  justify-self: end;
+}

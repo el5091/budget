@@ -3,16 +3,17 @@
 import { $, esc, setHtml } from '../lib/dom.ts';
 import { moneyWhole } from '../lib/format.ts';
 import { splitForFlow } from '../model/flowSplit.ts';
-import { SPLIT_BUCKETS, breakdown, categoryColor, categoryIcon } from '../model/subcategories.ts';
+import { SPLIT_BUCKETS, categoryColor, categoryIcon } from '../model/subcategories.ts';
 import type { SplitBucket } from '../model/subcategories.ts';
-import { periodWord, viewedPeriod } from '../model/period.ts';
+import { viewedBreakdown } from '../model/setAside.ts';
+import { periodWord } from '../model/period.ts';
 import { sumBy } from '../lib/numbers.ts';
 import { viewedStats } from '../model/balances.ts';
 import type { MonthStats } from '../model/balances.ts';
 import { BUCKETS, categoryInfo, perBucket } from '../model/buckets.ts';
 import { explainFlow, landedIn, moneyInName } from '../model/flowExplain.ts';
 import type { FlowSubject } from '../model/flowExplain.ts';
-import { isLoaded, records } from '../state/records.ts';
+import { isLoaded } from '../state/records.ts';
 import { setFlowBars } from './flowCard.ts';
 
 const GAP = 24;
@@ -66,7 +67,7 @@ function withoutNegatives(stats: MonthStats): MonthStats {
 function categoryNodes(spent: number, isNarrow: boolean) {
   const nodesOf = (bucket: SplitBucket): FlowNode[] => {
     const { name } = categoryInfo(bucket);
-    const parts = splitForFlow(breakdown(records.exp, bucket, viewedPeriod()), {
+    const parts = splitForFlow(viewedBreakdown(bucket), {
       most: isNarrow ? 4 : 5,
       smallest: spent * 0.03,
       other: `Other ${name}`,

@@ -104,9 +104,19 @@ export interface RepeatingPaycheck extends RepeatingBase {
   /** Paid on the business day before a weekend or bank holiday. */
   adj?: boolean;
 }
+/** Someone who shares an expense. */
+export interface Person {
+  who: string;
+  /** What they pay; 0 for an equal part. */
+  amount: number;
+}
 export interface RepeatingExpense extends RepeatingBase {
   kind: 'exp';
   t: ExpenseTemplate;
+  /** With budgets by payday: part of it counts in each budget that leads up to it, not all in the one it is paid in. */
+  spread?: boolean;
+  /** Who pays a part of it each time. Logging it makes their IOUs. */
+  share?: Person[];
 }
 export type Repeating = RepeatingPaycheck | RepeatingExpense;
 
@@ -276,6 +286,8 @@ export interface PeriodSettings extends Saved {
   by: 'month' | 'pay';
   /** The repeating paycheck that starts each one, or "any" for every paycheck logged. Without it, the main one. */
   rule?: string;
+  /** How often pay comes, for paychecks that are logged one by one. */
+  every?: Frequency;
 }
 
 /** How the app looks. What is missing is standard; a name this version does not know is kept and not used. */

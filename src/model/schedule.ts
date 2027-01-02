@@ -1,4 +1,14 @@
-import { DAY_MS, addDays, compactDate, parseDate, toIsoDate } from '../lib/dates.ts';
+import {
+  DAY_MS,
+  addDays,
+  addMonths,
+  compactDate,
+  dayOf,
+  monthEnd,
+  monthOf,
+  parseDate,
+  toIsoDate,
+} from '../lib/dates.ts';
 import { optionHtml } from '../lib/dom.ts';
 import type { Frequency, IsoDate, Repeating } from './types.ts';
 
@@ -54,9 +64,28 @@ export function scheduledBetween(rule: Schedule, from: IsoDate, to: IsoDate): Is
   return dates;
 }
 
+/** The scheduled date before one. */
+export function previousDate({ freq, day }: Pick<Schedule, 'freq' | 'day'>, date: IsoDate): IsoDate {
+  if (freq === 'weekly' || freq === 'biweekly') {
+    return addDays(date, freq === 'weekly' ? -7 : -14);
+  }
+  const month = monthOf(date);
+  if (freq === 'semi') {
+    return dayOf(date) >= 15 ? `${month}-01` : `${addMonths(month, -1)}-15`;
+  }
+  const end = monthEnd(addMonths(month, -1));
+  return `${monthOf(end)}-${String(Math.min(day || dayOf(date), dayOf(end))).padStart(2, '0')}`;
+}
+
 /** The same on every device, so logging one twice cannot count it twice. */
 export const entryIdFor = (rule: Pick<Repeating, 'id'>, scheduled: IsoDate) =>
   `r${rule.id}_${compactDate(scheduled)}`;
+
+/** The scheduled date in the id of a logged entry. One moved or paid late keeps it. */
+export function scheduledFor({ id, date }: { id: string; date: IsoDate }): IsoDate {
+  const [, year, month, day] = /_(\d{4})(\d\d)(\d\d)$/.exec(id) ?? [];
+  return year ? `${year}-${month}-${day}` : date;
+}
 
 /** The last date already dealt with, or the day before the start. */
 export const lastHandled = (rule: Schedule) => rule.last || addDays(rule.start, -1);

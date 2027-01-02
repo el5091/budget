@@ -339,6 +339,14 @@
                 <svg id="donut" viewBox="0 0 200 200" role="img" aria-label="Spending by bucket"></svg>
                 <div id="bars"></div>
               </div>
+              <div id="sa" hidden>
+                <h3>Set aside for big bills</h3>
+                <p class="mute">
+                  These come less often than your paychecks. Set aside for one, and each budget before it
+                  counts an equal part, so no single paycheck has to carry it all.
+                </p>
+                <div id="sa-l"></div>
+              </div>
               <div id="bd" hidden>
                 <div class="hd">
                   <h3>Where it went</h3>
@@ -371,6 +379,7 @@
                   </select></label
                 >
                 <label id="pr-rw" hidden>Starting with<select id="pr-r"></select></label>
+                <label id="pr-ew" hidden>How often are you paid?<select id="pr-e"></select></label>
                 <p class="mute" id="pr-n"></p>
               </div>
               <h3>Paychecks <span data-tp>this month</span></h3>
@@ -813,6 +822,20 @@
                   <p class="mute">Five short pointers to what is where.</p>
                 </div>
                 <button id="me-tour">Show me around</button>
+              </div>
+              <div class="set">
+                <div>
+                  <b>Guide</b>
+                  <p class="mute">How everything works, on one page.</p>
+                </div>
+                <button id="me-gd">Open guide</button>
+              </div>
+              <div class="set">
+                <div>
+                  <b>Something wrong?</b>
+                  <p class="mute">You see the whole report before it goes anywhere.</p>
+                </div>
+                <button id="me-rp">Report a problem</button>
               </div>
               <p class="mute" id="me-legal" data-accounts>
                 <a href="privacy.html" target="_blank" rel="noopener">Privacy and terms</a>
@@ -1445,6 +1468,49 @@
         <div id="uw-b"></div>
         <button type="button" id="uw-x">Close</button>
       </div>
+    </dialog>
+    <dialog id="rp" aria-labelledby="rp-t">
+      <div class="dg">
+        <h2 id="rp-t">Report a problem</h2>
+        <label
+          >What went wrong?<textarea
+            id="rp-m"
+            maxlength="3000"
+            placeholder="What you did, what you expected, and what happened instead"
+          ></textarea>
+        </label>
+        <p class="mute" style="font-size: 14px">
+          Leave out names, amounts and passwords. Only this is added, nothing from your budget:
+        </p>
+        <p class="rpi" id="rp-i"></p>
+        <p class="mute" style="font-size: 14px">
+          Copy it and send it to the person who invited you, or post it on GitHub. That needs a GitHub
+          account, and everyone can read it there.
+        </p>
+        <p class="err" role="alert" id="rp-e"></p>
+        <div class="row">
+          <button class="pri" id="rp-cp">Copy</button><button id="rp-gh">Post on GitHub</button
+          ><button id="rp-x">Cancel</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="dv" aria-labelledby="dv-t">
+      <form class="dg" id="dv-f" autocomplete="off">
+        <h2 id="dv-t"></h2>
+        <label>Amount<input id="dv-m" data-num="2" inputmode="decimal" placeholder="0.00" /></label>
+        <label>Day it was paid<input type="date" id="dv-d" /></label>
+        <label id="dv-aw">Account<select id="dv-a"></select></label>
+        <label class="ck" id="dv-cw"
+          ><input type="checkbox" id="dv-c" checked /><span id="dv-ct"></span
+        ></label>
+        <p class="mute" id="dv-cn" style="font-size: 14px">
+          Untick it if it bought more shares, or if the balance already includes it.
+        </p>
+        <p class="err" role="alert" id="dv-e"></p>
+        <div class="row">
+          <button class="pri">Add dividend</button><button type="button" id="dv-x">Cancel</button>
+        </div>
+      </form>
     </dialog>
     <dialog id="wl">
       <form class="dg" id="wl-f" autocomplete="off">

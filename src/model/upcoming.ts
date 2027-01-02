@@ -5,6 +5,7 @@ import { groupBy, roundCents, sumBy } from '../lib/numbers.ts';
 import { isSameShop, shopKey } from './bankMatch.ts';
 import { nameOfPay } from './moneyIn.ts';
 import { amountPaidTo, paidAccountIds, splitAmounts } from './paychecks.ts';
+import { ownPartOf } from './sharedCosts.ts';
 import { entryIdFor, nextDate, nextDateAfter, paydayFor } from './schedule.ts';
 import type {
   Category,
@@ -28,6 +29,8 @@ export interface Coming {
   kind: Category | 'pay';
   /** Null when it varies and nothing is known about it. */
   amount: number | null;
+  /** Your share, when others pay part of it. */
+  own?: number;
   /** A guess at an amount that varies. */
   estimated: boolean;
   /** The day it was due, for what still waits for its amount. It counts as coming today. */
@@ -173,7 +176,10 @@ export function comingUp(
       const on = (date: IsoDate) =>
         rule.kind === 'pay'
           ? comingPaycheck(date, rule.t, ref, expected)
-          : comingExpense(date, rule.t, ref, expected);
+          : {
+              ...comingExpense(date, rule.t, ref, expected),
+              ...(rule.share && expected.amount ? { own: ownPartOf(rule, expected.amount) } : {}),
+            };
       return [...datesAhead(rule, today, until)].flatMap(({ scheduled, date }) => {
         if (date > today) {
           return [on(date)];

@@ -52,6 +52,9 @@ function rowHtml(rule: Repeating) {
   if (to) {
     details.push(`to ${to}`);
   }
+  if (rule.kind === 'exp' && rule.share?.length) {
+    details.push(`split with ${rule.share.map((p) => esc(p.who)).join(', ')}`);
+  }
   return `<div class="rrow${rule.active ? '' : ' off'}" data-ed="${refTo('rec', rule)}"><b>${esc(name)}</b><span class="num" style="font-size:22px">${amount}</span><button data-tog="${esc(rule.id)}">${rule.active ? 'Pause' : 'Resume'}</button><span class="m mute">${details.join(' · ')}</span></div>`;
 }
 
