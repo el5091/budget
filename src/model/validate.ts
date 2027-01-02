@@ -166,6 +166,7 @@ const READERS: Record<Collection, (value: unknown) => Fields> = {
     savings: optionalNumber,
     invest: optionalNumber,
     backup: optionalText,
+    since: (value) => (isIsoDate(value) ? value : undefined),
     cats: (value) => (value == null ? undefined : mapOf(listOf(readSubcategory))(value)),
     list: (value) => (value == null ? undefined : listOf(readSubcategory)(value)),
     words: (value) => (value == null ? undefined : mapOf(listOf(requiredText))(value)),

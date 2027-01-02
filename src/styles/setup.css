@@ -7,7 +7,7 @@
   align-items: center;
 }
 #su-st {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
 }
 #su-st[data-l='1'] i:first-child {
   background: currentColor;
@@ -15,38 +15,6 @@
 #su-b {
   display: grid;
   gap: 10px;
-}
-.sur {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) 36px;
-  gap: 10px;
-  align-items: end;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
-}
-.sur .x {
-  min-height: 44px;
-}
-.sut {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 2px 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
-}
-.sut .mute {
-  font-size: 14px;
-  grid-row: 2;
-}
-.sut .mute:empty {
-  display: none;
-}
-.sut .pc {
-  grid-area: 1/2/3/3;
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 @media (max-width: 600px) {
   #su {
@@ -61,19 +29,9 @@
   #su h2 {
     font-size: 28px;
   }
-  .sur {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .sur label:first-child {
+}
+@media (max-width: 400px) {
+  #su .edf label {
     grid-column: 1/-1;
-    padding-right: 46px;
-  }
-  .sur {
-    position: relative;
-  }
-  .sur .x {
-    position: absolute;
-    right: 0;
-    top: 21px;
   }
 }

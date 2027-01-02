@@ -1,4 +1,4 @@
-/* Where a paycheck goes: one account, or several. Used in setup, the paycheck form, the edit window and the
+/* Where a paycheck goes: one account, or several. Used in the paycheck form, the edit window and the
    payday card. Each part has an amount or a percentage; the last account, #<key>-to, gets the rest. */
 import { $select, accountOptions, closest, find } from '../lib/dom.ts';
 import type { Named } from '../lib/dom.ts';
@@ -23,18 +23,16 @@ export class SplitEditor {
   private lastMain = '';
 
   readonly key: string;
-  private readonly accounts: () => Named[];
 
-  constructor(key: string, accounts: () => Named[] = assetAccounts) {
+  constructor(key: string) {
     this.key = key;
-    this.accounts = accounts;
     SplitEditor.all.set(key, this);
   }
 
   /** The whole editor, for the form it goes in. Call draw() or load() once it is on the page. */
   html(selectedId?: string) {
     const { key } = this;
-    const accounts = this.accounts();
+    const accounts = assetAccounts();
     // an entry may point at an account that is not offered for new ones
     const other = accounts.some((a) => a.id === selectedId) ? undefined : findAccount(selectedId);
     const offered = other ? [...accounts, other] : accounts;
@@ -48,7 +46,7 @@ export class SplitEditor {
   }
   private get freeAccounts() {
     const taken = new Set([this.main.value, ...this.rows.map((r) => r.to)]);
-    return this.accounts().filter((a) => !taken.has(a.id));
+    return assetAccounts().filter((a) => !taken.has(a.id));
   }
 
   setRows(rows: SplitRow[]) {
@@ -96,7 +94,7 @@ export class SplitEditor {
     if (!box) {
       return;
     }
-    const accounts = this.accounts();
+    const accounts = assetAccounts();
     for (const row of this.rows) {
       if (!accounts.some((a) => a.id === row.to)) {
         row.to = '';

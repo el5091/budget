@@ -52,9 +52,6 @@ export function readDetailedType(value: string): Pick<Account, 'type' | 'plan'> 
   return { type, ...(plan ? { plan } : {}) };
 }
 
-export const accountTypeOptions = (selected?: string) =>
-  ACCOUNT_TYPES.map((t) => optionHtml(t.key, t.name, t.key === selected)).join('');
-
 export const accountSwatch = (key: string) =>
   isOwedType(key)
     ? '<i style="background:none;box-shadow:inset 0 0 0 2px var(--debt)"></i>'

@@ -13,10 +13,11 @@ import { aheadText, wholePlan } from '../model/payAhead.ts';
 import type { WholePlan } from '../model/payAhead.ts';
 import { planTotal } from '../model/plans.ts';
 import type { MonthPlan } from '../model/plans.ts';
-import { convertTargets, getTargets, isAmountTarget, periodTargets } from '../model/targets.ts';
+import { TARGETS_ID, convertTargets, getTargets, isAmountTarget, periodTargets } from '../model/targets.ts';
 import type { Targets } from '../model/types.ts';
 import { clock } from '../state/clock.ts';
-import { saveRecord } from '../state/records.ts';
+import { records, saveRecord } from '../state/records.ts';
+import { setupProgress } from '../state/setupProgress.ts';
 import { drawPaycheckPlans } from './paycheckPlans.ts';
 import { perPeriodNote, viewedName } from './period.ts';
 import { stepper } from './stepper.ts';
@@ -30,7 +31,16 @@ const rowHtml = ({ key, name, color }: BucketInfo) =>
 const usualHtml = ({ key, name, color }: BucketInfo) =>
   `<div class="us">${chip(color, name)}<span class="pct">${stepper(`id="t-${key}" aria-label="${name} target"`, name)}<span class="mute" id="b-${key}-u">%</span></span></div>`;
 
+/** Says once where the split comes from, to someone who was never asked about it. */
+function drawStartingSplit() {
+  const isOwn = records.cfg.some((c) => c.id === TARGETS_ID);
+  $('#pl-st').hidden = isOwn || !setupProgress().since;
+  $('#pl-stt').textContent =
+    `Your plan starts at ${BUCKETS.map((b) => b.startPercent).join(' / ')}, a common split. Change it under “How you split your pay”, or keep it.`;
+}
+
 export function drawPlan(stats: MonthStats) {
+  drawStartingSplit();
   const targets = periodTargets();
   $('#pv [data-s=month]').textContent = $('#b-h').textContent = viewedName();
   const month = wholePlan(viewedPeriod(), stats);
@@ -151,6 +161,10 @@ function setUnits(unit: 'pct' | 'amt') {
 }
 
 export function initPlan() {
+  $('#pl-keep').addEventListener('click', () => {
+    void saveRecord('cfg', getTargets());
+    toast('Saved how you split your pay');
+  });
   $('#bars').innerHTML = BUCKETS.map(rowHtml).join('');
   $('#usual').innerHTML = BUCKETS.map(usualHtml).join('');
   for (const { key } of BUCKETS) {

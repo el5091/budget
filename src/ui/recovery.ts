@@ -41,13 +41,6 @@ function reset() {
   $('#rk-2').hidden = true;
   $('#rk-go').textContent = 'Continue';
 }
-/** The same window, as the last step of the setup. */
-export function offerRecovery() {
-  openRecovery();
-  $('#rk-t').textContent =
-    `One last thing. Nobody can reset your passphrase for you. ${$('#rk-t').textContent}`;
-  $('#rk-x').textContent = 'Not now';
-}
 export function openRecovery() {
   reset();
   $('#rk-x').textContent = 'Cancel';

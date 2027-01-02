@@ -107,10 +107,12 @@
 /* room for the + − × ÷ strip, so it does not cover the line under the amount. It goes away a moment later than the
    strip, or what is being tapped would move from under the finger */
 @media (pointer: coarse) {
-  .frm .amt {
+  .frm .amt,
+  #su .amt {
     transition: margin-bottom 0s 0.3s;
   }
-  .frm .amt:focus-within {
+  .frm .amt:focus-within,
+  #su .amt:focus-within {
     margin-bottom: 56px;
     transition: none;
   }

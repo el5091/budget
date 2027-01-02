@@ -228,6 +228,10 @@ export interface SetupProgress {
   done?: IsoDate;
   backup?: IsoDate;
   hide?: boolean;
+  /** The day the two questions were answered. Only people who started with them have it. */
+  since?: IsoDate;
+  /** Said to have no other accounts than the first. */
+  only?: boolean;
 }
 
 /** The weekly check-in: the last day of the newest week that was looked at or skipped. */

@@ -32,5 +32,7 @@ eq(readRecord('pay', { ...paycheck, plan }), { ...paycheck, plan }, 'a paycheck 
 eq(readRecord('pay', { ...paycheck, plan: { needs: '5' } })?.plan, { needs: 5, wants: 0, savings: 0, invest: 0 }, 'gaps in a plan are 0');
 eq(readRecord('pay', { ...paycheck, plan: { needs: 'x' } }), null, 'a plan that is not numbers');
 eq(readRecord('cfg', { name: 7, ...plan }), null, 'a saved plan needs a real name');
+eq(readRecord('cfg', { done: '2027-01-04', since: 'soon' }), { done: '2027-01-04' }, 'a strange start date never hides the settings');
+eq(readRecord('cfg', { since: '2027-01-04', only: true }), { since: '2027-01-04', only: true }, 'how someone started');
 console.log(`${n - fail}/${n} model checks passed`);
 process.exit(fail ? 1 : 0);

@@ -22,13 +22,14 @@ try:
       ctx.clock.set_fixed_time(day+'T12:00:00');p.goto(WEB);W(1800)
       if J("!document.querySelector('#lock').hidden") and p.is_visible('#lk-p1'): p.fill('#lk-p1',PHRASE);p.click('#lk-go');p.wait_for_selector('#lock',state='hidden');W(900)
       answer()
-    # setup: the amount varies, a tenth goes to savings
+    # setup: the amount varies; afterwards a tenth goes to savings
     on('2026-12-21');p.click('#au-sw');p.fill('#au-e','pay@example.com');p.fill('#au-p',SIGN);p.click('#au-go');p.wait_for_selector('#lk-p2');p.fill('#lk-p1',PHRASE);p.fill('#lk-p2',PHRASE);p.click('#lk-go');p.wait_for_selector('#su-go')
-    p.locator('#su-b input[data-num]').nth(0).fill('1000');p.locator('#su-b input[data-num]').nth(1).fill('500');p.click('#su-go')
-    ck('setup starts on "varies"',p.input_value('#su-vary'),'1');ck('and does not ask for gross',vis('#su-gross'),False)
-    p.fill('#su-next','2026-12-25');p.click('#su-sadd');pick('#su-s0-to','Savings');p.fill('#su-s0-v','110');T('[data-row="0"] [data-spu="pct"]');p.click('#su-go');ck('over 100% refused','more than' in V('#su-e'),True)
-    p.fill('#su-s0-v','10');p.fill('#su-net','1800');ck('says who gets the rest',V('#su-snote'),'$1,620.00 the rest');p.click('#su-go');p.click('#su-bk');ck('split survives going back',[p.input_value('#su-s0-v'),J("document.querySelector('#su-s0-to').selectedOptions[0].textContent")],['10','Savings'])
-    p.fill('#su-net','');p.click('#su-go');ck('typical amount is optional',V('#su-n'),'Step 3 of 3');p.click('#su-go');W(900);J("document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
+    p.fill('#su-bal','1000');p.click('#su-go');ck('setup does not ask for gross',vis('#su-gross'),False);p.fill('#su-next','2026-12-25');p.click('#su-go');W(900)
+    ck('typical amount is optional',vis('#su'),False);T('#nv-add');T('.tabs button[data-t=acct]');p.fill('#a-name','Savings');p.select_option('#a-type','savings');p.fill('#a-bal','500');T('#f-acct .pri');W(700)
+    rule=lambda:(J("document.querySelector('.rrow[data-ed]').click()"),W(300))
+    rule();ck('setup makes it vary',[p.is_checked('#ed-vary'),p.is_checked('#ed-adj')],[True,True]);T('#ed-sadd');pick('#ed-s0-to','Savings');p.fill('#ed-s0-v','110');T('#ed-spl [data-row="0"] [data-spu="pct"]');T('#ed-s');ck('over 100% refused','more than' in V('#ed-e'),True)
+    p.fill('#ed-s0-v','10');p.fill('#ed-net','1800');ck('says who gets the rest',V('#ed-snote'),'$1,620.00 the rest');p.fill('#ed-net','');T('#ed-s');W(700);rule();ck('split is kept',[p.input_value('#ed-s0-v'),J("document.querySelector('#ed-s0-to').selectedOptions[0].textContent")],['10','Savings']);T('#ed-c')
+    ck('nothing logged by itself',[card('Checking'),vis('#pdc'),pays()],['$1,000.00',False,[]]);ck('repeating list says it varies','Varies' in V('#recl') and 'Dec 24' in V('#recl'),True)
     ck('nothing logged by itself',[card('Checking'),vis('#pdc'),pays()],['$1,000.00',False,[]]);ck('repeating list says it varies','Varies' in V('#recl') and 'Dec 24' in V('#recl'),True)
     on('2026-12-23');ck('no question before payday',vis('#pdc'),False)
     # Christmas is a Friday: the money comes on Thursday

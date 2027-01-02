@@ -25,7 +25,7 @@ export function periodTargets(): Targets {
 export const targetAmount = (targets: Targets, bucket: Bucket, income: number) =>
   isAmountTarget(targets, bucket) ? targets[bucket] : (income * targets[bucket]) / 100;
 
-export const unitFields = (unit: 'pct' | 'amt') =>
+const unitFields = (unit: 'pct' | 'amt') =>
   Object.fromEntries(BUCKETS.map((b) => [`m_${b.key}`, unit])) as Pick<Targets, `m_${Bucket}`>;
 
 /** Turns every target into dollars, or into percent. Switching there and back changes nothing. */
