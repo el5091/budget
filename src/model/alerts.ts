@@ -7,10 +7,11 @@ import { assetAccounts, balanceToday, periodStats } from './balances.ts';
 import { isExtra } from './moneyIn.ts';
 import { currentPeriod, within } from './period.ts';
 import type { Period } from './period.ts';
-import { monthPlan, planFor, sharesOf, withPlan } from './plans.ts';
+import { payAhead } from './payAhead.ts';
+import { monthPlan } from './plans.ts';
 import { isSetAside } from './setAside.ts';
 import { isAmountTarget, periodTargets } from './targets.ts';
-import type { IsoDate, Paycheck } from './types.ts';
+import type { IsoDate } from './types.ts';
 import { comingUp, outlookFor } from './upcoming.ts';
 import type { Coming } from './upcoming.ts';
 
@@ -44,33 +45,11 @@ function shortAccounts(coming: Coming[]): Alert[] {
   });
 }
 
-/** Paychecks that repeat and are still to come in this budget, and whether the size of each is known. */
-function paychecksAhead(coming: Coming[], period: Period) {
-  const isInside = within(period);
-  const ahead: Paycheck[] = [];
-  let isKnown = true;
-  for (const { kind, ref, amount, date, due, extra } of coming) {
-    const rule = records.rec.find((r) => r.id === ref.id);
-    if (kind !== 'pay' || rule?.kind !== 'pay' || !isInside(due ?? date)) {
-      continue; // one dated ahead is already among its paychecks
-    }
-    if (extra === 'kept' || (extra && amount === null)) {
-      continue;
-    }
-    isKnown &&= amount !== null;
-    const { plan, net } = rule.t;
-    // without a usual amount a plan has no shares to go by
-    const planned = plan && net > 0 && amount ? planFor(sharesOf(plan, net), amount) : undefined;
-    ahead.push(withPlan({ ...rule.t, id: ref.id, date, net: amount ?? 0 }, planned));
-  }
-  return { ahead, isKnown };
-}
-
 function bucketAlerts(coming: Coming[], period: Period): Alert[] {
   const isInside = within(period);
   const targets = periodTargets();
   const stats = periodStats(period);
-  const { ahead, isKnown } = paychecksAhead(coming, period);
+  const { ahead, isKnown } = payAhead(period, coming);
   const paychecks = [...stats.paychecks, ...ahead];
   const hasPay = paychecks.some((p) => !isExtra(p));
   const { total } = monthPlan(paychecks, targets);

@@ -4,7 +4,7 @@ Edwin's personal budget tracker, built in a claude.ai chat (Dec 2026) and moved 
 
 ## Status and next steps
 
-- [x] App complete and tested (3139 checks, see Testing)
+- [x] App complete and tested (3187 checks, see Testing)
 - [x] Public repo `el5091/budget` created and pushed; served by GitHub Pages at https://el5091.github.io/budget/ (Dec 12, 2026)
 - [x] Supabase project `cpuojrqilhcbiqeergga` created, `supabase-setup.sql` run, URL + **publishable** key in `public/config.js` (Dec 12, 2026). Never accept or commit an `sb_secret_` key.
 - [x] **Confirm email** is off (it must be on before inviting anyone, README step 9), and new sign-ups are off (checked Dec 22, 2026). People join by invitation (README step 9); sign-ups stay off, and `inviteOnly` in `config.js` hides the form.
@@ -74,6 +74,8 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
   - Payday is the first paycheck at least half as big as the biggest one on the way, so side income does not end the count.
   - Money: checking and cash, minus bills due before payday, all that is owed on credit cards, and goals kept in those accounts. A planned card payment is not counted again. If later paychecks do not cover the bills after them, that much is kept back too (`later`). Savings and investments never count.
   - Plan: what is left of Needs and Wants after bills still to come. Unknown until the month has a paycheck, unless both targets are in dollars.
+  - Pay still to come counts when its size is known: what the whole budget has left after its bills is spread evenly over its days, and the part until payday is used if that is more than the pay so far leaves (`plan.share`). So rent paid from the first check is not overspending.
+- **Pay still to come** (`src/model/payAhead.ts`): `wholePlan(period, stats)` is the plan with repeating paychecks that have not come yet. Plan, the bars on Overview and "Left to assign" use it, with "about" on targets that are shares of pay, and alerts use the same `payAhead`. Use it, not `monthPlan`, for anything shown as a target. Pay of an unknown size is left out, and then nothing is called over a percent target.
 - **Alerts** (`#al-l`, current month only; `src/model/alerts.ts`): an account that runs short within 14 days, Needs or Wants over plan (or about to be, once the month's bills are paid), and Wants nearly used up. Nothing is saved; they go away when no longer true.
   - Paychecks still to come this month count toward the plan here. When the size of one is not known, targets in percent are not judged.
 - **Weekly check-in** (`#wkc` on Overview, `#wk`; `src/model/week.ts`, `src/ui/weekly.ts`): looks back at the last full week, Sunday to Saturday. It is offered until done or skipped; `cfg/checkin` keeps `done` (that week's Saturday) and `off`.
@@ -310,7 +312,8 @@ Six views and the page of one stock, one at a time, addressed as `#/overview`, `
 - `money_in_test.js` (20): what other money in raises and leaves alone; `money_in_test.py` (84): logged, repeating, varying, edited, made from an old refund, and transfers.
 - `order_test.js` (6): newest day first, then what was added last.
 - `refunds_test.py` (34): by hand, edited, imported, and what they do to every total.
-- `safe_test.js` (42) / `safe_test.py` (37): what counts and until when; the number, its explanation, hiding and locking.
+- `fair_plan_test.py` (39): with one of two paychecks in and rent paid, Plan, Overview and safe to spend count the second; really over is still over.
+- `safe_test.js` (51) / `safe_test.py` (37): what counts and until when; the number, its explanation, hiding and locking.
 - `quick_test.js` (33) / `quick_test.py` (32): reading a line; filling in the form.
 - `search_test.py` (45): every month, long results, the parts of Plan.
 - `accounts_test.py` (108): codes, invitations, password and email changes, deleting, storage limits, the privacy page.

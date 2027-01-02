@@ -31,6 +31,12 @@ function noteOf(safe: SafeToSpend) {
 
 const hasSetAside = () => bigBills().some((b) => b.isOn);
 
+/** Pay that is on its way counts, but only the days until payday can be spent. */
+const shareRows = ({ left, share }: NonNullable<SafeToSpend['plan']>): Row[] =>
+  share && share.rest > left
+    ? [[`Kept for after payday (${share.ofDays - share.days} of ${share.ofDays} days)`, left - share.rest]]
+    : [];
+
 type Row = [label: string, amount: number];
 const rowsHtml = (rows: Row[], [label, total]: Row, isLower: boolean) =>
   `<dl${isLower ? ' class="low"' : ''}>${rows.map(([name, n]) => `<div><dt>${name}</dt><dd>${money(n)}</dd></div>`).join('')}<div class="tot"><dt>${label}</dt><dd>${money(total)}</dd></div></dl>`;
@@ -56,9 +62,13 @@ function explanationHtml(safe: SafeToSpend) {
   const planned = plan
     ? rowsHtml(
         [
-          [`Needs and Wants this ${periodWord()}`, plan.planned],
+          [
+            `Needs and Wants this ${periodWord()}${plan.share ? ', with pay still to come' : ''}`,
+            plan.planned,
+          ],
           [hasSetAside() ? 'Spent or set aside so far' : 'Spent so far', -plan.spent],
           ['Bills still to come', -plan.bills],
+          ...shareRows(plan),
         ],
         ['Left in your plan', plan.left],
         !isMoneyLower,

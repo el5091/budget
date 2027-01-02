@@ -28,6 +28,12 @@
   font-size: 13px;
   color: var(--mute);
 }
+#k-left-n {
+  font-size: 13px;
+}
+#k-left-n:empty {
+  display: none;
+}
 #sk {
   width: 100%;
   display: block;

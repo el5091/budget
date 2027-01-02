@@ -7,10 +7,12 @@ import { balanceToday, findAccount, periodStats } from './balances.ts';
 import { goalProgress } from './goals.ts';
 import { isExtra } from './moneyIn.ts';
 import { currentPeriod } from './period.ts';
+import type { Period } from './period.ts';
+import { wholePlan } from './payAhead.ts';
 import { monthPlan } from './plans.ts';
 import { heldFor, isSetAside } from './setAside.ts';
 import { isAmountTarget, periodTargets } from './targets.ts';
-import type { Account, IsoDate } from './types.ts';
+import type { Account, IsoDate, Plan } from './types.ts';
 import { comingUp } from './upcoming.ts';
 import type { Coming } from './upcoming.ts';
 
@@ -45,8 +47,15 @@ export interface SafeToSpend {
     later: number;
     left: number;
   };
-  /** Needs and Wants together; null while this budget has no plan to go by. */
-  plan: { planned: number; spent: number; bills: number; left: number } | null;
+  /** Needs and Wants together; null while this budget has no plan to go by. With `share`, pay still to come was
+      counted: `rest` is what the whole budget has left, and `left` the part of it until payday. */
+  plan: {
+    planned: number;
+    spent: number;
+    bills: number;
+    left: number;
+    share?: { rest: number; days: number; ofDays: number };
+  } | null;
 }
 
 const fromOf = (item: Coming) => Object.keys(item.moves).find((id) => item.moves[id]! < 0);
@@ -112,14 +121,17 @@ function neededLater(left: number, before: Coming[], after: Coming[]) {
   return Math.max(0, Math.min(left - lowest, left));
 }
 
-function planLeft(untilPayday: Coming[], restOfPeriod: Coming[]): SafeToSpend['plan'] {
+function planLeft(until: IsoDate, restOfPeriod: Coming[]): SafeToSpend['plan'] {
+  const untilPayday = restOfPeriod.filter((item) => item.date <= until);
   const targets = periodTargets();
-  const stats = periodStats(currentPeriod());
+  const period = currentPeriod();
+  const stats = periodStats(period);
   const arrived = stats.paychecks.filter((p) => p.date <= clock.today);
   const isKnown = EVERYDAY.every((key) => isAmountTarget(targets, key)) || arrived.some((p) => !isExtra(p));
   if (!isKnown) {
     return null;
   }
+  const inAll = wholePlan(period, stats);
   const whole = monthPlan(stats.paychecks, targets).total;
   const soFar = monthPlan(arrived, targets).total;
   const planned = sumBy(EVERYDAY, (key) => (isAmountTarget(targets, key) ? whole : soFar)[key]);
@@ -131,7 +143,23 @@ function planLeft(untilPayday: Coming[], restOfPeriod: Coming[]): SafeToSpend['p
     ),
   );
   const [p, s, b] = [planned, spent, bills].map(roundCents) as [number, number, number];
-  return { planned: p, spent: s, bills: b, left: roundCents(p - s - b) };
+  const soFarLeft = { planned: p, spent: s, bills: b, left: roundCents(p - s - b) };
+  return inAll.isKnown && inAll.ahead.length && until < period.to
+    ? higher(soFarLeft, shareUntil(until, period, inAll.total, s, restOfPeriod))
+    : soFarLeft;
+}
+type PlanLeft = NonNullable<SafeToSpend['plan']>;
+const higher = (a: PlanLeft, b: PlanLeft) => (b.left > a.left ? b : a);
+/** Rent can use up the pay so far while the rest is on its way. What the whole budget has left is then spread evenly
+    over its days, and this is the part until payday. */
+function shareUntil(until: IsoDate, period: Period, total: Plan, spent: number, toCome: Coming[]): PlanLeft {
+  const planned = roundCents(sumBy(EVERYDAY, (key) => total[key]));
+  const bills = roundCents(sumBy(toCome.filter(isEveryday), (item) => item.own ?? item.amount ?? 0));
+  const rest = roundCents(planned - spent - bills);
+  const days = daysBetween(clock.today, until) + 1;
+  const ofDays = daysBetween(clock.today, period.to) + 1;
+  const left = rest > 0 ? Math.floor(((rest * days) / ofDays) * 100 + 1e-6) / 100 : rest;
+  return { planned, spent, bills, left, share: { rest, days, ofDays } };
 }
 
 /** Null without an account to spend from. */
@@ -163,10 +191,7 @@ export function safeToSpend(): SafeToSpend | null {
   const needed = payday ? neededLater(untilThen, before, after) : 0;
   const later = roundCents(Math.max(0, needed - aside));
   const left = roundCents(untilThen - aside - later);
-  const plan = planLeft(
-    restOfPeriod.filter((item) => item.date <= until),
-    restOfPeriod,
-  );
+  const plan = planLeft(until, restOfPeriod);
   return {
     amount: Math.max(0, Math.min(left, plan?.left ?? left)),
     payday,

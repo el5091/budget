@@ -9,7 +9,9 @@ import type { MonthStats } from '../model/balances.ts';
 import { BUCKETS, barPercent, chip } from '../model/buckets.ts';
 import type { BucketInfo } from '../model/buckets.ts';
 import { isCurrentViewed, periodWord, periodsPerMonth, viewedPeriod } from '../model/period.ts';
-import { monthPlan, planTotal } from '../model/plans.ts';
+import { aheadText, wholePlan } from '../model/payAhead.ts';
+import type { WholePlan } from '../model/payAhead.ts';
+import { planTotal } from '../model/plans.ts';
 import type { MonthPlan } from '../model/plans.ts';
 import { convertTargets, getTargets, isAmountTarget, periodTargets } from '../model/targets.ts';
 import type { Targets } from '../model/types.ts';
@@ -34,10 +36,13 @@ export function drawPlan(stats: MonthStats) {
   const targets = periodTargets();
   $('#pv [data-s=month]').textContent = viewedName();
   drawRing(stats);
-  const month = monthPlan(stats.paychecks, targets);
+  const month = wholePlan(viewedPeriod(), stats);
   for (const bucket of BUCKETS) {
-    const hasTarget = stats.net > 0 || isAmountTarget(targets, bucket.key);
-    drawRow(bucket, stats.byBucket[bucket.key], hasTarget ? month.total[bucket.key] : null);
+    const isAmount = isAmountTarget(targets, bucket.key);
+    drawRow(bucket, stats.byBucket[bucket.key], month.net > 0 || isAmount ? month.total[bucket.key] : null, {
+      isAbout: !isAmount && month.ahead.length > 0,
+      isWaiting: !isAmount && !month.isKnown,
+    });
     drawUsual(bucket, getTargets());
   }
   drawPaycheckPlans(stats, month);
@@ -45,7 +50,7 @@ export function drawPlan(stats: MonthStats) {
     const isOn = BUCKETS.every((b) => isAmountTarget(targets, b.key) === (button.dataset.m === 'amt'));
     button.setAttribute('aria-pressed', String(isOn));
   }
-  const { text, isProblem } = summary(targets, stats, month);
+  const { text, isProblem } = summary(targets, month);
   $('#b-sum').textContent = text;
   $('#b-sum').className = isProblem ? 'neg' : 'mute';
   $('#pl-u').textContent = usualNote(targets, month);
@@ -92,10 +97,16 @@ function usualNote(targets: Targets, { usesUsual }: MonthPlan) {
 }
 
 /** `target` is null when it cannot be told yet: a share of a budget without a paycheck. */
-function drawRow({ key, accountType }: BucketInfo, spent: number, target: number | null) {
+function drawRow(
+  { key, accountType }: BucketInfo,
+  spent: number,
+  target: number | null,
+  /** Pay still to come: counted in the target, or of a size nobody knows yet. */
+  { isAbout, isWaiting }: { isAbout: boolean; isWaiting: boolean },
+) {
   const part = (name: string) => $(`#b-${key}-${name}`);
   part('a').textContent = moneyWhole(spent);
-  part('t').textContent = target === null ? '' : `of ${moneyWhole(target)}`;
+  part('t').textContent = target === null ? '' : `of ${isAbout ? 'about ' : ''}${moneyWhole(target)}`;
   // a full bar is the target; past it, the bar is all that was spent and the tick marks the target
   const isPast = target !== null && spent > target;
   part('f').style.width = `${barPercent(spent, target)}%`;
@@ -104,7 +115,7 @@ function drawRow({ key, accountType }: BucketInfo, spent: number, target: number
 
   const left = (target ?? 0) - spent;
   const isOver = target !== null && !accountType && roundCents(left) < 0;
-  part('n').className = isOver ? 'neg' : 'mute';
+  part('n').className = isOver && !isWaiting ? 'neg' : 'mute';
   part('n').textContent =
     target === null
       ? 'Add a paycheck to see what this comes to, or switch to $ amounts.'
@@ -113,7 +124,9 @@ function drawRow({ key, accountType }: BucketInfo, spent: number, target: number
         : accountType
           ? savingNote(left)
           : isOver
-            ? `${moneyWhole(-left)} over target`
+            ? isWaiting
+              ? 'Waiting for your next paycheck'
+              : `${moneyWhole(-left)} over target`
             : `${moneyWhole(left)} left, about ${moneyWhole(left / daysLeft())} a day`;
 }
 const savingNote = (left: number) =>
@@ -122,7 +135,8 @@ const savingNote = (left: number) =>
     : `Target hit${left < 0 ? `, ${moneyWhole(-left)} extra` : ''}`;
 const daysLeft = () => (isCurrentViewed() ? daysBetween(clock.today, viewedPeriod().to) + 1 : 1);
 
-function summary(targets: Targets, { net }: MonthStats, { total, usesUsual }: MonthPlan) {
+function summary(targets: Targets, { net, ahead, total, usesUsual }: WholePlan) {
+  const about = ahead.length ? 'about ' : '';
   const planned = planTotal(total);
   const percentBuckets = BUCKETS.filter((b) => !isAmountTarget(targets, b.key));
   const allPercent = percentBuckets.length === BUCKETS.length;
@@ -142,7 +156,7 @@ function summary(targets: Targets, { net }: MonthStats, { total, usesUsual }: Mo
   }
   const spare = net - planned > 0.5 ? ` · ${moneyWhole(net - planned)} unplanned` : '';
   return {
-    text: `Targets plan ${moneyWhole(planned)} of ${moneyWhole(net)} take-home${spare}.`,
+    text: `Targets plan ${about}${moneyWhole(planned)} of ${about}${moneyWhole(net)} take-home${spare}.${ahead.length ? ` Counts ${aheadText(ahead)}.` : ''}`,
     isProblem: false,
   };
 }

@@ -2,6 +2,9 @@
 process.env.TZ = 'America/New_York';
 const { records } = await import('../src/state/records.ts');
 const { clock } = await import('../src/state/clock.ts');
+const { wholePlan } = await import('../src/model/payAhead.ts');
+const { currentPeriod, viewedPeriod } = await import('../src/model/period.ts');
+const { viewedStats } = await import('../src/model/balances.ts');
 const { safeToSpend } = await import('../src/model/safeToSpend.ts');
 clock.today = '2026-12-10';
 clock.viewed = '2026-12-01';
@@ -77,6 +80,27 @@ eq('next month’s bills are next month’s plan', of({ pay: [check(1000)], rec:
 eq('an expense dated ahead is spent, not coming', of({ cfg: [flat], exp: [exp('2026-12-20', 80)] }).plan, { planned: 2000, spent: 80, bills: 0, left: 1920 });
 eq('pay logged ahead is not here yet', of({ pay: [check(1000), check(1000, '2026-12-18')] }).plan.planned, 800);
 eq('a refund gives room', of({ cfg: [flat], exp: [exp('2026-12-05', 100), exp('2026-12-06', -40)] }).plan.left, 1940);
+
+// pay still to come: rent first, the second check on its way
+const fair = { acct: [acct('chk', 'checking', 9000)], pay: [check(2000, '2026-12-04')] };
+const second = pay('Job', '2026-12-18', 2000, {}, { start: '2026-12-04', day: 4, last: '2026-12-04' });
+// 80% of 4000 is 3200; less rent 1700 and 130 is 1370, for 22 days of which 8 are before payday: 498.18
+eq('the whole month, spread until payday', of({ ...fair, exp: [exp('2026-12-01', 1700, { cat: 'needs' }), exp('2026-12-05', 130)], rec: [second] }).plan, { planned: 3200, spent: 1830, bills: 0, left: 498.18, share: { rest: 1370, days: 8, ofDays: 22 } });
+// a bill after payday comes off first: 1370 - 270 = 1100, and 8 of 22 days of it is 400
+eq('less the bills of the whole month', of({ ...fair, exp: [exp('2026-12-01', 1830, { cat: 'needs' })], rec: [second, bill('Gym', '2026-12-28', 270)] }).plan.left, 400);
+eq('really over, by what the whole month lacks', of({ ...fair, exp: [exp('2026-12-01', 3300)], rec: [second] }).plan.left, -100);
+eq('this check still has more: as before', of({ ...fair, exp: [exp('2026-12-01', 100)], rec: [second] }).plan, { planned: 1600, spent: 100, bills: 0, left: 1500 });
+eq('a check of an unknown size is not counted', of({ ...fair, exp: [exp('2026-12-01', 1830)], rec: [pay('Job', '2026-12-18', 0, {}, { vary: true })] }).plan.left, -230);
+eq('the money at hand still decides', of({ ...fair, acct: [acct('chk', 'checking', 2000)], exp: [exp('2026-12-01', 1830)], rec: [second] }).amount, 170);
+const whole = () => wholePlan(currentPeriod(), viewedStats());
+of({ ...fair, rec: [second] });
+eq('the plan of all pay', [whole().net, whole().total.needs, whole().ahead.map((p) => p.date), whole().isKnown], [4000, 2000, ['2026-12-18'], true]);
+of({ ...fair, rec: [pay('Job', '2026-12-18', 0, {}, { vary: true })] });
+eq('unknown: only what is there', [whole().net, whole().ahead.length, whole().isKnown], [2000, 0, false]);
+clock.viewed = '2026-11-15';
+of({ ...fair, rec: [second] });
+eq('a month that is over gets nothing', wholePlan(viewedPeriod(), viewedStats()).net, 0);
+clock.viewed = '2026-12-01';
 
 // the lower one
 eq('the plan is lower', of({ pay: [check(1000)], rec: [job] }).amount, 800);
