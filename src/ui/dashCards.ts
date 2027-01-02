@@ -23,7 +23,7 @@ import {
 import type { Account, DashCard, Goal, Holding } from '../model/types.ts';
 import { watchedIn, watchlists } from '../model/watchlists.ts';
 import { findRecord, records } from '../state/records.ts';
-import { monthHtml } from './accounts.ts';
+import { debtLabel, monthHtml } from './accounts.ts';
 import { outlook } from './goals.ts';
 import { accountLabel, categoryLabel } from './icons.ts';
 import { noteOf, roundedDown } from './safeToSpend.ts';
@@ -134,9 +134,9 @@ function accountBody(account: Account): CardBody {
     html: smallHtml({
       to: 'accounts',
       label: `${accountSwatch(account.type)}${accountLabel(account)}`,
-      value: money(balance),
+      value: money(owed ? Math.abs(balance) : balance),
       isBad: owed ? balance > 0 : balance < 0,
-      note: `${owed ? 'Owed' : planName(account) || accountType(account.type).name}${monthHtml(account).replaceAll('div', 'span')}`,
+      note: `${owed ? debtLabel(balance) : planName(account) || accountType(account.type).name}${monthHtml(account).replaceAll('div', 'span')}`,
     }),
   };
 }
