@@ -1,6 +1,6 @@
 import datetime,json,sys,urllib.request
 from playwright.sync_api import sync_playwright
-from harness import API,WEB,serve
+from harness import API,WEB,serve,keep_options_open
 serve()
 # Investments: shares set the account balance, changes are right, and prices stay private and optional.
 P=F=0;fails=[]
@@ -14,7 +14,7 @@ def ts(day): return int(datetime.datetime.fromisoformat(day+'T15:00:00').timesta
 def quotes(day,**q): post('/setquotes',{k.replace('_','.'):{'p':v[0],'pc':v[1],'t':ts(day)} for k,v in q.items()})
 try:
   with sync_playwright() as pw:
-    br=pw.chromium.launch();ctx=br.new_context(viewport={'width':1100,'height':900});ctx.set_default_timeout(6000);p=ctx.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)[:200]))
+    br=pw.chromium.launch();ctx=br.new_context(viewport={'width':1100,'height':900});keep_options_open(ctx);ctx.set_default_timeout(6000);p=ctx.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)[:200]))
     J=lambda s,a=None:p.evaluate(s,a);W=lambda ms=500:p.wait_for_timeout(ms);T=lambda s:J("s=>document.querySelector(s).click()",s);V=lambda s:J("s=>document.querySelector(s).textContent.replace(/\\s+/g,' ').trim()",s)
     card=lambda n:J("n=>{const c=[...document.querySelectorAll('.card')].find(c=>c.querySelector('b')?.textContent===n);return c?c.querySelector('.num').textContent:null}",n)
     row=lambda s:J("s=>{const r=[...document.querySelectorAll('#iv-l .hr')].find(r=>r.querySelector('b').textContent===s);return r?r.textContent.replace(/\\s+/g,' ').trim():null}",s)

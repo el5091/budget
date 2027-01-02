@@ -1,6 +1,6 @@
 import datetime,json,sys,urllib.request
 from playwright.sync_api import sync_playwright
-from harness import API,WEB,serve
+from harness import API,WEB,serve,keep_options_open
 serve()
 U=WEB;SIGN='velvet otter lantern quilt';PHRASE='maple tugboat crimson fern';PHRASE2='zebra cobalt muffin harbor'
 def call(p,b=None): return json.loads(urllib.request.urlopen(urllib.request.Request(API+p,json.dumps(b).encode() if b is not None else None,{'content-type':'application/json'})).read())
@@ -18,7 +18,7 @@ def part(name,f):
 with sync_playwright() as pw:
   br=pw.chromium.launch();errs=[];today=datetime.date.today().isoformat()
   def device():
-    c=br.new_context(viewport={'width':1100,'height':900});c.set_default_timeout(6000);p=c.new_page();p.on('pageerror',lambda e:errs.append(str(e)[:200]));p.goto(U);p.wait_for_selector('#au-sw');return p
+    c=br.new_context(viewport={'width':1100,'height':900});keep_options_open(c);c.set_default_timeout(6000);p=c.new_page();p.on('pageerror',lambda e:errs.append(str(e)[:200]));p.goto(U);p.wait_for_selector('#au-sw');return p
   shown=lambda p: p.evaluate("!document.querySelector('#lock').hidden")
   def opened(p): p.wait_for_selector('#lock',state='hidden');p.wait_for_timeout(900);p.evaluate("(()=>{if(document.querySelector('#su').open)document.querySelector('#su-x').click()})()");p.wait_for_timeout(300)
   def new(em):

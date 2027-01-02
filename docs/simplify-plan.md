@@ -12,7 +12,7 @@ The releases keep the numbers they have further down. This is the order they go 
 | 2 | Consistent styling, with the plainer words | 4, and two cuts from 5 and 7 | Live (c7acf67) |
 | 3 | Fair numbers before the next paycheck | 2 | Live |
 | 4 | The answer first, one question at a time | 1 | **Built on this branch, not published** |
-| 5 | A short Add window | 3 | Next |
+| 5 | A short Add window | 3 | **Built on this branch, not published** |
 | – | *Two or three people try it* | | |
 | 6 | A two-question start | 5 | Not started |
 | 7 | What you use | 6 | Not started |
@@ -125,7 +125,7 @@ Sizes as in the customize plan: **S** is a few files and one test suite, **M** t
 |---|---|---|---|---|
 | 1 | The answer first, one question at a time | 1 | M | Built, not published |
 | 2 | Fair numbers before the next paycheck | 2 | M | Live |
-| 3 | A short Add window | 3 | M | |
+| 3 | A short Add window | 3 | M | Built, not published |
 | 4 | Plainer words | 6 | S | Live, with the styling |
 | 5 | A two-question start | 4 | M | |
 | 6 | What you use | 5 | L | |
@@ -174,6 +174,30 @@ Each can go live alone. None changes saved entries.
 This changes the app's most important number, so it needs its own examples worked out by hand in `safe_test.js` before any screen changes. Someone who prefers the strict count could keep it as a choice in Plan; I would not build that unless asked.
 
 ### 3. A short Add window
+
+*Built on Jan 2, 2027. Real screens of a made-up budget, before and after:*
+
+![The Add window before and after](simplify/release3.png)
+
+| | Before | After |
+|---|---|---|
+| Things to tap or fill in, Expense | 21 | 11 |
+| Income, a paycheck | 18 | 12 |
+| Taps for a coffee, in two boxes | 4 | 4 |
+| Taps for a coffee, as one line | 3 | 3 |
+| Taps for a bill, from Coming up | 4 | 4 |
+| Taps for a bill, from + Add | 6 | 7 |
+| Taps for a dinner split with one person | 6 | 7 |
+| Taps for a shop the app does not know | 4 | 5 |
+
+*It does not save taps. It saves reading. With "More options" left open, a bill and a split dinner take 6 again.*
+
+*What was decided while building:*
+
+- *Income starts with Paycheck and has "Other money in" beside it, instead of a tick "It's my paycheck". What was typed moves along when switching. Its details are under "More options" like everywhere else, so there is one name for it.*
+- *"Is it a need or a want?" has to be answered. Before, an unknown shop silently went where the last expense did.*
+- *A plain number in the first box is only an amount after something known: "coffee 4" yes, "Route 66" no.*
+- *"Pays down" shows once there is a loan, not only for its payment: the app cannot tell the first payment from any other expense.*
 
 - **Two boxes, one line, one button.** What, how much, then "Wants · Dining out · Today · from Checking" with Change.
 - The "what" box also understands a whole line ("coffee 4.50 yesterday"), so the separate box goes. Nothing is lost.
@@ -233,7 +257,7 @@ A new group in My account with switches: Savings goals, Investments, Owed to me,
 ### 7. Tidy Plan, Invest and My account
 
 - **Plan:** first how you are doing, then "Change how you split your pay" opens the percentages, budget dates and saved plans.
-- **My account:** six short groups that open: Sign-in, Security, What you use, Your data, Help, This device. Four screens become about one. Backup moves to the top of Your data.
+- **My account (done, Jan 2):** four tabs like Plan's: Account, Look, Your data, Help. Each is at most half as long as the page was. Backup is at the top of Your data. "What you use" still has to find its place there.
 - **Accounts:** "Owed to me" shows only when someone owes you, or it is switched on, and is not a full orange block. (Its style belongs to the consistency work.)
 
 **What I would cut:**
@@ -338,7 +362,7 @@ Look again when about 20 people have used it for two months and some ask for thi
 
 Decided:
 
-1. **The short Add window is for everyone** (Jan 1, 2027). Still to suggest with that release: "More options" stays open for people who leave it open.
+1. **The short Add window is for everyone** (Jan 1, 2027). "More options" stays open for people who leave it open.
 2. **New people are asked for the recovery key later**, after five entries or three days. This belongs to the two-question start (release 5). Until then it is asked for as it is now.
 3. Coming paychecks count in Plan and Safe to spend. No more "buckets", no donut, no tour, and an Add window that follows light or dark. Free and paid is on hold.
 

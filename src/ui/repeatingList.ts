@@ -63,7 +63,7 @@ export function drawRepeating() {
   setHtml(
     $('#recl'),
     sorted.map(rowHtml).join('') ||
-      '<p class="mute">Nothing repeats yet. When you add an expense, paycheck or other money in, choose how often under Repeats.</p>',
+      '<p class="mute">Nothing repeats yet. When you add an expense, paycheck or other money in, choose how often under More options.</p>',
   );
 }
 

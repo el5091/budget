@@ -1,6 +1,6 @@
 import sys,time
 from playwright.sync_api import sync_playwright
-from harness import WEB,serve
+from harness import WEB,serve,keep_options_open
 serve()
 P=F=0;fails=[]
 def ck(name,got,want):
@@ -10,7 +10,7 @@ def ck(name,got,want):
 SIGN='velvet otter lantern quilt';PHRASE='maple tugboat crimson fern'
 try:
   with sync_playwright() as pw:
-    br=pw.chromium.launch();ctx=br.new_context(viewport={'width':1100,'height':900});ctx.set_default_timeout(6000);p=ctx.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)[:200]))
+    br=pw.chromium.launch();ctx=br.new_context(viewport={'width':1100,'height':900});keep_options_open(ctx);ctx.set_default_timeout(6000);p=ctx.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)[:200]))
     J=lambda s,a=None:p.evaluate(s,a);W=lambda ms=400:p.wait_for_timeout(ms);T=lambda s:J("s=>document.querySelector(s).click()",s);V=lambda s:J("s=>document.querySelector(s).textContent.trim()",s)
     card=lambda n:J("n=>{const c=[...document.querySelectorAll('.card')].find(c=>c.querySelector('b')?.textContent===n);return c?c.querySelector('.num').textContent:null}",n)
     vis=lambda s:J("s=>{const e=document.querySelector(s);return !!e&&e.getClientRects().length>0}",s)

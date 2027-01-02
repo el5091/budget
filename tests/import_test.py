@@ -1,7 +1,7 @@
 # Importing a bank's CSV file: sorting, duplicates, balances, undo, locking, phone sizes and a big file.
 import sys,time
 from playwright.sync_api import sync_playwright
-from harness import WEB,serve
+from harness import WEB,serve,keep_options_open
 serve()
 SIGN='velvet otter lantern quilt';PHRASE='maple tugboat crimson fern'
 P=F=0;fails=[]
@@ -23,7 +23,7 @@ CREDIT,12/15/2026,"ACME PAYROLL",1000.00,ACH_CREDIT,1545.00,,
 f=lambda text,name='Chase1234_Activity.csv':{'name':name,'mimeType':'text/csv','buffer':text.encode()}
 try:
   with sync_playwright() as pw:
-    b=pw.chromium.launch();c=b.new_context(viewport={'width':1100,'height':900});c.set_default_timeout(8000);p=c.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)[:300]))
+    b=pw.chromium.launch();c=b.new_context(viewport={'width':1100,'height':900});keep_options_open(c);c.set_default_timeout(8000);p=c.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)[:300]))
     p.clock.set_system_time('2026-12-21T12:00:00')
     W=lambda ms=250:p.wait_for_timeout(ms);J=lambda s,a=None:p.evaluate(s,a);T=lambda s:J("s=>document.querySelector(s).click()",s);txt=lambda s:J("s=>document.querySelector(s).textContent",s)
     shot=lambda n:SHOTS and p.screenshot(path=f'{SHOTS}/I-{n}.png')

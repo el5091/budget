@@ -1,6 +1,6 @@
 // Unit tests for quick add: what a line like "coffee 4.50 yesterday" turns into.
 process.env.TZ = 'America/New_York';
-const { readQuickEntry } = await import('../src/model/quickEntry.ts');
+const { readDescription, readQuickEntry } = await import('../src/model/quickEntry.ts');
 let failed = 0;
 let count = 0;
 const eq = (name, got, want) => {
@@ -58,6 +58,23 @@ eq('no account word, no account', read('visa fee 20'), ['Visa fee', 20, '', ''])
 
 // refunds
 eq('refund', [read('refund shoes 30'), read('shoes refund $30 visa'), read('30 refund')], [['Shoes', 30, '', '', 'refund'], ['Shoes visa', 30, '', '', 'refund'], ['Refund', 30, '', '', 'refund']]);
+
+// The box "What was it?": only what is clear is taken out of it, the rest stays in the name.
+const KNOWN = ['coffee', 'lunch', 'rent', '7 eleven', 'sbarro'];
+const box = (text, given = {}, today = TODAY) => {
+  const { desc, amount, date, from, isRefund } = readDescription(text, today, ACCOUNTS, { isKnown: (name) => KNOWN.includes(name.toLowerCase()), given });
+  return [desc, amount, date?.slice(5) ?? '', from ?? '', ...(isRefund ? ['refund'] : [])];
+};
+const asTyped = (text) => [text, null, '', ''];
+eq('names with a number', ['7 eleven', 'Route 66', 'Forever 21', 'pier 39', 'Motel 6', '3 doors down', '1+1 pizza', '24/7 gym', 'mp3 player', 'Boeing 737-800', 'Studio 54 yes'].map((l) => box(l)), ['7 eleven', 'Route 66', 'Forever 21', 'pier 39', 'Motel 6', '3 doors down', '1+1 pizza', '24/7 gym', 'mp3 player', 'Boeing 737-800', 'Studio 54 yes'].map(asTyped));
+eq('cents, $ or = are an amount', ['coffee 4.50', 'route 66 14.00', '7 eleven 3.25', 'zoo $20', 'paint =12+8', 'paint 12.50+8'].map((l) => box(l)), [['Coffee', 4.5, '', ''], ['Route 66', 14, '', ''], ['7 eleven', 3.25, '', ''], ['Zoo', 20, '', ''], ['Paint', 20, '', ''], ['Paint', 20.5, '', '']]);
+eq('a plain number after something known', ['coffee 4', '12 lunch', 'rent 1350', 'rent 1,350', '7 eleven 3', 'Sbarro 11 yesterday'].map((l) => box(l)), [['Coffee', 4, '', ''], ['Lunch', 12, '', ''], ['Rent', 1350, '', ''], ['Rent', 1350, '', ''], ['7 eleven', 3, '', ''], ['Sbarro', 11, '12-23', '']]);
+eq('a whole line', box('shoes 60.00 on rewards card dec 3'), ['Shoes', 60, '12-03', 'Rewards card']);
+eq('without an amount, names keep their words', ['Black Friday', 'Sunday roast', 'June rent', 'USA Today', 'Dinner with Cash', 'May 4 party', 'Cinema on 12/3'].map((l) => box(l)), ['Black Friday', 'Sunday roast', 'June rent', 'USA Today', 'Dinner with Cash', 'May 4 party', 'Cinema on 12/3'].map(asTyped));
+eq('yesterday is clear by itself', ['coffee yesterday', 'yesterday route 66', 'pizza 3 days ago'].map((l) => box(l)), [['Coffee', null, '12-23', ''], ['Route 66', null, '12-23', ''], ['Pizza', null, '12-21', '']]);
+eq('and so is refund', ['refund shoes', 'shoes refund', 'refund for 7 eleven', 'Refundable ticket'].map((l) => box(l)), [['Shoes', null, '', '', 'refund'], ['Shoes', null, '', '', 'refund'], ['7 eleven', null, '', '', 'refund'], asTyped('Refundable ticket')]);
+eq('what was filled in by hand stays in the name', [box('coffee 4.50', { amount: true }), box('coffee 4.50 yesterday', { date: true }), box('coffee 4.50 with visa', { from: true }), box('refund coffee 4.50', { isRefund: true })], [asTyped('coffee 4.50'), ['Coffee yesterday', 4.5, '', ''], ['Coffee with visa', 4.5, '', ''], ['Refund coffee', 4.5, '', '']]);
+eq('nothing typed', box('  '), ['', null, '', '']);
 eq('everything at once', read('Refund for shoes $30.25 on 12/20 with visa'), ['Shoes', 30.25, '12-20', 'Visa', 'refund']);
 console.log(`${count - failed}/${count} quick add checks passed`);
 process.exit(failed ? 1 : 0);

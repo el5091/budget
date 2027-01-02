@@ -32,7 +32,7 @@ const ITEMS: Item[] = [
     text: 'Set up your paycheck',
     isDone: () =>
       records.pay.some((p) => !isExtra(p)) || records.rec.some((r) => r.kind === 'pay' && !isExtra(r.t)),
-    open: () => openAddDialog('pay'),
+    open: () => openAddDialog('pay', { withOptions: true }),
   },
   {
     key: 'plan',

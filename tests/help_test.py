@@ -67,7 +67,7 @@ def steps(t):
     # what the guide calls things is what they are called in the app
     names = page.evaluate("document.body.textContent.replace(/\\s+/g,' ')").lower()
     steps_in_guide = guide.evaluate("[...document.querySelectorAll('b')].flatMap(b=>b.textContent.replace(/\\s+/g,' ').split(' → ')).map(x=>x.replace(/:$/,'').trim())")
-    check('every name in it is in the app', [n for n in steps_in_guide if n.lower() not in names and n != 'coffee 4.50'], [])
+    check('every name in it is in the app', [n for n in steps_in_guide if n.lower() not in names and n != 'coffee 4.50 yesterday'], [])
 
 
 serve()

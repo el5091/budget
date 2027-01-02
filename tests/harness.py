@@ -73,13 +73,20 @@ def serve_unconfigured():
     _serve(_stage('unconfigured', placeholders), PORT + 2)
 
 
+def keep_options_open(context):
+    """Most tests fill in every box of the Add window, like someone who leaves "More options" open."""
+    context.add_init_script("for(const f of ['exp','pay','in','move'])try{localStorage['bt-more-'+f]??='1'}catch{}")
+
+
 class Suite:
     """What the newer browser tests share: counting checks, a signed-up budget, and short ways to look and tap."""
     SIGN = 'velvet otter lantern quilt'
     PHRASE = 'maple tugboat crimson fern'
 
-    def __init__(self, context, shots=None):
+    def __init__(self, context, shots=None, options_open=True):
         self.context, self.shots = context, shots
+        if options_open:
+            keep_options_open(context)
         self.passed, self.failures, self.errors = 0, [], []
         context.set_default_timeout(6000)
         self.page = context.new_page()

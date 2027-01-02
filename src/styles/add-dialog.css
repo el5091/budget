@@ -34,8 +34,32 @@
   gap: 6px;
   margin-bottom: 20px;
 }
+.tabs [role='tablist'] {
+  display: contents;
+}
+#add-ms:not([hidden]) {
+  display: flex;
+  flex-basis: 100%;
+  gap: 6px;
+}
 .tabs button {
   padding-inline: 12px;
+}
+@media (max-width: 360px) {
+  .tabs {
+    gap: 4px;
+  }
+  .tabs button {
+    padding-inline: 7px;
+    font-size: 14px;
+  }
+}
+#add-mt::after {
+  content: '▾';
+  margin-left: 4px;
+}
+#add-mt[aria-expanded='true']::after {
+  content: '▴';
 }
 .tabs button[aria-selected='true'] {
   background: var(--ink);
@@ -58,6 +82,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
+  .frm .amt {
+    grid-column: 1/-1;
+  }
   .frm .acts button {
     flex: 1;
   }
@@ -77,20 +104,61 @@
   gap: 8px;
   grid-column: 1/-1;
 }
-#e-qw input {
-  font-size: 16px;
+/* room for the + − × ÷ strip, so it does not cover the line under the amount. It goes away a moment later than the
+   strip, or what is being tapped would move from under the finger */
+@media (pointer: coarse) {
+  .frm .amt {
+    transition: margin-bottom 0s 0.3s;
+  }
+  .frm .amt:focus-within {
+    margin-bottom: 56px;
+    transition: none;
+  }
 }
-#e-qs {
-  margin-top: -6px;
-  font-size: 14px;
-  color: var(--mute);
+/* what is under More options, as if it were not in a box of its own */
+.opts:not([hidden]) {
+  display: contents;
+}
+/* what will be saved, in one line */
+.smy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 8px;
+  border-block: 1px solid var(--line);
+}
+.smy p {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
-#e-qs b {
-  color: var(--ink);
+.smy button {
+  flex: none;
 }
-#e-qs:empty {
+.smy b:empty {
   display: none;
+}
+.smy b {
+  display: block;
+}
+.smy span {
+  color: var(--mute);
+  font-size: 14px;
+}
+.optl p {
+  margin-top: -8px;
+}
+#e-ask:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+#add-in {
+  justify-self: start;
+  width: fit-content;
+  margin-bottom: 16px;
 }
 /* who shares an expense */
 .shp:not([hidden]) {

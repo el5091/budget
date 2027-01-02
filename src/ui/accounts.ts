@@ -21,14 +21,25 @@ import { records } from '../state/records.ts';
 
 type AccountWithBalance = Account & { balance: number };
 
+/** What cards and loans owe you, because more was paid than was due. */
+const overpaidIn = (accounts: AccountWithBalance[]) =>
+  sumBy(accounts, (a) => (isLiability(a) ? Math.max(-a.balance, 0) : 0));
+/** "Owed", or that it was paid too much; then the amount goes without its minus. */
+export const debtLabel = (balance: number) => (balance < 0 ? 'Overpaid' : 'Owed');
+
 export function drawAccounts() {
   const accounts = records.acct
     .map((a) => ({ ...a, balance: balanceOf(a) }))
     .sort((a, b) => accountRank(a.type) - accountRank(b.type) || a.name.localeCompare(b.name));
   $('#k-nw').textContent = moneyWhole(netWorth());
   const assets = sumBy(accounts, (a) => (isLiability(a) ? 0 : a.balance));
-  const debts = sumBy(accounts, (a) => (isLiability(a) ? a.balance : 0));
-  $('#k-nwp').textContent = debts ? `${moneyWhole(assets)} you have, minus ${moneyWhole(debts)} you owe` : '';
+  const debts = accounts.filter(isLiability);
+  const owed = sumBy(debts, (a) => Math.max(a.balance, 0));
+  const overpaid = overpaidIn(debts);
+  $('#k-nwp').textContent =
+    owed || overpaid
+      ? `${moneyWhole(assets)} you have${overpaid ? `, plus ${moneyWhole(overpaid)} you overpaid` : ''}${owed ? `, minus ${moneyWhole(owed)} you owe` : ''}`
+      : '';
   drawBars(accounts);
   setHtml(
     $('#cards'),
@@ -54,7 +65,11 @@ function drawBars(accounts: AccountWithBalance[]) {
   $('#alloc').innerHTML = bar(have, (a) => `background:${accountType(a.type).color}`);
   $('#debt').innerHTML = bar(owe, () => '');
   $('#debt').hidden = $('#owe').hidden = !owe.length;
-  $('#have').innerHTML = have.length ? `What you have <b>${moneyWhole(totalHave)}</b>` : '';
+  const overpaid = overpaidIn(accounts);
+  $('#have').innerHTML =
+    have.length || overpaid
+      ? `What you have <b>${moneyWhole(totalHave)}</b>${overpaid ? `, plus <b>${moneyWhole(overpaid)}</b> you overpaid` : ''}`
+      : '';
   $('#owe').innerHTML = owe.length ? `What you owe <b>${moneyWhole(totalOwe)}</b>` : '';
 
   const totals = ACCOUNT_TYPES.map((type) => ({
@@ -89,8 +104,8 @@ function cardHtml(account: AccountWithBalance) {
   const shares = sharesValue(id);
   return `<div class="card">
     <div class="row"><span class="chip">${accountSwatch(type)}${planName(account) || accountType(type).name}</span><button data-ed="acct:${esc(id)}">Edit</button></div>
-    <b>${accountLabel(account)}</b>${owed ? '<span class="mute sm">Owed</span>' : ''}
-    <p class="num${isBad ? ' neg' : ''}">${money(balance)}</p>
+    <b>${accountLabel(account)}</b>${owed ? `<span class="mute sm">${debtLabel(balance)}</span>` : ''}
+    <p class="num${isBad ? ' neg' : ''}">${money(owed ? Math.abs(balance) : balance)}</p>
     ${shares > 0 ? `<p class="mute sm">Shares ${moneyWhole(shares)} · Cash ${moneyWhole(balance - shares)}</p>` : ''}
     ${monthHtml(account)}
   </div>`;

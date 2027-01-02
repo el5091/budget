@@ -12,14 +12,14 @@ def steps(t):
 
     def add(line):
         tap('#nv-add', 50)
-        page.fill('#e-quick', line)
+        page.fill('#e-desc', line)
         tap('#e-go', 350)
 
     t.visit('2026-12-24')
     t.sign_up('search@example.com')
     t.add_account('Checking', 'checking', '1000')
     t.add_account('Blue Visa', 'credit', '0')
-    for line in ('coffee 4.50 yesterday', 'coffee 5 nov 3', 'coffee beans 14 on jul 4', 'rent $1,350 dec 1', 'shoes 60 with blue visa', 'refund shoes 20 with blue visa'):
+    for line in ('coffee 4.50 yesterday', 'coffee 5 nov 3', 'coffee beans 14.00 on jul 4', 'rent $1,350 dec 1', 'shoes 60 with blue visa', 'refund shoes 20 with blue visa'):
         add(line)
     t.view('activity')
     check('one month without a search', [rows(), text('#x-tot')], [4, '4 entries · $1,394.50 ·'])

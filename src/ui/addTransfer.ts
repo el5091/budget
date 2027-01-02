@@ -15,6 +15,7 @@ import { records, saveRecord } from '../state/records.ts';
 import { fillAccountSelect, keepChoice } from './accounts.ts';
 import { closeAddDialog, showAddError } from './addDialog.ts';
 import { onLockScreen } from './lockScreen.ts';
+import { dayName, drawSummary, onOptionsToggle } from './moreOptions.ts';
 import { toast } from './toast.ts';
 
 /** Where the money came from before the last change, for swapping. */
@@ -40,6 +41,7 @@ function drawTo() {
     { empty: 'Choose an account' },
   );
   drawHint();
+  drawLine();
 }
 function onFrom() {
   const to = toAccount();
@@ -59,7 +61,7 @@ function drawHint() {
   $('#t-svl').textContent = bucket ? `Count it toward ${savingName(bucket)} in my plan` : '';
   $('#t-hint').textContent =
     records.acct.length < 2
-      ? 'Add a second account first, under Account.'
+      ? 'Add a second account first, under More.'
       : !to
         ? ''
         : isLiability(to)
@@ -73,6 +75,17 @@ function drawRepeat() {
   $('#t-aml').textContent = isAskedEachTime() ? 'Amount (optional)' : 'Amount';
 }
 
+/** Says what will be saved while the options are closed. */
+function drawLine() {
+  const repeats = $select('#t-rep').value as Frequency | '';
+  drawSummary('move', '', [
+    dayName($input('#t-date').value || clock.today),
+    repeats && FREQUENCIES[repeats].name.toLowerCase(),
+    isAskedEachTime() && 'amount asked each time',
+    textOf('#t-note') && `note: ${textOf('#t-note')}`,
+  ]);
+}
+
 /** The accounts stay, for logging several. */
 function reset() {
   clearInputs('#t-amt', '#t-note', '#t-rep');
@@ -81,6 +94,7 @@ function reset() {
   $input('#t-save').checked = true;
   drawRepeat();
   drawHint();
+  drawLine();
 }
 
 async function add() {
@@ -120,6 +134,8 @@ export function initAddTransfer() {
   $('#t-save').addEventListener('change', drawHint);
   $('#t-rep').addEventListener('change', drawRepeat);
   $('#t-vary').addEventListener('change', drawRepeat);
+  $('#f-move').addEventListener('change', drawLine);
+  onOptionsToggle('move', drawLine);
   onLockScreen(() => {
     reset();
     $('#t-hint').textContent = '';

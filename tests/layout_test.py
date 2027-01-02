@@ -1,6 +1,6 @@
 import sys
 from playwright.sync_api import sync_playwright
-from harness import WEB,serve
+from harness import WEB,serve,keep_options_open
 serve()
 # Owed to me and Accounts: nothing overlaps, and the bars match the words under them.
 P=F=0;fails=[]
@@ -11,7 +11,7 @@ def ck(name,got,want):
 PHRASE='maple tugboat crimson fern'
 try:
   with sync_playwright() as pw:
-    br=pw.chromium.launch();ctx=br.new_context(viewport={'width':1280,'height':900},color_scheme='dark');ctx.set_default_timeout(6000);p=ctx.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)[:200]))
+    br=pw.chromium.launch();ctx=br.new_context(viewport={'width':1280,'height':900},color_scheme='dark');keep_options_open(ctx);ctx.set_default_timeout(6000);p=ctx.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)[:200]))
     J=lambda s,a=None:p.evaluate(s,a);W=lambda ms=400:p.wait_for_timeout(ms);T=lambda s:J("s=>document.querySelector(s).click()",s)
     p.goto(WEB);p.click('#au-sw');p.fill('#au-e','look@example.com');p.fill('#au-p','velvet otter lantern quilt');p.click('#au-go');p.wait_for_selector('#lk-p2');p.fill('#lk-p1',PHRASE);p.fill('#lk-p2',PHRASE);p.click('#lk-go');p.wait_for_selector('#su-go');W(600)
     J("document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
@@ -48,6 +48,13 @@ try:
     sc=lambda:J("(()=>{const w=s=>[...document.querySelectorAll(s+' div')].reduce((t,e)=>t+e.getBoundingClientRect().width,0);return +(w('#debt')/w('#alloc')).toFixed(2)})()")
     ck('debt bar is to the same scale',sc(),0.08)
     acct('House','loan','200000');J("location.hash='#/accounts'");W(300);ck('still to scale when debts are larger',[sc(),J("document.querySelector('#debt').getBoundingClientRect().right<=innerWidth")],[2.0,True])
+    # a card paid too much owes you
+    acct('Travel card','credit','-215');line=lambda s:J("s=>document.querySelector(s).textContent",s)
+    ck('overpaid beside a debt',[line('#k-nwp'),line('#have'),line('#owe')],['$104,206 you have, plus $215 you overpaid, minus $208,423 you owe','What you have $104,206, plus $215 you overpaid','What you owe $208,423'])
+    ck('its card says so, without a minus',J("[...document.querySelectorAll('#cards .card')].find(c=>c.textContent.includes('Travel card')).textContent.replace(/\\s+/g,' ').includes('Travel cardOverpaid $215.00')"),True)
+    for n in ('Card','House'):
+      J("n=>[...document.querySelectorAll('#cards .card')].find(c=>c.querySelector('b').textContent===n).querySelector('[data-ed]').click()",n);p.fill('#ed-bal','0');T('#ed-s');W(500)
+    ck('overpaid and nothing owed',[line('#k-nwp'),J("document.querySelector('#owe').hidden")],['$104,206 you have, plus $215 you overpaid',True])
     T('#lockb');ck('locking empties both bars',J("['alloc','debt','have','owe'].map(i=>document.getElementById(i).textContent+document.getElementById(i).children.length).join()"),'0,0,0,0')
     ck('no page errors',errs,[]);print(f"\nRESULT {P} passed, {F} failed");[print(' -',f) for f in fails]
 except Exception as e:

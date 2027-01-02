@@ -13,7 +13,7 @@ def steps(t):
 
     def form():
         tap('#nv-add', 50)
-        tap('.tabs button[data-t=in]', 100)
+        tap('#add-in [data-in=in]', 100)
 
     def add(what, amount, account, repeats='', vary=False):
         form()

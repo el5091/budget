@@ -1,7 +1,7 @@
 # My account: private sorting words, clearing data. Also: saving one entry must not reopen the others.
 import json,sys,urllib.request
 from playwright.sync_api import sync_playwright
-from harness import API,WEB,serve
+from harness import API,WEB,serve,keep_options_open
 serve()
 SIGN='velvet otter lantern quilt';PHRASE='maple tugboat crimson fern'
 P=F=0;fails=[]
@@ -12,7 +12,7 @@ def ck(name,got,want):
 COUNT="const d=SubtleCrypto.prototype.decrypt;window.opened=0;SubtleCrypto.prototype.decrypt=function(...a){window.opened++;return d.apply(this,a)}"
 try:
   with sync_playwright() as pw:
-    c=pw.chromium.launch().new_context(viewport={'width':390,'height':844});c.set_default_timeout(8000);c.add_init_script(COUNT);p=c.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)[:300]))
+    c=pw.chromium.launch().new_context(viewport={'width':390,'height':844});keep_options_open(c);c.set_default_timeout(8000);c.add_init_script(COUNT);p=c.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)[:300]))
     J=p.evaluate;W=p.wait_for_timeout;T=lambda s:J("s=>document.querySelector(s).click()",s)
     p.goto(WEB);p.click('#au-sw');p.fill('#au-e','p@example.com');p.fill('#au-p',SIGN);p.click('#au-go');p.wait_for_selector('#lk-p2')
     p.fill('#lk-p1',PHRASE);p.fill('#lk-p2',PHRASE);p.press('#lk-p2','Enter');p.wait_for_selector('#su[open]');p.click('#su-x');W(500)
